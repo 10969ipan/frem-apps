@@ -86,6 +86,12 @@ abstract final class FremTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: scheme.surface,
+      iconTheme: IconThemeData(
+        color: scheme.onSurface,
+        weight: 350,
+        grade: 0,
+        opticalSize: 24,
+      ),
       textTheme: FremTypography.textTheme(
         scheme.onSurface,
         scheme.onSurfaceVariant,

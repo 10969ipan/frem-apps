@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
@@ -85,7 +86,7 @@ class SplashScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Icon(
-                        Icons.arrow_forward_rounded,
+                        Symbols.arrow_forward_rounded,
                         size: 16,
                         color: scheme.primary,
                       ),

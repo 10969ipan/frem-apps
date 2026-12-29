@@ -23,6 +23,7 @@ class PhotoLibraryState {
     required this.configs,
     required this.customPresets,
     this.recentPresets = const <RecentPresetUsage>[],
+    this.snapshots = const <String, List<EditSnapshot>>{},
     this.copiedPresetConfig,
     this.copiedPresetName,
     this.lastExportResult,
@@ -37,6 +38,9 @@ class PhotoLibraryState {
 
   /// Only presets the user has actually applied/used recently (newest-first).
   final List<RecentPresetUsage> recentPresets;
+
+  /// Named non-destructive edit versions / snapshots per photo ID.
+  final Map<String, List<EditSnapshot>> snapshots;
 
   /// Clipboard preset/edit ready to paste onto multiple selected photos in Gallery.
   final EditConfig? copiedPresetConfig;
@@ -62,6 +66,9 @@ class PhotoLibraryState {
         preset: PresetAdjustment(presetId: 'natural', intensity: 1.0),
       );
 
+  List<EditSnapshot> snapshotsFor(String photoId) =>
+      snapshots[photoId] ?? const <EditSnapshot>[];
+
   List<StudioPreset> get allPresets => [
         ...StudioPreset.builtIn,
         ...customPresets,
@@ -72,6 +79,7 @@ class PhotoLibraryState {
     Map<String, EditConfig>? configs,
     List<StudioPreset>? customPresets,
     List<RecentPresetUsage>? recentPresets,
+    Map<String, List<EditSnapshot>>? snapshots,
     EditConfig? copiedPresetConfig,
     String? copiedPresetName,
     bool clearCopiedPreset = false,
@@ -84,6 +92,7 @@ class PhotoLibraryState {
       configs: configs ?? this.configs,
       customPresets: customPresets ?? this.customPresets,
       recentPresets: recentPresets ?? this.recentPresets,
+      snapshots: snapshots ?? this.snapshots,
       copiedPresetConfig: clearCopiedPreset
           ? null
           : (copiedPresetConfig ?? this.copiedPresetConfig),
@@ -116,6 +125,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       final rawConfigs = prefs.getString('frem_saved_configs');
       final rawPresets = prefs.getString('frem_custom_presets');
       final rawRecentPresets = prefs.getString('frem_recent_presets');
+      final rawSnapshots = prefs.getString('frem_edit_snapshots');
       final rawImported = prefs.getString('frem_imported_photos');
 
       final autoClean30d = prefs.getBool('frem_auto_clean_30d') ?? false;
@@ -185,13 +195,71 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
             .toList();
       }
 
+      final nextSnapshots = <String, List<EditSnapshot>>{};
+      if (rawSnapshots != null) {
+        final decoded = jsonDecode(rawSnapshots) as Map<String, dynamic>;
+        decoded.forEach((key, value) {
+          if (value is List) {
+            nextSnapshots[key] = value
+                .whereType<Map<String, dynamic>>()
+                .map(EditSnapshot.fromJson)
+                .toList();
+          }
+        });
+      }
+
       state = state.copyWith(
         photos: nextPhotos,
         configs: nextConfigs,
         customPresets: nextPresets,
         recentPresets: nextRecentPresets,
+        snapshots: nextSnapshots,
       );
     } catch (_) {}
+  }
+
+  Future<void> _persistSnapshots() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final serialized = state.snapshots.map(
+        (k, list) => MapEntry(k, list.map((s) => s.toJson()).toList()),
+      );
+      await prefs.setString('frem_edit_snapshots', jsonEncode(serialized));
+    } catch (_) {}
+  }
+
+  /// Saves a named non-destructive edit version (Snapshot) for [photoId] without duplicating image files.
+  EditSnapshot saveEditSnapshot(
+    String photoId,
+    String name,
+    EditConfig config,
+  ) {
+    final cleanName = name.trim().isEmpty ? 'Versi Baru' : name.trim();
+    final snap = EditSnapshot(
+      id: 'snap-${DateTime.now().microsecondsSinceEpoch}',
+      name: cleanName,
+      createdAt: DateTime.now(),
+      config: config.copyWith(showOriginal: false),
+    );
+    final existing = state.snapshotsFor(photoId);
+    final nextMap = Map<String, List<EditSnapshot>>.from(state.snapshots);
+    nextMap[photoId] = [snap, ...existing].take(20).toList();
+    state = state.copyWith(snapshots: nextMap);
+    _persistSnapshots();
+    return snap;
+  }
+
+  void deleteEditSnapshot(String photoId, String snapshotId) {
+    final existing = state.snapshotsFor(photoId);
+    final nextList = existing.where((s) => s.id != snapshotId).toList();
+    final nextMap = Map<String, List<EditSnapshot>>.from(state.snapshots);
+    if (nextList.isEmpty) {
+      nextMap.remove(photoId);
+    } else {
+      nextMap[photoId] = nextList;
+    }
+    state = state.copyWith(snapshots: nextMap);
+    _persistSnapshots();
   }
 
   Future<void> _persistConfigs() async {

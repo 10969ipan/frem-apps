@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/theme/frem_tokens.dart';
 import '../../../../core/engine/edit_history_controller.dart';
@@ -91,7 +92,7 @@ class _LightCurvePanelState extends ConsumerState<LightCurvePanel> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.auto_fix_high_rounded,
+                      Symbols.auto_fix_high_rounded,
                       size: 13,
                       color: scheme.primary,
                     ),

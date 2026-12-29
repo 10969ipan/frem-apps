@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../app/theme/frem_tokens.dart';
 import '../l10n/app_localizations.dart';
@@ -42,7 +43,7 @@ class CopiedPresetBanner extends ConsumerWidget {
         child: Row(
           children: [
             Icon(
-              Icons.content_paste_rounded,
+              Symbols.content_paste_rounded,
               size: 16,
               color: scheme.primary,
             ),
@@ -80,7 +81,7 @@ class CopiedPresetBanner extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.all(4),
                 child: Icon(
-                  Icons.close_rounded,
+                  Symbols.close_rounded,
                   size: 16,
                   color: scheme.onSurfaceVariant,
                 ),

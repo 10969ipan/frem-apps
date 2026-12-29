@@ -5,20 +5,25 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
+import '../../../core/engine/ai_enhance_engine.dart';
 import '../../../core/engine/edit_history_controller.dart';
 import '../../../core/engine/frem_engine_bridge.dart';
 import '../../../core/engine/gpu_shader_renderer.dart';
 import '../../../core/engine/histogram_analyzer.dart';
+import '../../../core/engine/on_device_ai_engine.dart';
 import '../../../core/engine/photo_proxy_loader.dart';
 import '../../../core/engine/subject_mask_engine.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/l10n/frem_l10n_ext.dart';
 import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
+import '../../../core/models/preset_change_summary.dart';
+import '../../../core/services/ai_text_edit_service.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
@@ -31,6 +36,7 @@ import '../crop/presentation/crop_overlay.dart';
 import '../crop/presentation/crop_panel.dart';
 import '../detail/presentation/detail_panel.dart';
 import '../effects/presentation/effects_panel.dart';
+import '../lens_blur/presentation/lens_blur_panel.dart';
 import '../lens_raw/presentation/lens_raw_panel.dart';
 import '../light_curve/presentation/light_curve_panel.dart';
 import '../masking/presentation/masking_panel.dart';
@@ -43,6 +49,7 @@ enum EditorToolTab {
   color,
   effects,
   detail,
+  lensBlur,
   crop,
   retouch,
   masking,
@@ -52,6 +59,9 @@ enum EditorToolTab {
 
 enum _EditorMoreAction {
   saveCopy,
+  aiTextEdit,
+  aiEnhance2x,
+  snapshots,
   viewOptions,
   createPreset,
   copySettings,
@@ -79,9 +89,13 @@ class _EditorPhotoSlot {
   PhotoAsset? resolvedTransientPhoto;
 }
 
-/// Focused Edge-to-Edge Studio Editor with 60:40 preview-to-controls proportion,
-/// top-right ⋮ overflow menu (copy/paste preset, create preset, save copy),
-/// horizontal photo swipe, Pro Effects & Detail, and interactive Frame & Cute Stickers.
+/// Focused Edge-to-Edge Studio Editor with:
+/// - 60:40 preview-to-controls split & full-width vertical sliders
+/// - Pinch-to-Zoom (1x-5x) & Pan + Double-Tap Zoom
+/// - Interactive Split-Screen Before/After Curtain
+/// - Horizontal Swipe photo switching
+/// - On-Device ML Kit AI (Segmentation, Bokeh, Face Smart Crop, Scene Picks)
+/// - AI Text-to-Edit (Offline + optional Gemini Cloud), 2x AI Enhance & Edit Snapshots
 class EditorWorkspaceScreen extends ConsumerStatefulWidget {
   const EditorWorkspaceScreen({
     required this.photoId,
@@ -106,10 +120,16 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   late List<_EditorPhotoSlot> _slots;
   late int _currentIndex;
   late final PageController _pageController;
+  final TransformationController _zoomController = TransformationController();
 
   bool _showBackgroundRemoval = false;
   bool _showHistogram = true;
   bool _draggingHorizon = false;
+  bool _splitCompareActive = false;
+  double _splitCompareX = 0.50;
+  bool _draggingSplit = false;
+  double _zoomScale = 1.0;
+
   late EditorGridMode _gridMode;
   bool _brushModeActive = false;
   bool _brushRestoreMode = true;
@@ -117,10 +137,14 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
   int _loadGeneration = 0;
   bool _loadingPhoto = false;
+  bool _runningEnhance = false;
   String? _loadedConfigJson;
 
   DecodedPhotoProxy? _proxy;
   Uint8List? _baseSubjectMatte;
+  bool _usedMlKitMask = false;
+  List<Rect> _detectedFaces = const <Rect>[];
+  FremSceneAnalysis? _sceneAnalysis;
   ui.Image? _subjectMaskImage;
   int _lastRenderedStrokeCount = -1;
 
@@ -137,6 +161,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       'color' => EditorToolTab.color,
       'effects' => EditorToolTab.effects,
       'detail' => EditorToolTab.detail,
+      'bokeh' || 'lensBlur' => EditorToolTab.lensBlur,
       'crop' => EditorToolTab.crop,
       'retouch' => EditorToolTab.retouch,
       'masking' => EditorToolTab.masking,
@@ -146,10 +171,34 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
     _buildSessionSlots();
     _pageController = PageController(initialPage: _currentIndex);
+    _zoomController.addListener(_onZoomChanged);
 
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _loadSlotAt(_currentIndex, applyInitialAutoLight: widget.autoLight),
     );
+  }
+
+  void _onZoomChanged() {
+    final s = _zoomController.value.getMaxScaleOnAxis();
+    if ((s - _zoomScale).abs() > 0.02 && mounted) {
+      setState(() => _zoomScale = s);
+    }
+  }
+
+  void _resetZoom() {
+    _zoomController.value = Matrix4.identity();
+    if (_zoomScale != 1.0 && mounted) {
+      setState(() => _zoomScale = 1.0);
+    }
+  }
+
+  void _toggleDoubleTapZoom() {
+    if (_zoomScale > 1.1) {
+      _resetZoom();
+    } else {
+      _zoomController.value = Matrix4.diagonal3Values(2.3, 2.3, 1.0);
+      setState(() => _zoomScale = 2.3);
+    }
   }
 
   void _buildSessionSlots() {
@@ -191,6 +240,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
   @override
   void dispose() {
+    _zoomController.removeListener(_onZoomChanged);
+    _zoomController.dispose();
     _pageController.dispose();
     _subjectMaskImage?.dispose();
     super.dispose();
@@ -223,18 +274,23 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     if (index < 0 || index >= _slots.length) return;
     final gen = ++_loadGeneration;
     final slot = _slots[index];
+    _resetZoom();
 
     final oldMask = _subjectMaskImage;
     setState(() {
       _loadingPhoto = true;
       _proxy = null;
       _baseSubjectMatte = null;
+      _usedMlKitMask = false;
+      _detectedFaces = const <Rect>[];
+      _sceneAnalysis = null;
       _subjectMaskImage = null;
       _lastRenderedStrokeCount = -1;
       _lastHistConfig = null;
       _cachedHistogram = HistogramData.empty;
       _showBackgroundRemoval = false;
       _brushModeActive = false;
+      _splitCompareActive = false;
     });
     oldMask?.dispose();
 
@@ -273,10 +329,17 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     try {
       final proxy = await ref.read(photoProxyLoaderProvider).load(photo);
       if (!mounted || gen != _loadGeneration) return;
+
+      // Instant baseline matte + scene analysis so frame renders immediately
       final baseMatte = SubjectMaskEngine.computeBaseMatte(proxy.maskProxyRgba);
+      final quickScene = FremOnDeviceAiEngine.analyzeScene(
+        histogramRgba96: proxy.histogramRgba,
+        currentConfig: initialConfig,
+      );
       setState(() {
         _proxy = proxy;
         _baseSubjectMatte = baseMatte;
+        _sceneAnalysis = quickScene;
         _lastHistConfig = null;
         _loadingPhoto = false;
       });
@@ -287,11 +350,56 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       if (applyInitialAutoLight && mounted && gen == _loadGeneration) {
         _runAutoLight();
       }
+
+      // Async On-Device ML Kit upgrade (accurate hair segmentation + face boxes)
+      if (ref.read(appPreferencesProvider).autoDetectSubject && !photo.isAsset) {
+        _upgradeWithOnDeviceMlKit(photo, proxy, initialConfig, gen);
+      }
     } catch (_) {
       if (mounted && gen == _loadGeneration) {
         setState(() => _loadingPhoto = false);
       }
     }
+  }
+
+  Future<void> _upgradeWithOnDeviceMlKit(
+    PhotoAsset photo,
+    DecodedPhotoProxy proxy,
+    EditConfig initialConfig,
+    int gen,
+  ) async {
+    final seg = await FremOnDeviceAiEngine.segmentSubjectMatte(
+      filePath: photo.filePath,
+      fallbackMaskRgba192: proxy.maskProxyRgba,
+    );
+    if (!mounted || gen != _loadGeneration) return;
+
+    final faceRes = await FremOnDeviceAiEngine.detectFacesNormalized(
+      filePath: photo.filePath,
+      imageWidth: photo.width,
+      imageHeight: photo.height,
+      histogramRgba96: proxy.histogramRgba,
+    );
+    if (!mounted || gen != _loadGeneration) return;
+
+    final refinedScene = FremOnDeviceAiEngine.analyzeScene(
+      histogramRgba96: proxy.histogramRgba,
+      currentConfig: ref.read(editHistoryProvider).current,
+      detectedFaces: faceRes.faces,
+      usedMlKit: seg.usedMlKit || faceRes.usedMlKit,
+    );
+
+    setState(() {
+      _baseSubjectMatte = seg.matte;
+      _usedMlKitMask = seg.usedMlKit;
+      _detectedFaces = faceRes.faces;
+      _sceneAnalysis = refinedScene;
+    });
+
+    await _rebuildMaskTexture(
+      ref.read(editHistoryProvider).current.backgroundRemoval.brushStrokes,
+      generation: gen,
+    );
   }
 
   Future<void> _rebuildMaskTexture(
@@ -455,6 +563,218 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     );
   }
 
+  void _showFloatingNotice(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 72),
+        content: Text(message),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _openAiTextEditSheet() async {
+    final l10n = AppLocalizations.of(context);
+    final prefs = ref.read(appPreferencesProvider);
+    final current = ref.read(editHistoryProvider).current;
+
+    final result = await showModalBottomSheet<AiTextEditResult>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => _AiTextEditSheet(
+        title: l10n.trAiTextEdit,
+        currentConfig: current,
+        geminiApiKey: prefs.geminiApiKey,
+      ),
+    );
+    if (result == null || !mounted) return;
+    ref.read(editHistoryProvider.notifier).update(result.config);
+    _showFloatingNotice(result.summary);
+  }
+
+  Future<void> _runAiEnhance2x() async {
+    final ready = await _ensureActivePhotoInStudio();
+    if (ready == null || !mounted || _runningEnhance) return;
+    setState(() => _runningEnhance = true);
+    try {
+      final enhanced = await FremAiEnhanceEngine.enhanceAndUpscale2x(
+        sourcePath: ready.filePath,
+      );
+      if (!mounted) return;
+      final enhancedAsset = ready.copyWith(
+        id: 'enh-${DateTime.now().microsecondsSinceEpoch}',
+        title: '${ready.title} HD',
+        fileName:
+            '${ready.fileName.replaceAll(RegExp(r'\.[^.]+$'), '')}_2x.jpg',
+        filePath: enhanced.outputPath,
+        width: enhanced.enhancedWidth,
+        height: enhanced.enhancedHeight,
+        updatedAt: DateTime.now(),
+        isEdited: true,
+      );
+      final currentCfg = ref.read(editHistoryProvider).current;
+      final saved = await ref
+          .read(photoLibraryProvider.notifier)
+          .importDevicePhotoAsStudioCopy(
+            enhancedAsset,
+            initialConfig: currentCfg,
+            presetLabel: '${ready.presetLabel} · 2× HD',
+          );
+      if (!mounted) return;
+      _slots.insert(_currentIndex, _EditorPhotoSlot(studioPhotoId: saved.id));
+      await _loadSlotAt(_currentIndex);
+      _showFloatingNotice(
+        'AI 2× HD selesai (${enhanced.originalWidth}×${enhanced.originalHeight} → ${enhanced.enhancedWidth}×${enhanced.enhancedHeight} px)',
+      );
+    } catch (_) {
+      _showFloatingNotice('Gagal memperjelas foto.');
+    } finally {
+      if (mounted) setState(() => _runningEnhance = false);
+    }
+  }
+
+  Future<void> _openSnapshotsSheet() async {
+    final ready = await _ensureActivePhotoInStudio();
+    if (ready == null || !mounted) return;
+    final l10n = AppLocalizations.of(context);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Consumer(
+        builder: (ctx, sheetRef, _) {
+          final snaps =
+              sheetRef.watch(photoLibraryProvider).snapshotsFor(ready.id);
+          final scheme = Theme.of(ctx).colorScheme;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Symbols.history_rounded,
+                        size: 20,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        l10n.trSnapshotsTitle,
+                        style: Theme.of(ctx).textTheme.titleSmall,
+                      ),
+                      const Spacer(),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () async {
+                          final name = await showDialog<String>(
+                            context: ctx,
+                            builder: (_) => _QuickTextDialog(
+                              title: l10n.trSaveSnapshot,
+                              hint: 'Contoh: Versi Warm / Versi B&W',
+                              cancelLabel: l10n.trCancel,
+                              saveLabel: l10n.trSave,
+                            ),
+                          );
+                          if (name == null || name.trim().isEmpty) return;
+                          sheetRef
+                              .read(photoLibraryProvider.notifier)
+                              .saveEditSnapshot(
+                                ready.id,
+                                name.trim(),
+                                sheetRef.read(editHistoryProvider).current,
+                              );
+                        },
+                        icon: const Icon(Symbols.add_rounded, size: 15),
+                        label: Text(l10n.trSaveSnapshot),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (snaps.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      child: Text(
+                        'Belum ada versi tersimpan. Simpan beberapa variasi edit (misal Warm, B&W) untuk 1 foto ini tanpa menggandakan file.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(ctx).textTheme.bodySmall,
+                      ),
+                    )
+                  else
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 280),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: snaps.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 6),
+                        itemBuilder: (_, i) {
+                          final s = snaps[i];
+                          final summary = PresetChangeSummary.compactSummary(
+                            PresetChangeSummary.fromConfig(s.config),
+                            maxItems: 3,
+                          );
+                          return ListTile(
+                            dense: true,
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(FremRadius.md),
+                              side: BorderSide(color: scheme.outlineVariant),
+                            ),
+                            tileColor: scheme.surfaceContainer,
+                            leading: Icon(
+                              Symbols.bookmark_rounded,
+                              size: 18,
+                              color: scheme.primary,
+                            ),
+                            title: Text(s.name),
+                            subtitle: Text(
+                              summary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(ctx)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(fontSize: 11),
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(
+                                Symbols.delete_outline_rounded,
+                                size: 18,
+                              ),
+                              onPressed: () => sheetRef
+                                  .read(photoLibraryProvider.notifier)
+                                  .deleteEditSnapshot(ready.id, s.id),
+                            ),
+                            onTap: () {
+                              ref
+                                  .read(editHistoryProvider.notifier)
+                                  .update(s.config);
+                              Navigator.of(ctx).pop();
+                              _showFloatingNotice('Versi "${s.name}" dipulihkan.');
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _handleMoreMenuAction(
     _EditorMoreAction action,
     PhotoAsset? photo,
@@ -471,14 +791,24 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         if (ready == null || !mounted) return;
         context.push('/export/${ready.id}');
 
+      case _EditorMoreAction.aiTextEdit:
+        await _openAiTextEditSheet();
+
+      case _EditorMoreAction.aiEnhance2x:
+        await _runAiEnhance2x();
+
+      case _EditorMoreAction.snapshots:
+        await _openSnapshotsSheet();
+
       case _EditorMoreAction.viewOptions:
         await _showViewOptionsSheet();
 
       case _EditorMoreAction.createPreset:
         final savedName = await showDialog<String>(
           context: context,
-          builder: (_) => _QuickSavePresetDialog(
+          builder: (_) => _QuickTextDialog(
             title: l10n.trSaveCustomPreset,
+            hint: 'Contoh: Warm Studio',
             cancelLabel: l10n.trCancel,
             saveLabel: l10n.trSave,
           ),
@@ -496,11 +826,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
             config: created.customConfig!,
           );
         }
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Preset "${created.name}" tersimpan.')),
-          );
-        }
+        _showFloatingNotice('Preset "${created.name}" tersimpan.');
 
       case _EditorMoreAction.copySettings:
         final activePresetName = library.allPresets
@@ -509,16 +835,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                 .firstOrNull ??
             (photo?.presetLabel ?? 'Edit Aktif');
         libCtrl.copyPresetToClipboard(history.current, label: activePresetName);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 72),
-              content: Text('${l10n.trPresetCopiedPrefix} $activePresetName'),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
+        _showFloatingNotice('${l10n.trPresetCopiedPrefix} $activePresetName');
 
       case _EditorMoreAction.pasteSettings:
         final copied = library.copiedPresetConfig;
@@ -528,20 +845,12 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           showOriginal: false,
         );
         historyCtrl.update(merged);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 72),
-              content: Text(
-                '${l10n.trPastePreset}: ${library.copiedPresetName ?? ''}',
-              ),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
+        _showFloatingNotice(
+          '${l10n.trPastePreset}: ${library.copiedPresetName ?? ''}',
+        );
 
       case _EditorMoreAction.resetEdits:
+        setState(() => _splitCompareActive = false);
         historyCtrl.update(
           const EditConfig(
             preset: PresetAdjustment(presetId: 'natural', intensity: 1.0),
@@ -569,7 +878,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.show_chart_rounded, size: 20),
+                  secondary: const Icon(Symbols.show_chart_rounded, size: 20),
                   title: const Text('Live Histogram'),
                   value: _showHistogram,
                   onChanged: (v) {
@@ -580,7 +889,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                 const Divider(),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.grid_on_rounded, size: 20),
+                  leading: const Icon(Symbols.grid_on_rounded, size: 20),
                   title: Text(l10n.trDefaultGrid),
                   trailing: SegmentedButton<EditorGridMode>(
                     showSelectedIcon: false,
@@ -618,6 +927,20 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         ),
       ),
     );
+  }
+
+  void _cycleCompareMode(EditHistoryController historyCtrl, EditConfig current) {
+    if (!current.showOriginal && !_splitCompareActive) {
+      setState(() {
+        _splitCompareActive = true;
+        _splitCompareX = 0.50;
+      });
+    } else if (_splitCompareActive) {
+      setState(() => _splitCompareActive = false);
+      historyCtrl.preview(current.copyWith(showOriginal: true));
+    } else {
+      historyCtrl.preview(current.copyWith(showOriginal: false));
+    }
   }
 
   @override
@@ -660,10 +983,20 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     final brushPaintingActive = _activeTab == EditorToolTab.masking &&
         _showBackgroundRemoval &&
         _brushModeActive;
+    final isZoomed = _zoomScale > 1.03;
+    final canZoomPan = _activeTab != EditorToolTab.crop &&
+        !brushPaintingActive &&
+        !_draggingSplit;
     final canSwipePhotos = _slots.length > 1 &&
         _activeTab != EditorToolTab.crop &&
         !brushPaintingActive &&
-        !_draggingHorizon;
+        !_draggingHorizon &&
+        !_draggingSplit &&
+        !isZoomed;
+
+    final compareLabel = history.current.showOriginal
+        ? l10n.beforeLabel
+        : (_splitCompareActive ? l10n.trSplitLabel : l10n.afterLabel);
 
     return PopScope(
       onPopInvokedWithResult: (_, _) => _syncToLibrary(onlyIfModified: true),
@@ -671,7 +1004,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         appBar: AppBar(
           leading: IconButton(
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.arrow_back_rounded, size: 21),
+            icon: const Icon(Symbols.arrow_back_rounded, size: 21),
             onPressed: () {
               _syncToLibrary(onlyIfModified: true);
               context.pop();
@@ -705,24 +1038,35 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           ),
           actions: [
             IconButton(
+              tooltip: l10n.trAiTextEdit,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              icon: Icon(
+                Symbols.auto_awesome_rounded,
+                size: 19,
+                color: scheme.primary,
+              ),
+              onPressed: _openAiTextEditSheet,
+            ),
+            IconButton(
               tooltip: 'Undo',
               visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              icon: const Icon(Icons.undo_rounded, size: 20),
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              icon: const Icon(Symbols.undo_rounded, size: 20),
               onPressed: history.canUndo ? historyCtrl.undo : null,
             ),
             IconButton(
               tooltip: 'Redo',
               visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              icon: const Icon(Icons.redo_rounded, size: 20),
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              icon: const Icon(Symbols.redo_rounded, size: 20),
               onPressed: history.canRedo ? historyCtrl.redo : null,
             ),
             IconButton(
               tooltip: l10n.trShare,
               visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              icon: const Icon(Icons.share_outlined, size: 19),
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              icon: const Icon(Symbols.share_rounded, size: 19),
               onPressed: () async {
                 final ready = await _ensureActivePhotoInStudio();
                 if (ready == null || !context.mounted) return;
@@ -736,18 +1080,17 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
             IconButton(
               tooltip: l10n.exportAction,
               visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              icon: const Icon(Icons.file_download_outlined, size: 21),
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              icon: const Icon(Symbols.download_rounded, size: 20),
               onPressed: () async {
                 final ready = await _ensureActivePhotoInStudio();
                 if (ready == null || !context.mounted) return;
                 context.push('/export/${ready.id}');
               },
             ),
-            // Top-right 3-dot overflow menu (matches reference navigation layout)
             PopupMenuButton<_EditorMoreAction>(
               tooltip: 'Menu',
-              icon: const Icon(Icons.more_vert_rounded, size: 21),
+              icon: const Icon(Symbols.more_vert_rounded, size: 21),
               offset: const Offset(0, 44),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(FremRadius.lg),
@@ -758,14 +1101,35 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                 PopupMenuItem(
                   value: _EditorMoreAction.saveCopy,
                   child: _MenuRow(
-                    icon: Icons.file_download_outlined,
+                    icon: Symbols.download_rounded,
                     label: l10n.trSaveCopyToDevice,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _EditorMoreAction.aiTextEdit,
+                  child: _MenuRow(
+                    icon: Symbols.auto_awesome_rounded,
+                    label: l10n.trAiTextEdit,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _EditorMoreAction.aiEnhance2x,
+                  child: _MenuRow(
+                    icon: Symbols.hd_rounded,
+                    label: l10n.trAiEnhance2x,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _EditorMoreAction.snapshots,
+                  child: _MenuRow(
+                    icon: Symbols.history_rounded,
+                    label: l10n.trSnapshotsTitle,
                   ),
                 ),
                 PopupMenuItem(
                   value: _EditorMoreAction.viewOptions,
                   child: _MenuRow(
-                    icon: Icons.visibility_outlined,
+                    icon: Symbols.visibility_rounded,
                     label: l10n.trShowOptions,
                   ),
                 ),
@@ -773,14 +1137,14 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                 PopupMenuItem(
                   value: _EditorMoreAction.createPreset,
                   child: _MenuRow(
-                    icon: Icons.auto_awesome_outlined,
+                    icon: Symbols.add_photo_alternate_rounded,
                     label: l10n.trCreatePreset,
                   ),
                 ),
                 PopupMenuItem(
                   value: _EditorMoreAction.copySettings,
                   child: _MenuRow(
-                    icon: Icons.copy_all_rounded,
+                    icon: Symbols.content_copy_rounded,
                     label: l10n.trCopySettings,
                   ),
                 ),
@@ -788,7 +1152,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                   value: _EditorMoreAction.pasteSettings,
                   enabled: library.hasCopiedPreset,
                   child: _MenuRow(
-                    icon: Icons.content_paste_go_rounded,
+                    icon: Symbols.content_paste_go_rounded,
                     label: library.hasCopiedPreset
                         ? '${l10n.trPasteSettings} (${library.copiedPresetName})'
                         : l10n.trPasteSettings,
@@ -799,7 +1163,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                 PopupMenuItem(
                   value: _EditorMoreAction.resetEdits,
                   child: _MenuRow(
-                    icon: Icons.restart_alt_rounded,
+                    icon: Symbols.restart_alt_rounded,
                     label: l10n.trResetAllEdits,
                   ),
                 ),
@@ -810,7 +1174,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         ),
         body: Column(
           children: [
-            // Top 60%: Spacious Edge-to-Edge Photo Preview Canvas
+            if (_runningEnhance) const LinearProgressIndicator(minHeight: 2),
+            // Top 60%: Edge-to-Edge Photo Canvas with Pinch-to-Zoom & Split Before/After
             Expanded(
               flex: 60,
               child: Container(
@@ -831,7 +1196,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                         final isActive = index == _currentIndex;
 
                         if (isActive && _proxy?.previewImage != null) {
-                          return FremGpuPhotoView(
+                          Widget photoView = FremGpuPhotoView(
                             image: _proxy!.previewImage,
                             subjectMaskImage: _subjectMaskImage,
                             config: history.current,
@@ -839,6 +1204,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             applyCrop: _activeTab != EditorToolTab.crop,
                             gridMode: _gridMode,
                             showHorizonGrid: _draggingHorizon,
+                            splitCompareX: _splitCompareActive &&
+                                    !history.current.showOriginal
+                                ? _splitCompareX
+                                : null,
                             brushActive: brushPaintingActive,
                             brushSizeNormalized: _brushSize,
                             onBrushStroke: _handleBrushStroke,
@@ -868,8 +1237,36 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                       history.current.copyWith(crop: nextCrop),
                                     ),
                                   )
-                                : null,
+                                : (_splitCompareActive &&
+                                        !history.current.showOriginal
+                                    ? _SplitBeforeAfterOverlay(
+                                        splitX: _splitCompareX,
+                                        beforeLabel: l10n.trBeforeShort,
+                                        afterLabel: l10n.trAfterShort,
+                                        onDragStart: () =>
+                                            setState(() => _draggingSplit = true),
+                                        onDragEnd: () =>
+                                            setState(() => _draggingSplit = false),
+                                        onChanged: (x) =>
+                                            setState(() => _splitCompareX = x),
+                                      )
+                                    : null),
                           );
+
+                          if (canZoomPan) {
+                            photoView = GestureDetector(
+                              onDoubleTap: _toggleDoubleTapZoom,
+                              child: InteractiveViewer(
+                                transformationController: _zoomController,
+                                minScale: 1.0,
+                                maxScale: 5.0,
+                                panEnabled: isZoomed,
+                                scaleEnabled: true,
+                                child: photoView,
+                              ),
+                            );
+                          }
+                          return photoView;
                         }
 
                         return _SwipePlaceholderPhoto(
@@ -901,8 +1298,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             children: [
                               Icon(
                                 _brushRestoreMode
-                                    ? Icons.brush_rounded
-                                    : Icons.cleaning_services_outlined,
+                                    ? Symbols.brush_rounded
+                                    : Symbols.ink_eraser_rounded,
                                 size: 13,
                                 color: scheme.primary,
                               ),
@@ -929,6 +1326,47 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           histogram: _cachedHistogram,
                           iso: photo.iso,
                           aperture: photo.aperture,
+                        ),
+                      ),
+
+                    // Top-right: Zoom indicator pill when zoomed in (> 1.03x)
+                    if (isZoomed)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: GestureDetector(
+                          onTap: _resetZoom,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0C0E16)
+                                  .withValues(alpha: 0.84),
+                              borderRadius:
+                                  BorderRadius.circular(FremRadius.full),
+                              border: Border.all(color: scheme.primary),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Symbols.zoom_in_rounded,
+                                  size: 13,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${_zoomScale.toStringAsFixed(1)}× · ${l10n.trReset}',
+                                  style: FremTypography.mono(
+                                    fontSize: 10.5,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
 
@@ -965,8 +1403,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             children: [
                               Icon(
                                 _gridMode == EditorGridMode.off
-                                    ? Icons.grid_off_rounded
-                                    : Icons.grid_on_rounded,
+                                    ? Symbols.grid_off_rounded
+                                    : Symbols.grid_on_rounded,
                                 size: 13,
                                 color: _gridMode == EditorGridMode.off
                                     ? Colors.white70
@@ -994,7 +1432,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                       ),
                     ),
 
-                    // Bottom-center: Swipe photo switcher pill (visible when > 1 photo)
+                    // Bottom-center: Swipe photo switcher pill
                     if (canSwipePhotos)
                       Positioned(
                         bottom: 8,
@@ -1027,7 +1465,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(4),
                                     child: Icon(
-                                      Icons.chevron_left_rounded,
+                                      Symbols.chevron_left_rounded,
                                       size: 16,
                                       color: _currentIndex > 0
                                           ? Colors.white
@@ -1055,7 +1493,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(4),
                                     child: Icon(
-                                      Icons.chevron_right_rounded,
+                                      Symbols.chevron_right_rounded,
                                       size: 16,
                                       color: _currentIndex < _slots.length - 1
                                           ? Colors.white
@@ -1069,16 +1507,13 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                         ),
                       ),
 
-                    // Bottom-right: Before / After toggle
+                    // Bottom-right: Cycle Hasil -> Split Before/After -> Asli (+ hold peek)
                     Positioned(
                       bottom: 8,
                       right: 8,
                       child: GestureDetector(
-                        onTap: () => historyCtrl.preview(
-                          history.current.copyWith(
-                            showOriginal: !history.current.showOriginal,
-                          ),
-                        ),
+                        onTap: () =>
+                            _cycleCompareMode(historyCtrl, history.current),
                         onLongPressStart: (_) => historyCtrl.preview(
                           history.current.copyWith(showOriginal: true),
                         ),
@@ -1096,22 +1531,26 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             borderRadius:
                                 BorderRadius.circular(FremRadius.full),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.16),
+                              color: _splitCompareActive
+                                  ? scheme.primary
+                                  : Colors.white.withValues(alpha: 0.16),
                             ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
-                                Icons.compare_rounded,
+                              Icon(
+                                _splitCompareActive
+                                    ? Symbols.splitscreen_left_rounded
+                                    : Symbols.compare_rounded,
                                 size: 14,
-                                color: Colors.white,
+                                color: _splitCompareActive
+                                    ? scheme.primary
+                                    : Colors.white,
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                history.current.showOriginal
-                                    ? l10n.beforeLabel
-                                    : l10n.afterLabel,
+                                compareLabel,
                                 style: Theme.of(context)
                                     .textTheme
                                     .labelSmall
@@ -1127,7 +1566,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
               ),
             ),
 
-            // Bottom 40%: Elevated, Spacious Precision Control Deck (60:40 split)
+            // Bottom 40%: Elevated Full-Width Vertical Precision Control Deck
             Expanded(
               flex: 40,
               child: Container(
@@ -1142,7 +1581,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                   top: false,
                   child: Column(
                     children: [
-                      // Active panel sits comfortably elevated inside the 40% deck
                       Expanded(
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(
@@ -1163,14 +1601,14 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                 ),
                         ),
                       ),
-                      // Docked horizontal tool selector strip
                       Container(
                         padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerLow,
                           border: Border(
                             top: BorderSide(
-                              color: scheme.outlineVariant.withValues(alpha: 0.6),
+                              color:
+                                  scheme.outlineVariant.withValues(alpha: 0.6),
                             ),
                           ),
                         ),
@@ -1179,55 +1617,61 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           child: Row(
                             children: [
                               _ToolTabButton(
-                                icon: Icons.wb_sunny_outlined,
+                                icon: Symbols.wb_sunny_rounded,
                                 label: l10n.tabLight,
                                 selected: _activeTab == EditorToolTab.light,
                                 onTap: () => _selectTab(EditorToolTab.light),
                               ),
                               _ToolTabButton(
-                                icon: Icons.palette_outlined,
+                                icon: Symbols.palette_rounded,
                                 label: l10n.tabColor,
                                 selected: _activeTab == EditorToolTab.color,
                                 onTap: () => _selectTab(EditorToolTab.color),
                               ),
                               _ToolTabButton(
-                                icon: Icons.blur_on_rounded,
+                                icon: Symbols.blur_on_rounded,
                                 label: l10n.trTabEffects,
                                 selected: _activeTab == EditorToolTab.effects,
                                 onTap: () => _selectTab(EditorToolTab.effects),
                               ),
                               _ToolTabButton(
-                                icon: Icons.details_rounded,
+                                icon: Symbols.details_rounded,
                                 label: l10n.trTabDetail,
                                 selected: _activeTab == EditorToolTab.detail,
                                 onTap: () => _selectTab(EditorToolTab.detail),
                               ),
                               _ToolTabButton(
-                                icon: Icons.crop_rounded,
+                                icon: Symbols.lens_blur_rounded,
+                                label: l10n.trTabBokeh,
+                                selected: _activeTab == EditorToolTab.lensBlur,
+                                onTap: () => _selectTab(EditorToolTab.lensBlur),
+                              ),
+                              _ToolTabButton(
+                                icon: Symbols.crop_rounded,
                                 label: l10n.trTabCrop,
                                 selected: _activeTab == EditorToolTab.crop,
                                 onTap: () => _selectTab(EditorToolTab.crop),
                               ),
                               _ToolTabButton(
-                                icon: Icons.face_retouching_natural_outlined,
+                                icon: Symbols.face_retouching_natural_rounded,
                                 label: l10n.trTabRetouch,
                                 selected: _activeTab == EditorToolTab.retouch,
                                 onTap: () => _selectTab(EditorToolTab.retouch),
                               ),
                               _ToolTabButton(
-                                icon: Icons.layers_outlined,
+                                icon: Symbols.layers_rounded,
                                 label: l10n.tabMasking,
                                 selected: _activeTab == EditorToolTab.masking,
                                 onTap: () => _selectTab(EditorToolTab.masking),
                               ),
                               _ToolTabButton(
-                                icon: Icons.camera_outlined,
+                                icon: Symbols.camera_rounded,
                                 label: l10n.tabLens,
                                 selected: _activeTab == EditorToolTab.lens,
                                 onTap: () => _selectTab(EditorToolTab.lens),
                               ),
                               _ToolTabButton(
-                                icon: Icons.style_outlined,
+                                icon: Symbols.style_rounded,
                                 label: l10n.tabPreset,
                                 selected: _activeTab == EditorToolTab.presets,
                                 onTap: () => _selectTab(EditorToolTab.presets),
@@ -1248,6 +1692,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   }
 
   void _selectTab(EditorToolTab tab) {
+    if (tab == EditorToolTab.crop) {
+      _resetZoom();
+      _splitCompareActive = false;
+    }
     setState(() {
       _showBackgroundRemoval = false;
       _brushModeActive = false;
@@ -1261,8 +1709,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         brushModeActive: _brushModeActive,
         brushRestoreMode: _brushRestoreMode,
         brushSize: _brushSize,
-        onToggleBrushMode: (active) =>
-            setState(() => _brushModeActive = active),
+        onToggleBrushMode: (active) {
+          if (active) _resetZoom();
+          setState(() => _brushModeActive = active);
+        },
         onToggleRestoreErase: (restore) =>
             setState(() => _brushRestoreMode = restore),
         onBrushSizeChanged: (s) => setState(() => _brushSize = s),
@@ -1278,10 +1728,13 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       EditorToolTab.color => const ColorHslPanel(),
       EditorToolTab.effects => const EffectsPanel(),
       EditorToolTab.detail => const DetailPanel(),
+      EditorToolTab.lensBlur => LensBlurPanel(usedMlKitMask: _usedMlKitMask),
       EditorToolTab.crop => CropPanel(
           photo: photo,
           imageWidth: _proxy?.previewImage.width ?? photo.width,
           imageHeight: _proxy?.previewImage.height ?? photo.height,
+          detectedFaces: _detectedFaces,
+          histogramRgba96: _proxy?.histogramRgba,
         ),
       EditorToolTab.retouch => const RetouchPanel(),
       EditorToolTab.masking => MaskingPanel(
@@ -1306,8 +1759,270 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           onHorizonDragChanged: (dragging) =>
               setState(() => _draggingHorizon = dragging),
         ),
-      EditorToolTab.presets => PresetsPanel(photo: photo),
+      EditorToolTab.presets => PresetsPanel(
+          photo: photo,
+          sceneAnalysis: _sceneAnalysis,
+        ),
     };
+  }
+}
+
+/// Interactive draggable vertical Split-Screen Before/After curtain over live GPU canvas.
+class _SplitBeforeAfterOverlay extends StatelessWidget {
+  const _SplitBeforeAfterOverlay({
+    required this.splitX,
+    required this.beforeLabel,
+    required this.afterLabel,
+    required this.onDragStart,
+    required this.onDragEnd,
+    required this.onChanged,
+  });
+
+  final double splitX;
+  final String beforeLabel;
+  final String afterLabel;
+  final VoidCallback onDragStart;
+  final VoidCallback onDragEnd;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final h = constraints.maxHeight;
+        final lineX = (splitX.clamp(0.06, 0.94) * w);
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            // Thin crisp glowing curtain divider
+            Positioned(
+              left: lineX - 1,
+              top: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: Container(
+                  width: 2,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.5),
+                        blurRadius: 4,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Corner micro labels
+            Positioned(
+              top: 8,
+              left: 8,
+              child: IgnorePointer(child: _SplitTag(beforeLabel)),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IgnorePointer(child: _SplitTag(afterLabel)),
+            ),
+            // Wide ergonomic touch hit-zone along the divider bar
+            Positioned(
+              left: (lineX - 24).clamp(0.0, w - 48),
+              top: 0,
+              bottom: 0,
+              width: 48,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: (_) => onDragStart(),
+                onHorizontalDragUpdate: (d) {
+                  final next = (splitX + d.delta.dx / w).clamp(0.06, 0.94);
+                  onChanged(next);
+                },
+                onHorizontalDragEnd: (_) => onDragEnd(),
+                onHorizontalDragCancel: onDragEnd,
+                child: Center(
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0C0E16).withValues(alpha: 0.88),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.4),
+                    ),
+                    child: const Icon(
+                      Symbols.code_rounded,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // Center vertical guide reference
+            SizedBox(width: w, height: h),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SplitTag extends StatelessWidget {
+  const _SplitTag(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0C0E16).withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(FremRadius.full),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+      ),
+      child: Text(
+        text,
+        style: FremTypography.mono(fontSize: 9.5, color: Colors.white),
+      ),
+    );
+  }
+}
+
+class _AiTextEditSheet extends StatefulWidget {
+  const _AiTextEditSheet({
+    required this.title,
+    required this.currentConfig,
+    required this.geminiApiKey,
+  });
+
+  final String title;
+  final EditConfig currentConfig;
+  final String geminiApiKey;
+
+  @override
+  State<_AiTextEditSheet> createState() => _AiTextEditSheetState();
+}
+
+class _AiTextEditSheetState extends State<_AiTextEditSheet> {
+  final TextEditingController _ctrl = TextEditingController();
+  bool _running = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit([String? overrideText]) async {
+    final text = (overrideText ?? _ctrl.text).trim();
+    if (text.isEmpty || _running) return;
+    setState(() => _running = true);
+    final res = await FremAiTextEditService.applyPrompt(
+      prompt: text,
+      current: widget.currentConfig,
+      geminiApiKey: widget.geminiApiKey,
+    );
+    if (!mounted) return;
+    Navigator.of(context).pop(res);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final hasCloud = widget.geminiApiKey.trim().isNotEmpty;
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Symbols.auto_awesome_rounded,
+                    size: 20,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    widget.title,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainer,
+                      borderRadius: BorderRadius.circular(FremRadius.full),
+                      border: Border.all(color: scheme.outlineVariant),
+                    ),
+                    child: Text(
+                      hasCloud ? 'Cloud Gemini' : 'AI Offline',
+                      style: FremTypography.mono(
+                        fontSize: 10,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _ctrl,
+                autofocus: true,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  hintText: 'Contoh: buat lebih hangat seperti senja & tajam',
+                  suffixIcon: _running
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : IconButton(
+                          icon: const Icon(Symbols.send_rounded, size: 19),
+                          onPressed: _submit,
+                        ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final s in FremAiTextEditService.quickSuggestionsId)
+                    ActionChip(
+                      label: Text(
+                        s,
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelSmall
+                            ?.copyWith(fontSize: 11),
+                      ),
+                      onPressed: _running ? null : () => _submit(s),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1348,22 +2063,24 @@ class _MenuRow extends StatelessWidget {
   }
 }
 
-class _QuickSavePresetDialog extends StatefulWidget {
-  const _QuickSavePresetDialog({
+class _QuickTextDialog extends StatefulWidget {
+  const _QuickTextDialog({
     required this.title,
+    required this.hint,
     required this.cancelLabel,
     required this.saveLabel,
   });
 
   final String title;
+  final String hint;
   final String cancelLabel;
   final String saveLabel;
 
   @override
-  State<_QuickSavePresetDialog> createState() => _QuickSavePresetDialogState();
+  State<_QuickTextDialog> createState() => _QuickTextDialogState();
 }
 
-class _QuickSavePresetDialogState extends State<_QuickSavePresetDialog> {
+class _QuickTextDialogState extends State<_QuickTextDialog> {
   final TextEditingController _ctrl = TextEditingController();
 
   @override
@@ -1381,7 +2098,7 @@ class _QuickSavePresetDialogState extends State<_QuickSavePresetDialog> {
         autofocus: true,
         textInputAction: TextInputAction.done,
         onSubmitted: (v) => Navigator.of(context).pop(v),
-        decoration: const InputDecoration(hintText: 'Contoh: Warm Studio'),
+        decoration: InputDecoration(hintText: widget.hint),
       ),
       actions: [
         TextButton(

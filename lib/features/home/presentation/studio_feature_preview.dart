@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
@@ -148,7 +149,7 @@ class StudioFeatureSampleCard extends StatelessWidget {
                       ),
                       if (wide)
                         Icon(
-                          Icons.chevron_right_rounded,
+                          Symbols.chevron_right_rounded,
                           size: 18,
                           color: scheme.onSurfaceVariant,
                         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../app/theme/frem_tokens.dart';
 import '../l10n/app_localizations.dart';
@@ -39,29 +40,25 @@ class FremScaffoldShell extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _NavItem(
-                  icon: Icons.home_outlined,
-                  activeIcon: Icons.home_rounded,
+                  icon: Symbols.home_rounded,
                   label: l10n.navHome,
                   selected: navigationShell.currentIndex == 0,
                   onTap: () => navigationShell.goBranch(0),
                 ),
                 _NavItem(
-                  icon: Icons.tune_outlined,
-                  activeIcon: Icons.tune_rounded,
+                  icon: Symbols.tune_rounded,
                   label: l10n.navEdit,
                   selected: navigationShell.currentIndex == 1,
                   onTap: () => navigationShell.goBranch(1),
                 ),
                 _NavItem(
-                  icon: Icons.photo_library_outlined,
-                  activeIcon: Icons.photo_library_rounded,
+                  icon: Symbols.photo_library_rounded,
                   label: l10n.navGallery,
                   selected: navigationShell.currentIndex == 2,
                   onTap: () => navigationShell.goBranch(2),
                 ),
                 _NavItem(
-                  icon: Icons.settings_outlined,
-                  activeIcon: Icons.settings_rounded,
+                  icon: Symbols.settings_rounded,
                   label: l10n.navSettings,
                   selected: navigationShell.currentIndex == 3,
                   onTap: () => navigationShell.goBranch(3),
@@ -78,14 +75,12 @@ class FremScaffoldShell extends StatelessWidget {
 class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.icon,
-    required this.activeIcon,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
   final IconData icon;
-  final IconData activeIcon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -103,7 +98,13 @@ class _NavItem extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(selected ? activeIcon : icon, size: 20, color: color),
+            Icon(
+              icon,
+              size: 21,
+              color: color,
+              fill: selected ? 1.0 : 0.0,
+              weight: selected ? 500 : 350,
+            ),
             const SizedBox(height: 2),
             Text(
               label,

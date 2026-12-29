@@ -146,8 +146,34 @@ extension FremL10nExt on AppLocalizations {
   // Editor & Presets
   String get trTabEffects => _t(id: 'Efek', en: 'Effects', ja: '効果', zh: '效果', ko: '효과');
   String get trTabDetail => _t(id: 'Detail', en: 'Detail', ja: 'ディテール', zh: '细节', ko: '세부');
+  String get trTabBokeh => _t(id: 'Bokeh', en: 'Lens Blur', ja: 'ボケ', zh: '镜头模糊', ko: '렌즈 흐림');
   String get trTabCrop => _t(id: 'Crop', en: 'Crop', ja: '切り抜き', zh: '裁剪', ko: '자르기');
   String get trTabRetouch => _t(id: 'Poles', en: 'Retouch', ja: '美肌', zh: '润饰', ko: '보정');
+  String get trBlurIntensity => _t(id: 'Intensitas Blur', en: 'Blur Intensity', ja: 'ぼかし強度', zh: '模糊强度', ko: '흐림 강도');
+  String get trBokehBoost => _t(id: 'Kilau Bokeh', en: 'Bokeh Boost', ja: '玉ボケ強調', zh: '散景光斑', ko: '보케 광택');
+  String get trInvertFocus => _t(id: 'Balik Fokus (Blur Subjek)', en: 'Invert Focus', ja: 'フォーカス反転', zh: '反转焦点', ko: '초점 반전');
+  String get trVerticalPerspective => _t(id: 'Perspektif Vertikal', en: 'Vertical Perspective', ja: '垂直パース', zh: '垂直透视', ko: '수직 원근');
+  String get trHorizontalPerspective => _t(id: 'Perspektif Horizontal', en: 'Horizontal Perspective', ja: '水平パース', zh: '水平透视', ko: '수평 원근');
+  String get trColorGrading3Way => _t(id: 'Grading 3-Way', en: '3-Way Grading', ja: '3ウェイ調色', zh: '三色调色', ko: '3-Way 그레이딩');
+  String get trShadowsShort => _t(id: 'Bayangan', en: 'Shadows', ja: 'シャドウ', zh: '阴影', ko: '어두운 영역');
+  String get trMidtonesShort => _t(id: 'Midtone', en: 'Midtones', ja: '中間調', zh: '中间调', ko: '중간 톤');
+  String get trHighlightsShort => _t(id: 'Sorotan', en: 'Highlights', ja: 'ハイライト', zh: '高光', ko: '밝은 영역');
+  String get trBalanceLabel => _t(id: 'Keseimbangan', en: 'Balance', ja: 'バランス', zh: '平衡', ko: '밸런스');
+  String get trAiSmartCrop => _t(id: 'AI Crop', en: 'AI Crop', ja: 'AI切抜', zh: 'AI裁剪', ko: 'AI 자르기');
+  String get trAiSceneRec => _t(id: 'Rekomendasi AI', en: 'AI Picks', ja: 'AIおすすめ', zh: 'AI 推荐', ko: 'AI 추천');
+  String get trAiTextEdit => _t(id: 'AI Edit Teks', en: 'AI Text Edit', ja: 'AIテキスト編集', zh: 'AI 文字修图', ko: 'AI 텍스트 편집');
+  String get trAiEnhance2x => _t(id: 'AI Perjelas 2× & Deblur', en: 'AI Enhance 2× & Deblur', ja: 'AI 2倍高画質化', zh: 'AI 2倍超清去模糊', ko: 'AI 2배 선명화');
+  String get trSnapshotsTitle => _t(id: 'Versi & Snapshot', en: 'Versions & Snapshots', ja: 'バージョン履歴', zh: '编辑版本快照', ko: '편집 버전 스냅샷');
+  String get trSaveSnapshot => _t(id: 'Simpan Versi', en: 'Save Version', ja: 'バージョン保存', zh: '保存版本', ko: '버전 저장');
+  String get trSplitLabel => _t(id: 'Split', en: 'Split', ja: '分割比較', zh: '分屏对比', ko: '분할 비교');
+  String get trGeminiKeyTitle => _t(id: 'Cloud AI Gemini API Key (Opsional)', en: 'Cloud AI Gemini API Key (Optional)', ja: 'Cloud AI Gemini APIキー（任意）', zh: '云端 Gemini API 密钥（可选）', ko: 'Cloud AI Gemini API 키 (선택)');
+  String get trGeminiKeySub => _t(
+        id: 'Kosongkan untuk AI offline gratis, atau isi API key Gemini untuk AI teks online',
+        en: 'Leave blank for free offline AI, or enter a Gemini key for online cloud AI text edits',
+        ja: '空欄で無料のオフラインAI、キー入力でオンラインGemini AIに対応',
+        zh: '留空使用免费离线 AI，填写密钥启用云端 Gemini AI 修图',
+        ko: '비워두면 무료 오프라인 AI 사용, 키 입력 시 온라인 Gemini AI 연동',
+      );
   String get trSaveCopyToDevice => _t(id: 'Simpan salinan ke perangkat', en: 'Save copy to device', ja: '端末にコピーを保存', zh: '保存副本到设备', ko: '기기에 사본 저장');
   String get trShowOptions => _t(id: 'Tampilkan opsi', en: 'View options', ja: '表示オプション', zh: '显示选项', ko: '보기 옵션');
   String get trCreatePreset => _t(id: 'Buat Preset', en: 'Create Preset', ja: 'プリセットを作成', zh: '创建预设', ko: '프리셋 만들기');

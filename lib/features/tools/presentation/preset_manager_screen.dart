@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
@@ -31,13 +32,13 @@ class PresetManagerScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: l10n.trBackupPresetsTitle,
-            icon: const Icon(Icons.upload_file_outlined, size: 20),
+            icon: const Icon(Symbols.upload_file_rounded, size: 20),
             onPressed: () =>
                 FremPresetIoService.showSelectiveBackupDialog(context, ref),
           ),
           IconButton(
             tooltip: l10n.trImportPresetFileTitle,
-            icon: const Icon(Icons.download_outlined, size: 20),
+            icon: const Icon(Symbols.download_rounded, size: 20),
             onPressed: () =>
                 FremPresetIoService.importPresetFromFile(context, ref),
           ),
@@ -74,7 +75,7 @@ class PresetManagerScreen extends ConsumerWidget {
               child: Column(
                 children: [
                   Icon(
-                    Icons.style_outlined,
+                    Symbols.style_rounded,
                     size: 28,
                     color: scheme.onSurfaceVariant,
                   ),
@@ -104,7 +105,7 @@ class PresetManagerScreen extends ConsumerWidget {
                   for (var i = 0; i < custom.length; i++) ...[
                     if (i > 0) const Divider(),
                     ListTile(
-                      leading: Icon(Icons.bookmark_outline_rounded,
+                      leading: Icon(Symbols.bookmark_rounded,
                           color: scheme.primary),
                       title: Text(custom[i].name),
                       subtitle: Text(
@@ -119,13 +120,13 @@ class PresetManagerScreen extends ConsumerWidget {
                         children: [
                           IconButton(
                             tooltip: 'Detail Perubahan',
-                            icon: const Icon(Icons.info_outline_rounded, size: 18),
+                            icon: const Icon(Symbols.info_rounded, size: 18),
                             onPressed: () =>
                                 showStudioPresetDetails(context, custom[i]),
                           ),
                           IconButton(
                             tooltip: 'Ubah Nama',
-                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            icon: const Icon(Symbols.edit_rounded, size: 18),
                             onPressed: () async {
                               final renamed = await showDialog<String>(
                                 context: context,
@@ -143,7 +144,7 @@ class PresetManagerScreen extends ConsumerWidget {
                           IconButton(
                             tooltip: 'Hapus',
                             icon: Icon(
-                              Icons.delete_outline_rounded,
+                              Symbols.delete_rounded,
                               size: 18,
                               color: scheme.error,
                             ),
@@ -229,7 +230,7 @@ class PresetManagerScreen extends ConsumerWidget {
                 for (var i = 0; i < builtIn.length; i++) ...[
                   if (i > 0) const Divider(),
                   ListTile(
-                    leading: const Icon(Icons.auto_awesome_outlined, size: 19),
+                    leading: const Icon(Symbols.auto_awesome_rounded, size: 19),
                     title: Text(builtIn[i].name),
                     subtitle: Text(
                       PresetChangeSummary.compactSummary(
@@ -247,11 +248,11 @@ class PresetManagerScreen extends ConsumerWidget {
                       children: [
                         IconButton(
                           tooltip: 'Detail Perubahan',
-                          icon: const Icon(Icons.info_outline_rounded, size: 18),
+                          icon: const Icon(Symbols.info_rounded, size: 18),
                           onPressed: () =>
                               showStudioPresetDetails(context, builtIn[i]),
                         ),
-                        const Icon(Icons.chevron_right_rounded, size: 18),
+                        const Icon(Symbols.chevron_right_rounded, size: 18),
                       ],
                     ),
                     onTap: () => _applyPresetToPhoto(context, ref, builtIn[i]),

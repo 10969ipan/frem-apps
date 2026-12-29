@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../../app/theme/frem_tokens.dart';
@@ -87,7 +88,7 @@ class _DeviceAssetThumbState extends ConsumerState<DeviceAssetThumb> {
               Container(
                 color: scheme.surfaceContainer,
                 child: Icon(
-                  Icons.photo_outlined,
+                  Symbols.photo_rounded,
                   size: 20,
                   color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
                 ),

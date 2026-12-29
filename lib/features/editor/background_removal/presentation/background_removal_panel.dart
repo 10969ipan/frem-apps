@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/theme/frem_tokens.dart';
 import '../../../../app/theme/frem_typography.dart';
@@ -73,7 +74,7 @@ class _BackgroundRemovalPanelState
           children: [
             GestureDetector(
               onTap: widget.onClose,
-              child: const Icon(Icons.chevron_left_rounded, size: 20),
+              child: const Icon(Symbols.chevron_left_rounded, size: 20),
             ),
             const SizedBox(width: 4),
             Text(
@@ -187,7 +188,7 @@ class _BackgroundRemovalPanelState
                         ),
                       ),
                       child: const Icon(
-                        Icons.colorize_rounded,
+                        Symbols.colorize_rounded,
                         size: 15,
                         color: Colors.white,
                       ),
@@ -220,7 +221,7 @@ class _BackgroundRemovalPanelState
                     ),
                     child: selected
                         ? Icon(
-                            Icons.check_rounded,
+                            Symbols.check_rounded,
                             size: 15,
                             color: Color(swatch.argb).computeLuminance() > 0.55
                                 ? Colors.black
@@ -239,7 +240,7 @@ class _BackgroundRemovalPanelState
           children: [
             Expanded(
               child: _RefineActionBtn(
-                icon: Icons.auto_fix_high_rounded,
+                icon: Symbols.auto_fix_high_rounded,
                 label: l10n.refineEdge,
                 active: bg.edgeRefineEnabled && !widget.brushModeActive,
                 onTap: () {
@@ -260,7 +261,7 @@ class _BackgroundRemovalPanelState
             const SizedBox(width: 8),
             Expanded(
               child: _RefineActionBtn(
-                icon: Icons.brush_outlined,
+                icon: Symbols.brush_rounded,
                 label: l10n.restoreArea,
                 active: widget.brushModeActive,
                 onTap: () {

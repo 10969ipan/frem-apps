@@ -1,18 +1,22 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frem/core/engine/ai_enhance_engine.dart';
 import 'package:frem/core/engine/dng_raw_decoder.dart';
 import 'package:frem/core/engine/export_pipeline.dart';
 import 'package:frem/core/engine/gpu_shader_renderer.dart';
 import 'package:frem/core/engine/icc_exif_writer.dart';
 import 'package:frem/core/engine/lightroom_xmp_codec.dart';
+import 'package:frem/core/engine/on_device_ai_engine.dart';
 import 'package:frem/core/models/edit_config.dart';
 import 'package:frem/core/models/export_options.dart';
 import 'package:frem/core/models/photo_asset.dart';
 import 'package:frem/core/models/preset_change_summary.dart';
+import 'package:frem/core/services/ai_text_edit_service.dart';
 import 'package:frem/core/services/app_preferences_provider.dart';
 import 'package:frem/core/services/photo_library_provider.dart';
 import 'package:frem/core/services/share_service.dart';
@@ -541,6 +545,176 @@ void main() {
       final decoded = img.decodePng(await File(out.outputPath).readAsBytes())!;
       // Dark creative vignette (-45) makes corner noticeably darker than center
       expect(decoded.getPixel(2, 2).r, lessThan(decoded.getPixel(48, 48).r));
+    });
+
+    test('AI Studio features: 3-Way Color Grading, Lens Blur Bokeh, Perspective V/H & Snapshots roundtrip', () async {
+      const cfg = EditConfig(
+        colorGrading: ColorGradingAdjustment(
+          shadowHue: 215,
+          shadowSat: 32,
+          midtoneHue: 185,
+          midtoneSat: 12,
+          highlightHue: 38,
+          highlightSat: 28,
+          balance: -15,
+        ),
+        lens: LensAdjustment(
+          verticalPerspective: 18,
+          horizontalPerspective: -12,
+        ),
+        lensBlur: LensBlurAdjustment(
+          amount: 0.65,
+          bokehBoost: 0.45,
+          invertFocus: false,
+        ),
+      );
+
+      // JSON roundtrip
+      final restored = EditConfig.fromJson(cfg.toJson());
+      expect(restored.colorGrading.shadowHue, closeTo(215, 1e-4));
+      expect(restored.colorGrading.shadowSat, closeTo(32, 1e-4));
+      expect(restored.colorGrading.midtoneHue, closeTo(185, 1e-4));
+      expect(restored.colorGrading.highlightHue, closeTo(38, 1e-4));
+      expect(restored.colorGrading.balance, closeTo(-15, 1e-4));
+      expect(restored.lens.verticalPerspective, closeTo(18, 1e-4));
+      expect(restored.lens.horizontalPerspective, closeTo(-12, 1e-4));
+      expect(restored.lensBlur.amount, closeTo(0.65, 1e-4));
+      expect(restored.lensBlur.bokehBoost, closeTo(0.45, 1e-4));
+      expect(restored.lensBlur.apertureLabel, startsWith('f/'));
+
+      // PresetChangeSummary coverage
+      final summaryLabels =
+          PresetChangeSummary.fromConfig(cfg).map((e) => e.label).toList();
+      expect(
+        summaryLabels,
+        containsAll([
+          'Bayangan',
+          'Midtone',
+          'Sorotan',
+          'Perspektif V',
+          'Perspektif H',
+          'Lens Blur',
+        ]),
+      );
+
+      // Adobe Lightroom XMP roundtrip for 3-Way Color Grading
+      const preset = StudioPreset(
+        id: 'grade-3way',
+        name: 'Teal & Gold 3-Way',
+        category: PresetCategory.custom,
+        shaderIndex: 0,
+        customConfig: cfg,
+      );
+      final xmp = LightroomXmpPresetCodec.exportPresetToXmp(preset);
+      expect(xmp, contains('crs:SplitToningShadowHue="215"'));
+      expect(xmp, contains('crs:ColorGradeMidtoneHue="185"'));
+      expect(xmp, contains('crs:SplitToningHighlightHue="38"'));
+      final parsedXmp = LightroomXmpPresetCodec.parseXmpToPreset(xmp);
+      expect(parsedXmp.customConfig!.colorGrading.shadowHue, closeTo(215, 1e-4));
+      expect(parsedXmp.customConfig!.colorGrading.highlightSat, closeTo(28, 1e-4));
+
+      // Edit Snapshots in PhotoLibraryController & Gemini API key preference
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final libCtrl = container.read(photoLibraryProvider.notifier);
+      final snap = libCtrl.saveEditSnapshot('photo-a', 'Look Senja v1', cfg);
+      expect(container.read(photoLibraryProvider).snapshotsFor('photo-a').length, 1);
+      expect(snap.name, 'Look Senja v1');
+      libCtrl.deleteEditSnapshot('photo-a', snap.id);
+      expect(container.read(photoLibraryProvider).snapshotsFor('photo-a'), isEmpty);
+
+      final prefsCtrl = container.read(appPreferencesProvider.notifier);
+      prefsCtrl.setGeminiApiKey('AIzaTestKey123');
+      expect(container.read(appPreferencesProvider).hasGeminiApiKey, isTrue);
+      prefsCtrl.setGeminiApiKey('');
+      expect(container.read(appPreferencesProvider).hasGeminiApiKey, isFalse);
+
+      // CPU Export with 3-Way Grading + Perspective + Portrait Bokeh
+      final tmpDir = await Directory.systemTemp.createTemp('frem_ai_exp_');
+      addTearDown(() => tmpDir.delete(recursive: true));
+      final sample = img.Image(width: 96, height: 96);
+      img.fill(sample, color: img.ColorRgb8(130, 140, 155));
+      final srcFile = File('${tmpDir.path}${Platform.pathSeparator}ai_src.jpg');
+      await srcFile.writeAsBytes(img.encodeJpg(sample, quality: 92));
+
+      final out = await FremExportPipeline().export(
+        asset: PhotoAsset(
+          id: 'ai-exp-1',
+          title: 'ai_src',
+          fileName: 'ai_src.jpg',
+          filePath: srcFile.path,
+          updatedAt: DateTime.now(),
+          isAsset: false,
+          width: 96,
+          height: 96,
+        ),
+        config: cfg,
+        options: const ExportOptions(format: ExportFormat.jpeg),
+        saveToGallery: false,
+        onProgress: (_, _) {},
+      );
+      expect(out.width, 96);
+      expect(out.height, 96);
+    });
+
+    test('On-Device AI Scene Classifier, AI Smart Crop, Offline Text-to-Edit & 2x Super-Resolution Enhance', () async {
+      // 1. Scene Classifier detects Portrait when faces are provided
+      final hist = Uint8List(96 * 96 * 4);
+      for (var i = 0; i < 96 * 96; i++) {
+        hist[i * 4] = 160;
+        hist[i * 4 + 1] = 135;
+        hist[i * 4 + 2] = 120;
+        hist[i * 4 + 3] = 255;
+      }
+      final portraitScene = FremOnDeviceAiEngine.analyzeScene(
+        histogramRgba96: hist,
+        currentConfig: const EditConfig(),
+        detectedFaces: const [Rect.fromLTWH(0.60, 0.15, 0.25, 0.28)],
+      );
+      expect(portraitScene.scene, FremSceneType.portrait);
+      expect(portraitScene.recommendedPresetIds.length, 3);
+
+      // 2. AI Smart Crop shifts crop toward detected face on right side of landscape frame
+      final smartCrop = FremOnDeviceAiEngine.computeSmartCrop(
+        current: const CropAdjustment(),
+        imageAspect: 16 / 9,
+        targetAspect: 1.0,
+        presetId: 'ig_square',
+        detectedFaces: const [Rect.fromLTWH(0.65, 0.18, 0.22, 0.30)],
+      );
+      expect(smartCrop.left, greaterThan(0.30));
+      expect(smartCrop.aspectPresetId, 'ig_square');
+
+      // 3. Offline AI Text-to-Edit parses Indonesian/English natural-language prompts
+      final textRes = FremAiTextEditService.applyOfflinePrompt(
+        prompt: 'Hangat seperti senja dramatis dengan bokeh f/1.8 dan grain',
+        current: const EditConfig(),
+      );
+      expect(textRes.usedCloudAi, isFalse);
+      expect(textRes.config.color.temperatureK, greaterThan(5500));
+      expect(textRes.config.lensBlur.amount, greaterThan(0.3));
+      expect(textRes.config.effects.grain, greaterThan(0));
+
+      // 4. AI 2x Super-Resolution Enhance doubles resolution cleanly
+      final tmpDir = await Directory.systemTemp.createTemp('frem_enhance_2x_');
+      addTearDown(() => tmpDir.delete(recursive: true));
+      final lowRes = img.Image(width: 60, height: 40);
+      img.fill(lowRes, color: img.ColorRgb8(110, 140, 180));
+      final srcFile = File('${tmpDir.path}${Platform.pathSeparator}low.jpg');
+      await srcFile.writeAsBytes(img.encodeJpg(lowRes, quality: 85));
+
+      final enhanced = await FremAiEnhanceEngine.enhanceAndUpscale2x(
+        sourcePath: srcFile.path,
+      );
+      addTearDown(() {
+        final f = File(enhanced.outputPath);
+        if (f.existsSync()) f.deleteSync();
+      });
+      expect(enhanced.originalWidth, 60);
+      expect(enhanced.originalHeight, 40);
+      expect(enhanced.enhancedWidth, 120);
+      expect(enhanced.enhancedHeight, 80);
+      expect(File(enhanced.outputPath).existsSync(), isTrue);
     });
   });
 }

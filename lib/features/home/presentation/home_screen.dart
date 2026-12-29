@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
@@ -41,14 +42,14 @@ class HomeScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.history_rounded),
+                leading: const Icon(Symbols.history_rounded),
                 title: Text(l10n.trUseLatestPhoto),
                 subtitle: Text(library.photos.first.fileName),
                 onTap: () => Navigator.of(ctx).pop('latest'),
               ),
               const Divider(),
               ListTile(
-                leading: const Icon(Icons.add_photo_alternate_outlined),
+                leading: const Icon(Symbols.add_photo_alternate_rounded),
                 title: Text(l10n.trPickNewPhoto),
                 onTap: () => Navigator.of(ctx).pop('pick'),
               ),
@@ -86,14 +87,14 @@ class HomeScreen extends ConsumerWidget {
         kind: StudioFeatureSampleKind.collage,
         title: l10n.trToolCollage,
         subtitle: l10n.trToolCollageSub,
-        icon: Icons.grid_view_rounded,
+        icon: Symbols.grid_view_rounded,
         onTap: () => context.push('/tools/collage'),
       ),
       (
         kind: StudioFeatureSampleKind.autoLight,
         title: l10n.trToolAutoLight,
         subtitle: l10n.trToolAutoLightSub,
-        icon: Icons.auto_fix_high_rounded,
+        icon: Symbols.auto_fix_high_rounded,
         onTap: () => _openToolOnPhoto(
           context,
           ref,
@@ -105,28 +106,28 @@ class HomeScreen extends ConsumerWidget {
         kind: StudioFeatureSampleKind.colorGrade,
         title: l10n.trToolColor,
         subtitle: l10n.trToolColorSub,
-        icon: Icons.palette_outlined,
+        icon: Symbols.palette_rounded,
         onTap: () => _openToolOnPhoto(context, ref, tab: 'color'),
       ),
       (
         kind: StudioFeatureSampleKind.retouch,
         title: l10n.trToolRetouch,
         subtitle: l10n.trToolRetouchSub,
-        icon: Icons.face_retouching_natural_outlined,
+        icon: Symbols.face_retouching_natural_rounded,
         onTap: () => _openToolOnPhoto(context, ref, tab: 'retouch'),
       ),
       (
         kind: StudioFeatureSampleKind.presets,
         title: l10n.trToolPresets,
         subtitle: '${library.allPresets.length} ${l10n.trToolPresetsSub}',
-        icon: Icons.style_outlined,
+        icon: Symbols.style_rounded,
         onTap: () => context.push('/tools/presets'),
       ),
       (
         kind: StudioFeatureSampleKind.objectRemoval,
         title: l10n.trToolObjectRemoval,
         subtitle: l10n.trToolObjectRemovalSub,
-        icon: Icons.cleaning_services_outlined,
+        icon: Symbols.cleaning_services_rounded,
         onTap: () => context.push('/tools/object-removal'),
       ),
     ];
@@ -138,7 +139,7 @@ class HomeScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: l10n.trImport,
-            icon: const Icon(Icons.add_photo_alternate_outlined, size: 22),
+            icon: const Icon(Symbols.add_photo_alternate_rounded, size: 22),
             onPressed: () async {
               final imported = await ref
                   .read(photoLibraryProvider.notifier)
@@ -329,7 +330,7 @@ class _HeroRecentCard extends StatelessWidget {
                       ),
                     ),
                     onPressed: onOpenEditor,
-                    icon: const Icon(Icons.tune_rounded, size: 16),
+                    icon: const Icon(Symbols.tune_rounded, size: 16),
                     label: Text(editLabel),
                   ),
                 ],
@@ -379,7 +380,7 @@ class _EmptyHeroCard extends StatelessWidget {
               border: Border.all(color: scheme.outlineVariant),
             ),
             child: Icon(
-              Icons.add_photo_alternate_outlined,
+              Symbols.add_photo_alternate_rounded,
               size: 22,
               color: scheme.primary,
             ),
@@ -401,7 +402,7 @@ class _EmptyHeroCard extends StatelessWidget {
               ),
             ),
             onPressed: onPickPhoto,
-            icon: const Icon(Icons.photo_outlined, size: 17),
+            icon: const Icon(Symbols.photo_rounded, size: 17),
             label: Text(buttonLabel),
           ),
         ],

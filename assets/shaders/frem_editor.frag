@@ -13,7 +13,7 @@ uniform vec4 u_light;
 uniform vec4 u_color;
 // Lens: x=horizonRad, y=distortionK1 (-0.5..+0.5), z=caStrength (0..0.01), w=showOriginal (0/1)
 uniform vec4 u_lens;
-// Optics extra: x=vignetteGain (-1..1), y=unused, z=unused, w=unused
+// Optics extra: x=vignetteGain (-1..1), y=perspV (-0.4..0.4), z=perspH (-0.4..0.4), w=splitCompareX (0=off, 0.02..0.98)
 uniform vec4 u_optics;
 // Crop rect in rotated+flipped normalized coords: x=left, y=top, z=right, w=bottom
 uniform vec4 u_cropRect;
@@ -27,10 +27,14 @@ uniform vec4 u_bgColor;
 uniform vec4 u_retouch;
 // Pro Effects: x=texture (-1..1), y=clarity (-1..1), z=dehaze (-1..1), w=vignette (-1..1)
 uniform vec4 u_effects;
-// Pro Effects Extra: x=grain (0..1), y=glow (0..1), z=unused, w=unused
+// Pro Effects Extra: x=grain (0..1), y=glow (0..1), z=lensBlurAmt (0..1), w=lensBlurBokehSigned (-1..1)
 uniform vec4 u_effectsExtra;
-// Pro Detail: x=sharpen (0..1), y=noiseReduction (0..1), z=colorNoiseReduction (0..1), w=unused
+// Pro Detail: x=sharpen (0..1), y=noiseReduction (0..1), z=colorNoiseReduction (0..1), w=gradeBalance (-1..1)
 uniform vec4 u_detail;
+// 3-Way Color Grading: rgb=wheel tint color (0..1), a=saturation (0..1)
+uniform vec4 u_gradeShadow;
+uniform vec4 u_gradeMid;
+uniform vec4 u_gradeHigh;
 // Selective Masks: x=skyEv (-2..2), y=skyEnabled (0/1), z=gradContrast (-1..1), w=gradEnabled (0/1)
 uniform vec4 u_mask;
 // Extra Masks: x=radialEv (-2..2), y=radialEnabled (0/1), z=hasSubjectMaskTex (0/1), w=refineStrength (0..1)
@@ -326,8 +330,8 @@ vec2 mapToSourceUv(vec2 outUv) {
 void main() {
   vec2 uv = clamp(FlutterFragCoord().xy / max(u_size, vec2(1.0)), 0.0, 1.0);
 
-  // Before/After original bypass (keeps current crop & orientation so frame stays steady)
-  if (u_lens.w > 0.5) {
+  // Before/After original bypass OR Split-Screen Interactive Before/After Curtain (left = original)
+  if (u_lens.w > 0.5 || (u_optics.w > 0.005 && uv.x < u_optics.w)) {
     fragColor = texture(u_image, mapToSourceUv(uv));
     return;
   }
@@ -344,6 +348,14 @@ void main() {
       centered.x * cA - centered.y * sA,
       centered.x * sA + centered.y * cA
     );
+  }
+
+  // Geometry: Projective Perspective Transform (Vertical / Horizontal Keystone)
+  if (abs(u_optics.y) > 0.001 || abs(u_optics.z) > 0.001) {
+    float zoomP = 1.0 + (abs(u_optics.y) + abs(u_optics.z)) * 0.54;
+    centered /= zoomP;
+    float pDenom = max(0.35, 1.0 + u_optics.y * centered.y + u_optics.z * centered.x);
+    centered = centered / pDenom;
   }
 
   // Optics: Radial Barrel/Pincushion Distortion
@@ -553,6 +565,18 @@ void main() {
   color = mix(vec3(l), color, max(0.0, 1.0 + u_color.z + vibranceBoost));
   color = clamp(color, 0.0, 1.0);
 
+  // 7b. 3-Way Color Grading (Shadows / Midtones / Highlights + Balance)
+  if (u_gradeShadow.a + u_gradeMid.a + u_gradeHigh.a > 0.004) {
+    float gL = clamp(getLuma(color) + u_detail.w * 0.22, 0.0, 1.0);
+    float wSh = pow(1.0 - gL, 2.0);
+    float wHi = pow(gL, 2.0);
+    float wMid = clamp(4.0 * gL * (1.0 - gL), 0.0, 1.0);
+    vec3 shShift = (u_gradeShadow.rgb - vec3(0.5)) * (u_gradeShadow.a * 0.55 * wSh);
+    vec3 midShift = (u_gradeMid.rgb - vec3(0.5)) * (u_gradeMid.a * 0.42 * wMid);
+    vec3 hiShift = (u_gradeHigh.rgb - vec3(0.5)) * (u_gradeHigh.a * 0.50 * wHi);
+    color = clamp(color + shShift + midShift + hiShift, 0.0, 1.0);
+  }
+
   // 8. Selective Masking Layers
   if (u_mask.y > 0.5) {
     float skyMask = smoothstep(0.55, 0.12, uv.y) * smoothstep(0.28, 0.72, getLuma(color));
@@ -572,6 +596,73 @@ void main() {
   // 9. Preset Look & Intensity
   vec3 presetColor = applyPresetLook(clamp(color, 0.0, 1.0), u_preset.x);
   color = mix(color, presetColor, clamp(u_preset.y, 0.0, 1.0));
+
+  // 9a. AI Portrait Lens Blur / Bokeh (uses ML Kit Subject Mask when available)
+  if (u_effectsExtra.z > 0.005) {
+    float blurAmt = clamp(u_effectsExtra.z, 0.0, 1.0);
+    bool invertFocus = u_effectsExtra.w < 0.0;
+    float bokehBoost = abs(u_effectsExtra.w);
+
+    float focusMask = 1.0;
+    if (u_maskExtra.z > 0.5) {
+      float fm = texture(u_subjectMask, finalUv).r;
+      focusMask = smoothstep(0.32, 0.68, fm);
+    } else {
+      float distC = length((uv - vec2(0.5, 0.48)) * vec2(1.35, 0.95));
+      focusMask = 1.0 - smoothstep(0.28, 0.62, distC);
+    }
+    float blurWeight = invertFocus ? focusMask : (1.0 - focusMask);
+    if (blurWeight > 0.01) {
+      float rad = mix(0.004, 0.022, blurAmt) * blurWeight;
+      vec3 bAcc = vec3(0.0);
+      float bW = 0.0;
+      vec2 o1 = vec2( 1.0,  0.0) * rad;
+      vec2 o2 = vec2(-1.0,  0.0) * rad;
+      vec2 o3 = vec2( 0.0,  1.0) * rad;
+      vec2 o4 = vec2( 0.0, -1.0) * rad;
+      vec2 o5 = vec2( 0.707,  0.707) * rad;
+      vec2 o6 = vec2(-0.707, -0.707) * rad;
+      vec2 o7 = vec2( 0.707, -0.707) * rad;
+      vec2 o8 = vec2(-0.707,  0.707) * rad;
+      vec2 o9 = vec2( 0.5,  0.25) * rad;
+      vec2 o10 = vec2(-0.5, -0.25) * rad;
+      vec2 o11 = vec2(-0.25,  0.5) * rad;
+      vec2 o12 = vec2( 0.25, -0.5) * rad;
+
+      vec3 t1 = texture(u_image, clamp(finalUv + o1, 0.0, 1.0)).rgb;
+      vec3 t2 = texture(u_image, clamp(finalUv + o2, 0.0, 1.0)).rgb;
+      vec3 t3 = texture(u_image, clamp(finalUv + o3, 0.0, 1.0)).rgb;
+      vec3 t4 = texture(u_image, clamp(finalUv + o4, 0.0, 1.0)).rgb;
+      vec3 t5 = texture(u_image, clamp(finalUv + o5, 0.0, 1.0)).rgb;
+      vec3 t6 = texture(u_image, clamp(finalUv + o6, 0.0, 1.0)).rgb;
+      vec3 t7 = texture(u_image, clamp(finalUv + o7, 0.0, 1.0)).rgb;
+      vec3 t8 = texture(u_image, clamp(finalUv + o8, 0.0, 1.0)).rgb;
+      vec3 t9 = texture(u_image, clamp(finalUv + o9, 0.0, 1.0)).rgb;
+      vec3 t10 = texture(u_image, clamp(finalUv + o10, 0.0, 1.0)).rgb;
+      vec3 t11 = texture(u_image, clamp(finalUv + o11, 0.0, 1.0)).rgb;
+      vec3 t12 = texture(u_image, clamp(finalUv + o12, 0.0, 1.0)).rgb;
+
+      float w1 = 1.0 + pow(getLuma(t1), 3.0) * bokehBoost * 3.0;
+      float w2 = 1.0 + pow(getLuma(t2), 3.0) * bokehBoost * 3.0;
+      float w3 = 1.0 + pow(getLuma(t3), 3.0) * bokehBoost * 3.0;
+      float w4 = 1.0 + pow(getLuma(t4), 3.0) * bokehBoost * 3.0;
+      float w5 = 1.0 + pow(getLuma(t5), 3.0) * bokehBoost * 3.0;
+      float w6 = 1.0 + pow(getLuma(t6), 3.0) * bokehBoost * 3.0;
+      float w7 = 1.0 + pow(getLuma(t7), 3.0) * bokehBoost * 3.0;
+      float w8 = 1.0 + pow(getLuma(t8), 3.0) * bokehBoost * 3.0;
+      float w9 = 1.0 + pow(getLuma(t9), 3.0) * bokehBoost * 2.5;
+      float w10 = 1.0 + pow(getLuma(t10), 3.0) * bokehBoost * 2.5;
+      float w11 = 1.0 + pow(getLuma(t11), 3.0) * bokehBoost * 2.5;
+      float w12 = 1.0 + pow(getLuma(t12), 3.0) * bokehBoost * 2.5;
+
+      bAcc = t1*w1 + t2*w2 + t3*w3 + t4*w4 + t5*w5 + t6*w6 +
+             t7*w7 + t8*w8 + t9*w9 + t10*w10 + t11*w11 + t12*w12;
+      bW = w1+w2+w3+w4+w5+w6+w7+w8+w9+w10+w11+w12;
+      vec3 bokehColor = applyPresetLook(clamp((bAcc / bW) * exp2(u_light.x), 0.0, 1.0), u_preset.x);
+      bokehColor = mix(clamp((bAcc / bW) * exp2(u_light.x), 0.0, 1.0), bokehColor, clamp(u_preset.y, 0.0, 1.0));
+      color = mix(color, bokehColor, blurWeight * clamp(blurAmt * 1.15, 0.0, 1.0));
+    }
+  }
 
   // 9b. Highlight Glow (Sinar), Creative Vignette & Organic Film Grain
   if (u_effectsExtra.y > 0.004) {

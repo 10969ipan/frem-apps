@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
@@ -449,7 +450,7 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                         options: _options,
                       );
                     },
-                    icon: const Icon(Icons.share_outlined, size: 17),
+                    icon: const Icon(Symbols.share_rounded, size: 17),
                     label: Text(l10n.share),
                   ),
                   const SizedBox(width: FremSpacing.gutterSm),
@@ -470,7 +471,7 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                             );
                         context.push('/export/${widget.photoId}/progress');
                       },
-                      icon: const Icon(Icons.download_rounded, size: 18),
+                      icon: const Icon(Symbols.download_rounded, size: 18),
                       label: Text(l10n.saveToGallery),
                     ),
                   ),

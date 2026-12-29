@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/theme/frem_tokens.dart';
@@ -256,7 +257,7 @@ class _PhotoShareBottomSheetState extends State<_PhotoShareBottomSheet> {
               ),
             ] else ...[
               _ShareActionTile(
-                icon: Icons.send_rounded,
+                icon: Symbols.send_rounded,
                 title: l10n.trSharePhotoToApps,
                 subtitle: 'WhatsApp, Instagram, Telegram, X, Nearby Share',
                 highlighted: true,
@@ -264,7 +265,7 @@ class _PhotoShareBottomSheetState extends State<_PhotoShareBottomSheet> {
               ),
               const SizedBox(height: 8),
               _ShareActionTile(
-                icon: Icons.link_rounded,
+                icon: Symbols.link_rounded,
                 title: l10n.trSharePresetLink,
                 subtitle: widget.photo.presetLabel,
                 onTap: () async {
@@ -278,7 +279,7 @@ class _PhotoShareBottomSheetState extends State<_PhotoShareBottomSheet> {
               ),
               const SizedBox(height: 8),
               _ShareActionTile(
-                icon: Icons.copy_rounded,
+                icon: Symbols.content_copy_rounded,
                 title: l10n.trCopyLink,
                 subtitle: FremShareService.appShareUrl,
                 onTap: () async {
@@ -375,7 +376,7 @@ class _ShareActionTile extends StatelessWidget {
               ),
             ),
             Icon(
-              Icons.chevron_right_rounded,
+              Symbols.chevron_right_rounded,
               size: 18,
               color: highlighted
                   ? scheme.onPrimaryContainer

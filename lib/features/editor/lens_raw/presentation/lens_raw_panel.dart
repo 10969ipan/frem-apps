@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/theme/frem_tokens.dart';
 import '../../../../app/theme/frem_typography.dart';
 import '../../../../core/engine/edit_history_controller.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/l10n/frem_l10n_ext.dart';
 import '../../../../core/models/edit_config.dart';
 import '../../../../core/widgets/frem_slider.dart';
 
@@ -88,7 +90,7 @@ class _LensRawPanelState extends ConsumerState<LensRawPanel> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.screen_rotation_alt_rounded,
+                      Symbols.screen_rotation_alt_rounded,
                       size: 13,
                       color: scheme.onPrimaryContainer,
                     ),
@@ -126,7 +128,47 @@ class _LensRawPanelState extends ConsumerState<LensRawPanel> {
             config.copyWith(lens: lens.copyWith(horizonDegrees: v)),
           ),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 8),
+        FremSlider(
+          label: l10n.trVerticalPerspective,
+          valueText:
+              '${lens.verticalPerspective > 0 ? '+' : ''}${lens.verticalPerspective.round()}',
+          value: lens.verticalPerspective,
+          min: -50.0,
+          max: 50.0,
+          onChangeStart: (_) {
+            beginDrag();
+            widget.onHorizonDragChanged(true);
+          },
+          onChangeEnd: (_) {
+            widget.onHorizonDragChanged(false);
+            endDrag();
+          },
+          onChanged: (v) => ctrl.preview(
+            config.copyWith(lens: lens.copyWith(verticalPerspective: v)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FremSlider(
+          label: l10n.trHorizontalPerspective,
+          valueText:
+              '${lens.horizontalPerspective > 0 ? '+' : ''}${lens.horizontalPerspective.round()}',
+          value: lens.horizontalPerspective,
+          min: -50.0,
+          max: 50.0,
+          onChangeStart: (_) {
+            beginDrag();
+            widget.onHorizonDragChanged(true);
+          },
+          onChangeEnd: (_) {
+            widget.onHorizonDragChanged(false);
+            endDrag();
+          },
+          onChanged: (v) => ctrl.preview(
+            config.copyWith(lens: lens.copyWith(horizontalPerspective: v)),
+          ),
+        ),
+        const SizedBox(height: 6),
         _OpticsSwitchRow(
           label: l10n.lensDistortionFix,
           value: lens.lensDistortionEnabled,

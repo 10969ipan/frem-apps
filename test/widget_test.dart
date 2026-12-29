@@ -14,6 +14,7 @@ import 'package:frem/features/editor/presentation/edit_hub_screen.dart';
 import 'package:frem/features/editor/presentation/editor_workspace_screen.dart';
 import 'package:frem/features/home/presentation/studio_feature_preview.dart';
 import 'package:image/image.dart' as img;
+import 'package:material_symbols_icons/symbols.dart';
 
 void main() {
   testWidgets(
@@ -178,11 +179,28 @@ void main() {
     expect(find.text('Noise'), findsOneWidget);
     expect(find.text('Noise Warna'), findsOneWidget);
 
-    // Open top-right ⋮ menu -> Copy Preset / Settings -> then Paste is enabled
-    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    // Verify AI Text-to-Edit button (Material Symbols) & Bokeh tab exist
+    expect(find.byIcon(Symbols.auto_awesome_rounded), findsOneWidget);
+    await tester.tap(find.text('Bokeh'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Intensitas Blur'), findsOneWidget);
+    expect(find.text('Kilau Bokeh'), findsOneWidget);
+
+    // Verify Color tab includes 3-Way Color Grading mode
+    await tester.tap(find.text('Warna'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Grading 3-Way'), findsOneWidget);
+    await tester.tap(find.text('Grading 3-Way'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Keseimbangan'), findsOneWidget);
+
+    // Open top-right ⋮ menu (Material Symbols) -> Copy Preset / Settings, Snapshots & AI 2x Enhance
+    await tester.tap(find.byIcon(Symbols.more_vert_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Salin Preset / Pengaturan'), findsOneWidget);
+    expect(find.text('Versi & Snapshot'), findsOneWidget);
+    expect(find.text('AI Perjelas 2× & Deblur'), findsOneWidget);
     await tester.tap(find.text('Salin Preset / Pengaturan'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
@@ -28,7 +29,7 @@ class LanguageSelectionScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+          icon: const Icon(Symbols.arrow_back_rounded, size: 20),
           onPressed: () => context.go('/splash'),
         ),
         centerTitle: true,
@@ -119,7 +120,7 @@ class LanguageSelectionScreen extends ConsumerWidget {
                               ),
                               if (selectedCode == _languages[i].code)
                                 Icon(
-                                  Icons.check_circle_outline_rounded,
+                                  Symbols.check_circle_rounded,
                                   size: 20,
                                   color: scheme.primary,
                                 ),
@@ -152,7 +153,7 @@ class LanguageSelectionScreen extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       Icon(
-                        Icons.arrow_forward_rounded,
+                        Symbols.arrow_forward_rounded,
                         size: 18,
                         color: scheme.onPrimaryContainer,
                       ),

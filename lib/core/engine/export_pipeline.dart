@@ -525,9 +525,24 @@ _ExportWorkerOutput _runExportWorker(
   final double caShift = config.lens.chromaticAberrationFix ? 0.0055 : 0.0;
   final double vigGain =
       (config.lens.vignetteCorrection / 100.0).clamp(-1.0, 1.0);
-  if (distortionK1.abs() > 0.001 || caShift > 0.0001 || vigGain.abs() > 0.001) {
-    sendPort.send(const _WorkerProgressMsg(0.20, 'Menerapkan koreksi optika lensa...'));
-    working = _applyOpticsInWorker(working, distortionK1, caShift, vigGain);
+  final double perspV =
+      (config.lens.verticalPerspective / 125.0).clamp(-0.4, 0.4);
+  final double perspH =
+      (config.lens.horizontalPerspective / 125.0).clamp(-0.4, 0.4);
+  if (distortionK1.abs() > 0.001 ||
+      caShift > 0.0001 ||
+      vigGain.abs() > 0.001 ||
+      perspV.abs() > 0.001 ||
+      perspH.abs() > 0.001) {
+    sendPort.send(const _WorkerProgressMsg(0.20, 'Menerapkan optika & perspektif...'));
+    working = _applyOpticsInWorker(
+      working,
+      distortionK1,
+      caShift,
+      vigGain,
+      perspV,
+      perspH,
+    );
   }
 
   if (payload.format == ExportFormat.pngTransparent &&
@@ -544,8 +559,9 @@ _ExportWorkerOutput _runExportWorker(
 
   Uint8List? subjectMatte;
   img.Image? blurredCopy;
-  if (bgMode != BackgroundReplacementMode.none) {
-    sendPort.send(const _WorkerProgressMsg(0.26, 'Memproses segmentasi latar...'));
+  final needsBokeh = config.lensBlur.isActive;
+  if (bgMode != BackgroundReplacementMode.none || needsBokeh) {
+    sendPort.send(const _WorkerProgressMsg(0.26, 'Memproses segmentasi AI subjek...'));
     final small = img.copyResize(
       working,
       width: SubjectMaskEngine.maskSize,
@@ -570,13 +586,16 @@ _ExportWorkerOutput _runExportWorker(
       config.backgroundRemoval.brushStrokes,
     );
 
-    if (bgMode == BackgroundReplacementMode.blur) {
+    if (bgMode == BackgroundReplacementMode.blur || needsBokeh) {
+      final blurRadius = needsBokeh
+          ? (2 + (config.lensBlur.amount / 100.0) * 6).round().clamp(2, 8)
+          : 5;
       final down = img.copyResize(
         working,
-        width: math.max(120, working.width ~/ 6),
+        width: math.max(120, working.width ~/ 5),
         interpolation: img.Interpolation.linear,
       );
-      final soft = img.gaussianBlur(down, radius: 5);
+      final soft = img.gaussianBlur(down, radius: blurRadius);
       blurredCopy = img.copyResize(
         soft,
         width: working.width,
@@ -627,6 +646,18 @@ _ExportWorkerOutput _runExportWorker(
   final detSharpen = (det.sharpen / 100.0).clamp(0.0, 1.0);
   final detNr = (det.noiseReduction / 100.0).clamp(0.0, 1.0);
   final detColorNr = (det.colorNoiseReduction / 100.0).clamp(0.0, 1.0);
+
+  final cg = config.colorGrading;
+  final cgActive = cg.isActive;
+  final cgBal = (cg.balance / 100.0).clamp(-1.0, 1.0);
+  final cgShSat = (cg.shadowSat / 100.0).clamp(0.0, 1.0);
+  final cgMidSat = (cg.midtoneSat / 100.0).clamp(0.0, 1.0);
+  final cgHiSat = (cg.highlightSat / 100.0).clamp(0.0, 1.0);
+  final cgShRgb = _hueToRgbWorker(cg.shadowHue);
+  final cgMidRgb = _hueToRgbWorker(cg.midtoneHue);
+  final cgHiRgb = _hueToRgbWorker(cg.highlightHue);
+  final lensBlurAmt = (config.lensBlur.amount / 100.0).clamp(0.0, 1.0);
+  final lensBlurInvert = config.lensBlur.invertFocus;
 
   img.Image? skinBlurCopy;
   if (retouch.skinSmooth > 0.01) {
@@ -861,6 +892,29 @@ _ExportWorkerOutput _runExportWorker(
       g = (lum + (g - lum) * satFactor).clamp(0.0, 1.0);
       b = (lum + (b - lum) * satFactor).clamp(0.0, 1.0);
 
+      if (cgActive) {
+        final gL = (0.2126 * r + 0.7152 * g + 0.0722 * b + cgBal * 0.22)
+            .clamp(0.0, 1.0);
+        final wSh = (1.0 - gL) * (1.0 - gL);
+        final wHi = gL * gL;
+        final wMid = (4.0 * gL * (1.0 - gL)).clamp(0.0, 1.0);
+        r = (r +
+                (cgShRgb.$1 - 0.5) * (cgShSat * 0.55 * wSh) +
+                (cgMidRgb.$1 - 0.5) * (cgMidSat * 0.42 * wMid) +
+                (cgHiRgb.$1 - 0.5) * (cgHiSat * 0.50 * wHi))
+            .clamp(0.0, 1.0);
+        g = (g +
+                (cgShRgb.$2 - 0.5) * (cgShSat * 0.55 * wSh) +
+                (cgMidRgb.$2 - 0.5) * (cgMidSat * 0.42 * wMid) +
+                (cgHiRgb.$2 - 0.5) * (cgHiSat * 0.50 * wHi))
+            .clamp(0.0, 1.0);
+        b = (b +
+                (cgShRgb.$3 - 0.5) * (cgShSat * 0.55 * wSh) +
+                (cgMidRgb.$3 - 0.5) * (cgMidSat * 0.42 * wMid) +
+                (cgHiRgb.$3 - 0.5) * (cgHiSat * 0.50 * wHi))
+            .clamp(0.0, 1.0);
+      }
+
       final uNorm = x / math.max(1, w - 1);
       for (final m in config.masks) {
         if (!m.enabled) continue;
@@ -894,6 +948,24 @@ _ExportWorkerOutput _runExportWorker(
         r = (r + (pr.clamp(0.0, 1.0) - r) * presetInt).clamp(0.0, 1.0);
         g = (g + (pg.clamp(0.0, 1.0) - g) * presetInt).clamp(0.0, 1.0);
         b = (b + (pb.clamp(0.0, 1.0) - b) * presetInt).clamp(0.0, 1.0);
+      }
+
+      if (needsBokeh && subjectMatte != null && blurredCopy != null) {
+        final rawF =
+            SubjectMaskEngine.sampleBilinear(subjectMatte, uNorm, vNorm);
+        final ft = ((rawF - 0.32) / 0.36).clamp(0.0, 1.0);
+        final focusM = ft * ft * (3.0 - 2.0 * ft);
+        final blurW = (lensBlurInvert ? focusM : (1.0 - focusM)) *
+            (lensBlurAmt * 1.15).clamp(0.0, 1.0);
+        if (blurW > 0.01) {
+          final bp = blurredCopy.getPixel(x, y);
+          final br = (bp.rNormalized * expMul).clamp(0.0, 1.0);
+          final bgC = (bp.gNormalized * expMul).clamp(0.0, 1.0);
+          final bb = (bp.bNormalized * expMul).clamp(0.0, 1.0);
+          r = r * (1.0 - blurW) + br * blurW;
+          g = g * (1.0 - blurW) + bgC * blurW;
+          b = b * (1.0 - blurW) + bb * blurW;
+        }
       }
 
       if (fxGlow > 0.004) {
@@ -936,7 +1008,7 @@ _ExportWorkerOutput _runExportWorker(
         b = (b + delta).clamp(0.0, 1.0);
       }
 
-      if (subjectMatte != null) {
+      if (subjectMatte != null && bgMode != BackgroundReplacementMode.none) {
         final rawMask =
             SubjectMaskEngine.sampleBilinear(subjectMatte, uNorm, vNorm);
         final lo = bgCenter - bgFeatherHalf;
@@ -1337,17 +1409,32 @@ double _hueToRgb(double p, double q, double t) {
   return p;
 }
 
+(double, double, double) _hueToRgbWorker(double hueDeg) {
+  final h = (((hueDeg % 360.0) + 360.0) % 360.0) / 60.0;
+  final x = 1.0 - (h % 2.0 - 1.0).abs();
+  if (h < 1) return (1.0, x, 0.0);
+  if (h < 2) return (x, 1.0, 0.0);
+  if (h < 3) return (0.0, 1.0, x);
+  if (h < 4) return (0.0, x, 1.0);
+  if (h < 5) return (x, 0.0, 1.0);
+  return (1.0, 0.0, x);
+}
+
 img.Image _applyOpticsInWorker(
   img.Image src,
   double k1,
   double caStrength,
   double vigGain,
+  double perspV,
+  double perspH,
 ) {
   final w = src.width;
   final h = src.height;
   final dst = img.Image(width: w, height: h, numChannels: src.numChannels);
   final invW = 1.0 / math.max(1, w - 1);
   final invH = 1.0 / math.max(1, h - 1);
+  final hasPersp = perspV.abs() > 0.001 || perspH.abs() > 0.001;
+  final zoomP = 1.0 + (perspV.abs() + perspH.abs()) * 0.54;
 
   double sampleCh(double u, double v, int ch) {
     final sx = (u.clamp(0.0, 1.0) * (w - 1)).round().clamp(0, w - 1);
@@ -1363,10 +1450,17 @@ img.Image _applyOpticsInWorker(
 
   for (var y = 0; y < h; y++) {
     final v = y * invH;
-    final cy = v - 0.5;
     for (var x = 0; x < w; x++) {
       final u = x * invW;
-      final cx = u - 0.5;
+      var cx = u - 0.5;
+      var cy = v - 0.5;
+      if (hasPersp) {
+        cx /= zoomP;
+        cy /= zoomP;
+        final denom = math.max(0.35, 1.0 + perspV * cy + perspH * cx);
+        cx /= denom;
+        cy /= denom;
+      }
       final r2 = cx * cx + cy * cy;
       final radial = 1.0 + k1 * r2;
       final bu = cx * radial + 0.5;

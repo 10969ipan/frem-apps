@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../../../app/theme/frem_tokens.dart';
@@ -315,7 +316,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
               backgroundColor: _selectionBlue,
               foregroundColor: Colors.white,
               leading: IconButton(
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                icon: const Icon(Symbols.close_rounded, color: Colors.white),
                 onPressed: _exitSelection,
               ),
               title: Text(
@@ -357,7 +358,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
               actions: [
                 IconButton(
                   tooltip: l10n.trImport,
-                  icon: const Icon(Icons.add_photo_alternate_outlined, size: 22),
+                  icon: const Icon(Symbols.add_photo_alternate_rounded, size: 22),
                   onPressed: () async {
                     final imported = await ref
                         .read(photoLibraryProvider.notifier)
@@ -413,7 +414,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                               ),
                               const SizedBox(width: 2),
                               Icon(
-                                Icons.chevron_right_rounded,
+                                Symbols.chevron_right_rounded,
                                 size: 16,
                                 color: scheme.primary,
                               ),
@@ -570,7 +571,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                         alignment: Alignment.centerRight,
                         child: TextButton.icon(
                           onPressed: () => context.go('/gallery?tab=saved'),
-                          icon: const Icon(Icons.collections_outlined, size: 16),
+                          icon: const Icon(Symbols.collections_rounded, size: 16),
                           label: Text(
                             '${l10n.trSeeMore} (${library.photos.length})',
                           ),
@@ -592,7 +593,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                       child: Column(
                         children: [
                           Icon(
-                            Icons.tune_rounded,
+                            Symbols.tune_rounded,
                             size: 32,
                             color: scheme.primary,
                           ),
@@ -618,7 +619,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                               }
                             },
                             icon: const Icon(
-                              Icons.add_photo_alternate_outlined,
+                              Symbols.add_photo_alternate_rounded,
                               size: 17,
                             ),
                             label: Text(l10n.trChooseDevicePhoto),
@@ -666,7 +667,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                           child: Row(
                             children: [
                               Icon(
-                                Icons.history_rounded,
+                                Symbols.history_rounded,
                                 size: 20,
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -749,7 +750,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                                                         scheme.surfaceContainer,
                                                     alignment: Alignment.center,
                                                     child: Icon(
-                                                      Icons.style_outlined,
+                                                      Symbols.style_rounded,
                                                       color: scheme.primary,
                                                     ),
                                                   ),
@@ -806,7 +807,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                                                   shape: BoxShape.circle,
                                                 ),
                                                 child: const Icon(
-                                                  Icons.info_outline_rounded,
+                                                  Symbols.info_rounded,
                                                   size: 13,
                                                   color: Colors.white,
                                                 ),
@@ -877,8 +878,8 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                                                 children: [
                                                   Icon(
                                                     isCopied
-                                                        ? Icons.check_rounded
-                                                        : Icons.copy_rounded,
+                                                        ? Symbols.check_rounded
+                                                        : Symbols.content_copy_rounded,
                                                     size: 11,
                                                     color: isCopied
                                                         ? scheme
@@ -968,38 +969,38 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
               child: FremFloatingActionDock(
                 actions: [
                   FremDockActionItem(
-                    icon: Icons.share_outlined,
+                    icon: Symbols.share_rounded,
                     label: l10n.trShare,
                     onTap: () => _shareSelected(recentEdits),
                   ),
                   FremDockActionItem(
-                    icon: Icons.download_outlined,
+                    icon: Symbols.download_rounded,
                     label: l10n.trSave,
                     onTap: () => _saveSelectedToGallery(recentEdits),
                   ),
                   FremDockActionItem(
-                    icon: Icons.grid_view_outlined,
+                    icon: Symbols.grid_view_rounded,
                     label: l10n.trToolCollage,
                     onTap: () => _openCollageSelected(recentEdits),
                   ),
                   FremDockActionItem(
-                    icon: Icons.copy_rounded,
+                    icon: Symbols.content_copy_rounded,
                     label: l10n.trCopy,
                     onTap: () => _copyFromSelected(recentEdits),
                   ),
                   FremDockActionItem(
-                    icon: Icons.tune_rounded,
+                    icon: Symbols.tune_rounded,
                     label: l10n.trPasteEdits,
                     highlighted: library.hasCopiedPreset,
                     onTap: _pasteToSelected,
                   ),
                   FremDockActionItem(
-                    icon: Icons.info_outline_rounded,
+                    icon: Symbols.info_rounded,
                     label: l10n.trInfo,
                     onTap: () => _showSelectedInfo(recentEdits),
                   ),
                   FremDockActionItem(
-                    icon: Icons.delete_outline_rounded,
+                    icon: Symbols.delete_rounded,
                     label: l10n.trDelete,
                     destructive: true,
                     onTap: _confirmDeleteSelected,

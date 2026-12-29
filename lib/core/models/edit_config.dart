@@ -6,8 +6,10 @@ class EditConfig {
   const EditConfig({
     this.light = const LightAdjustment(),
     this.color = const ColorAdjustment(),
+    this.colorGrading = const ColorGradingAdjustment(),
     this.effects = const EffectsAdjustment(),
     this.detail = const DetailAdjustment(),
+    this.lensBlur = const LensBlurAdjustment(),
     this.lens = const LensAdjustment(),
     this.crop = const CropAdjustment(),
     this.retouch = const RetouchAdjustment(),
@@ -34,8 +36,10 @@ class EditConfig {
 
   final LightAdjustment light;
   final ColorAdjustment color;
+  final ColorGradingAdjustment colorGrading;
   final EffectsAdjustment effects;
   final DetailAdjustment detail;
+  final LensBlurAdjustment lensBlur;
   final LensAdjustment lens;
   final CropAdjustment crop;
   final RetouchAdjustment retouch;
@@ -47,8 +51,10 @@ class EditConfig {
   EditConfig copyWith({
     LightAdjustment? light,
     ColorAdjustment? color,
+    ColorGradingAdjustment? colorGrading,
     EffectsAdjustment? effects,
     DetailAdjustment? detail,
+    LensBlurAdjustment? lensBlur,
     LensAdjustment? lens,
     CropAdjustment? crop,
     RetouchAdjustment? retouch,
@@ -60,8 +66,10 @@ class EditConfig {
     return EditConfig(
       light: light ?? this.light,
       color: color ?? this.color,
+      colorGrading: colorGrading ?? this.colorGrading,
       effects: effects ?? this.effects,
       detail: detail ?? this.detail,
+      lensBlur: lensBlur ?? this.lensBlur,
       lens: lens ?? this.lens,
       crop: crop ?? this.crop,
       retouch: retouch ?? this.retouch,
@@ -75,8 +83,10 @@ class EditConfig {
   Map<String, dynamic> toJson() => {
         'light': light.toJson(),
         'color': color.toJson(),
+        'colorGrading': colorGrading.toJson(),
         'effects': effects.toJson(),
         'detail': detail.toJson(),
+        'lensBlur': lensBlur.toJson(),
         'lens': lens.toJson(),
         'crop': crop.toJson(),
         'retouch': retouch.toJson(),
@@ -94,12 +104,22 @@ class EditConfig {
       color: json['color'] is Map<String, dynamic>
           ? ColorAdjustment.fromJson(json['color'] as Map<String, dynamic>)
           : const ColorAdjustment(),
+      colorGrading: json['colorGrading'] is Map<String, dynamic>
+          ? ColorGradingAdjustment.fromJson(
+              json['colorGrading'] as Map<String, dynamic>,
+            )
+          : const ColorGradingAdjustment(),
       effects: json['effects'] is Map<String, dynamic>
           ? EffectsAdjustment.fromJson(json['effects'] as Map<String, dynamic>)
           : const EffectsAdjustment(),
       detail: json['detail'] is Map<String, dynamic>
           ? DetailAdjustment.fromJson(json['detail'] as Map<String, dynamic>)
           : const DetailAdjustment(),
+      lensBlur: json['lensBlur'] is Map<String, dynamic>
+          ? LensBlurAdjustment.fromJson(
+              json['lensBlur'] as Map<String, dynamic>,
+            )
+          : const LensBlurAdjustment(),
       lens: json['lens'] is Map<String, dynamic>
           ? LensAdjustment.fromJson(json['lens'] as Map<String, dynamic>)
           : const LensAdjustment(),
@@ -480,9 +500,167 @@ class DetailAdjustment {
   }
 }
 
+class ColorGradingAdjustment {
+  const ColorGradingAdjustment({
+    this.shadowHue = 210.0,
+    this.shadowSat = 0.0,
+    this.midtoneHue = 35.0,
+    this.midtoneSat = 0.0,
+    this.highlightHue = 42.0,
+    this.highlightSat = 0.0,
+    this.balance = 0.0,
+  });
+
+  /// Hue in degrees (`0..360`) and saturation (`0..100`) per tonal range.
+  final double shadowHue;
+  final double shadowSat;
+  final double midtoneHue;
+  final double midtoneSat;
+  final double highlightHue;
+  final double highlightSat;
+
+  /// Shifts transition between shadows & highlights (`-100..+100`).
+  final double balance;
+
+  bool get isActive =>
+      shadowSat > 0.5 || midtoneSat > 0.5 || highlightSat > 0.5;
+
+  ColorGradingAdjustment copyWith({
+    double? shadowHue,
+    double? shadowSat,
+    double? midtoneHue,
+    double? midtoneSat,
+    double? highlightHue,
+    double? highlightSat,
+    double? balance,
+  }) {
+    return ColorGradingAdjustment(
+      shadowHue: shadowHue ?? this.shadowHue,
+      shadowSat: shadowSat ?? this.shadowSat,
+      midtoneHue: midtoneHue ?? this.midtoneHue,
+      midtoneSat: midtoneSat ?? this.midtoneSat,
+      highlightHue: highlightHue ?? this.highlightHue,
+      highlightSat: highlightSat ?? this.highlightSat,
+      balance: balance ?? this.balance,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'shadowHue': shadowHue,
+        'shadowSat': shadowSat,
+        'midtoneHue': midtoneHue,
+        'midtoneSat': midtoneSat,
+        'highlightHue': highlightHue,
+        'highlightSat': highlightSat,
+        'balance': balance,
+      };
+
+  factory ColorGradingAdjustment.fromJson(Map<String, dynamic> json) {
+    return ColorGradingAdjustment(
+      shadowHue: (json['shadowHue'] as num?)?.toDouble().clamp(0.0, 360.0) ?? 210.0,
+      shadowSat: (json['shadowSat'] as num?)?.toDouble().clamp(0.0, 100.0) ?? 0.0,
+      midtoneHue: (json['midtoneHue'] as num?)?.toDouble().clamp(0.0, 360.0) ?? 35.0,
+      midtoneSat: (json['midtoneSat'] as num?)?.toDouble().clamp(0.0, 100.0) ?? 0.0,
+      highlightHue:
+          (json['highlightHue'] as num?)?.toDouble().clamp(0.0, 360.0) ?? 42.0,
+      highlightSat:
+          (json['highlightSat'] as num?)?.toDouble().clamp(0.0, 100.0) ?? 0.0,
+      balance: (json['balance'] as num?)?.toDouble().clamp(-100.0, 100.0) ?? 0.0,
+    );
+  }
+}
+
+class LensBlurAdjustment {
+  const LensBlurAdjustment({
+    this.amount = 0.0,
+    this.bokehBoost = 25.0,
+    this.invertFocus = false,
+  });
+
+  /// Background bokeh blur amount (`0..100`).
+  final double amount;
+
+  /// Specular bokeh highlight lift (`0..100`).
+  final double bokehBoost;
+
+  /// When `true`, blurs foreground subject instead of background.
+  final bool invertFocus;
+
+  bool get isActive => amount > 0.5;
+
+  /// Simulated lens aperture label (`f/16` at 0% down to `f/1.4` at 100%).
+  String get apertureLabel {
+    if (amount < 1.0) return 'f/16';
+    final fStop = 16.0 * (1.0 - (amount / 100.0) * 0.9125);
+    return 'f/${fStop.clamp(1.4, 16.0).toStringAsFixed(1)}';
+  }
+
+  LensBlurAdjustment copyWith({
+    double? amount,
+    double? bokehBoost,
+    bool? invertFocus,
+  }) {
+    return LensBlurAdjustment(
+      amount: amount ?? this.amount,
+      bokehBoost: bokehBoost ?? this.bokehBoost,
+      invertFocus: invertFocus ?? this.invertFocus,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'amount': amount,
+        'bokehBoost': bokehBoost,
+        'invertFocus': invertFocus,
+      };
+
+  factory LensBlurAdjustment.fromJson(Map<String, dynamic> json) {
+    return LensBlurAdjustment(
+      amount: (json['amount'] as num?)?.toDouble().clamp(0.0, 100.0) ?? 0.0,
+      bokehBoost:
+          (json['bokehBoost'] as num?)?.toDouble().clamp(0.0, 100.0) ?? 25.0,
+      invertFocus: json['invertFocus'] as bool? ?? false,
+    );
+  }
+}
+
+class EditSnapshot {
+  const EditSnapshot({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+    required this.config,
+  });
+
+  final String id;
+  final String name;
+  final DateTime createdAt;
+  final EditConfig config;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'createdAt': createdAt.toIso8601String(),
+        'config': config.toJson(),
+      };
+
+  factory EditSnapshot.fromJson(Map<String, dynamic> json) {
+    return EditSnapshot(
+      id: json['id'] as String? ?? 'snap',
+      name: json['name'] as String? ?? 'Versi',
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+      config: json['config'] is Map<String, dynamic>
+          ? EditConfig.fromJson(json['config'] as Map<String, dynamic>)
+          : const EditConfig(),
+    );
+  }
+}
+
 class LensAdjustment {
   const LensAdjustment({
     this.horizonDegrees = 0.0,
+    this.verticalPerspective = 0.0,
+    this.horizontalPerspective = 0.0,
     this.lensDistortionEnabled = false,
     this.distortionStrength = -14.0,
     this.vignetteCorrection = 0.0,
@@ -490,6 +668,13 @@ class LensAdjustment {
   });
 
   final double horizonDegrees;
+
+  /// Vertical keystone tilt transform (`-50..+50`) for architectural straightening.
+  final double verticalPerspective;
+
+  /// Horizontal keystone tilt transform (`-50..+50`).
+  final double horizontalPerspective;
+
   final bool lensDistortionEnabled;
 
   /// Radial barrel/pincushion distortion correction (`-50..+50`, default `-14`).
@@ -502,6 +687,8 @@ class LensAdjustment {
 
   LensAdjustment copyWith({
     double? horizonDegrees,
+    double? verticalPerspective,
+    double? horizontalPerspective,
     bool? lensDistortionEnabled,
     double? distortionStrength,
     double? vignetteCorrection,
@@ -509,6 +696,9 @@ class LensAdjustment {
   }) {
     return LensAdjustment(
       horizonDegrees: horizonDegrees ?? this.horizonDegrees,
+      verticalPerspective: verticalPerspective ?? this.verticalPerspective,
+      horizontalPerspective:
+          horizontalPerspective ?? this.horizontalPerspective,
       lensDistortionEnabled:
           lensDistortionEnabled ?? this.lensDistortionEnabled,
       distortionStrength: distortionStrength ?? this.distortionStrength,
@@ -520,6 +710,8 @@ class LensAdjustment {
 
   Map<String, dynamic> toJson() => {
         'horizonDegrees': horizonDegrees,
+        'verticalPerspective': verticalPerspective,
+        'horizontalPerspective': horizontalPerspective,
         'lensDistortionEnabled': lensDistortionEnabled,
         'distortionStrength': distortionStrength,
         'vignetteCorrection': vignetteCorrection,
@@ -529,6 +721,12 @@ class LensAdjustment {
   factory LensAdjustment.fromJson(Map<String, dynamic> json) {
     return LensAdjustment(
       horizonDegrees: (json['horizonDegrees'] as num?)?.toDouble() ?? 0.0,
+      verticalPerspective:
+          (json['verticalPerspective'] as num?)?.toDouble().clamp(-50.0, 50.0) ??
+              0.0,
+      horizontalPerspective:
+          (json['horizontalPerspective'] as num?)?.toDouble().clamp(-50.0, 50.0) ??
+              0.0,
       lensDistortionEnabled: json['lensDistortionEnabled'] as bool? ?? false,
       distortionStrength:
           (json['distortionStrength'] as num?)?.toDouble() ?? -14.0,

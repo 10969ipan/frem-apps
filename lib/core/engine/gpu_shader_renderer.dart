@@ -46,6 +46,7 @@ class FremGpuPhotoView extends StatefulWidget {
     this.overlay,
     this.gridMode = EditorGridMode.off,
     this.showHorizonGrid = false,
+    this.splitCompareX,
     this.brushActive = false,
     this.brushSizeNormalized = 0.06,
     this.onBrushStroke,
@@ -69,6 +70,9 @@ class FremGpuPhotoView extends StatefulWidget {
   final EditorGridMode gridMode;
 
   final bool showHorizonGrid;
+
+  /// Optional normalized split curtain X (`0.05..0.95`) for real-time Split Before/After.
+  final double? splitCompareX;
   final bool brushActive;
   final double brushSizeNormalized;
   final void Function(Offset normalizedPos)? onBrushStroke;
@@ -178,6 +182,7 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
                         subjectMaskImage: widget.subjectMaskImage,
                         config: widget.config,
                         applyCrop: widget.applyCrop,
+                        splitCompareX: widget.splitCompareX ?? 0.0,
                       ),
                       size: Size.infinite,
                     )
@@ -254,6 +259,7 @@ class _FremShaderPainter extends CustomPainter {
     required this.subjectMaskImage,
     required this.config,
     required this.applyCrop,
+    required this.splitCompareX,
   });
 
   final ui.FragmentProgram program;
@@ -261,6 +267,13 @@ class _FremShaderPainter extends CustomPainter {
   final ui.Image? subjectMaskImage;
   final EditConfig config;
   final bool applyCrop;
+  final double splitCompareX;
+
+  static (double r, double g, double b) _hueToRgb(double hueDeg) {
+    final h = ((hueDeg % 360.0) + 360.0) % 360.0;
+    final c = HSVColor.fromAHSV(1.0, h, 1.0, 1.0).toColor();
+    return (c.r, c.g, c.b);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -299,11 +312,11 @@ class _FremShaderPainter extends CustomPainter {
     setFloat(config.lens.chromaticAberrationFix ? 0.0055 : 0.0);
     setFloat(config.showOriginal ? 1.0 : 0.0);
 
-    // u_optics
+    // u_optics (vignetteGain, verticalPerspective, horizontalPerspective, splitCompareX)
     setFloat((config.lens.vignetteCorrection / 100.0).clamp(-1.0, 1.0));
-    setFloat(0.0);
-    setFloat(0.0);
-    setFloat(0.0);
+    setFloat((config.lens.verticalPerspective / 125.0).clamp(-0.4, 0.4));
+    setFloat((config.lens.horizontalPerspective / 125.0).clamp(-0.4, 0.4));
+    setFloat(splitCompareX.clamp(0.0, 0.98));
 
     // u_cropRect (left, top, right, bottom)
     setFloat(config.crop.left.clamp(0.0, 0.95));
@@ -342,17 +355,38 @@ class _FremShaderPainter extends CustomPainter {
     setFloat((config.effects.dehaze / 100.0).clamp(-1.0, 1.0));
     setFloat((config.effects.vignette / 100.0).clamp(-1.0, 1.0));
 
-    // u_effectsExtra (Grain, Sinar/Glow)
+    // u_effectsExtra (Grain, Sinar/Glow, Portrait Lens Blur amount, Bokeh boost signed)
     setFloat((config.effects.grain / 100.0).clamp(0.0, 1.0));
     setFloat((config.effects.glow / 100.0).clamp(0.0, 1.0));
-    setFloat(0.0);
-    setFloat(0.0);
+    setFloat((config.lensBlur.amount / 100.0).clamp(0.0, 1.0));
+    final bokehSign = config.lensBlur.invertFocus ? -1.0 : 1.0;
+    setFloat(bokehSign * (config.lensBlur.bokehBoost / 100.0).clamp(0.01, 1.0));
 
-    // u_detail (Menajamkan, Noise, Noise Warna)
+    // u_detail (Menajamkan, Noise, Noise Warna, 3-Way Color Grading Balance)
     setFloat((config.detail.sharpen / 100.0).clamp(0.0, 1.0));
     setFloat((config.detail.noiseReduction / 100.0).clamp(0.0, 1.0));
     setFloat((config.detail.colorNoiseReduction / 100.0).clamp(0.0, 1.0));
-    setFloat(0.0);
+    setFloat((config.colorGrading.balance / 100.0).clamp(-1.0, 1.0));
+
+    // u_gradeShadow, u_gradeMid, u_gradeHigh
+    final cg = config.colorGrading;
+    final shRgb = _hueToRgb(cg.shadowHue);
+    setFloat(shRgb.$1);
+    setFloat(shRgb.$2);
+    setFloat(shRgb.$3);
+    setFloat((cg.shadowSat / 100.0).clamp(0.0, 1.0));
+
+    final midRgb = _hueToRgb(cg.midtoneHue);
+    setFloat(midRgb.$1);
+    setFloat(midRgb.$2);
+    setFloat(midRgb.$3);
+    setFloat((cg.midtoneSat / 100.0).clamp(0.0, 1.0));
+
+    final hiRgb = _hueToRgb(cg.highlightHue);
+    setFloat(hiRgb.$1);
+    setFloat(hiRgb.$2);
+    setFloat(hiRgb.$3);
+    setFloat((cg.highlightSat / 100.0).clamp(0.0, 1.0));
 
     // u_mask (Sky AI + Linear Gradient Bottom) & u_maskExtra (Radial + Subject Mask)
     double skyEv = 0.0;
@@ -425,7 +459,8 @@ class _FremShaderPainter extends CustomPainter {
     return oldDelegate.image != image ||
         oldDelegate.subjectMaskImage != subjectMaskImage ||
         oldDelegate.config != config ||
-        oldDelegate.applyCrop != applyCrop;
+        oldDelegate.applyCrop != applyCrop ||
+        oldDelegate.splitCompareX != splitCompareX;
   }
 }
 

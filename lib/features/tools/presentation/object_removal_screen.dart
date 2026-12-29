@@ -9,6 +9,7 @@ import 'package:gal/gal.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../app/theme/frem_tokens.dart';
@@ -167,7 +168,7 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
         actions: [
           IconButton(
             tooltip: 'Undo',
-            icon: const Icon(Icons.undo_rounded, size: 20),
+            icon: const Icon(Symbols.undo_rounded, size: 20),
             onPressed: _undoBytes.isEmpty
                 ? null
                 : () => setState(() {
@@ -177,7 +178,7 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
           ),
           IconButton(
             tooltip: 'Pilih Foto Lain',
-            icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
+            icon: const Icon(Symbols.add_photo_alternate_rounded, size: 20),
             onPressed: _pickPhoto,
           ),
         ],
@@ -192,7 +193,7 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
                   ? Center(
                       child: FilledButton.icon(
                         onPressed: _pickPhoto,
-                        icon: const Icon(Icons.photo_outlined),
+                        icon: const Icon(Symbols.photo_rounded),
                         label: const Text('Pilih Foto'),
                       ),
                     )
@@ -299,7 +300,7 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
                           onPressed: (_processing || _strokes.isEmpty)
                               ? null
                               : _runInpaint,
-                          icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
+                          icon: const Icon(Symbols.auto_fix_high_rounded, size: 16),
                           label: const Text('Hapus Objek'),
                         ),
                       ),
@@ -314,7 +315,7 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
                             onPressed: _processing
                                 ? null
                                 : () => _saveAndOpenEditor(openEditor: false),
-                            icon: const Icon(Icons.download_rounded, size: 16),
+                            icon: const Icon(Symbols.download_rounded, size: 16),
                             label: const Text('Simpan Galeri'),
                           ),
                         ),
@@ -324,7 +325,7 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
                             onPressed: _processing
                                 ? null
                                 : () => _saveAndOpenEditor(openEditor: true),
-                            icon: const Icon(Icons.tune_rounded, size: 16),
+                            icon: const Icon(Symbols.tune_rounded, size: 16),
                             label: const Text('Lanjut Edit'),
                           ),
                         ),
@@ -491,19 +492,48 @@ Uint8List _inpaintWorker(_InpaintPayload payload) {
     }
   }
 
-  // Write back inpainted region
+  // Collect nearby unmasked boundary texture residuals so filled areas keep real surface grain
+  final texDr = <double>[];
+  final texDg = <double>[];
+  final texDb = <double>[];
+  for (var by = 2; by < bh - 2; by++) {
+    for (var bx = 2; bx < bw - 2; bx++) {
+      final i = by * bw + bx;
+      if (bMask[i] != 0) continue;
+      if (bMask[i - 1] == 0 && bMask[i + 1] == 0 && bMask[i - bw] == 0 && bMask[i + bw] == 0) {
+        final avgR = 0.25 * (rBuf[i - 1] + rBuf[i + 1] + rBuf[i - bw] + rBuf[i + bw]);
+        final avgG = 0.25 * (gBuf[i - 1] + gBuf[i + 1] + gBuf[i - bw] + gBuf[i + bw]);
+        final avgB = 0.25 * (bBuf[i - 1] + bBuf[i + 1] + bBuf[i - bw] + bBuf[i + bw]);
+        texDr.add((rBuf[i] - avgR).clamp(-18.0, 18.0));
+        texDg.add((gBuf[i] - avgG).clamp(-18.0, 18.0));
+        texDb.add((bBuf[i] - avgB).clamp(-18.0, 18.0));
+      }
+    }
+  }
+
+  // Write back texture-synthesized inpainted region
+  final texCount = texDr.length;
   for (var by = 1; by < bh - 1; by++) {
     final iy = minY - 1 + by;
     for (var bx = 1; bx < bw - 1; bx++) {
       final bi = by * bw + bx;
       if (bMask[bi] == 0) continue;
       final ix = minX - 1 + bx;
+      var rr = rBuf[bi];
+      var gg = gBuf[bi];
+      var bb = bBuf[bi];
+      if (texCount > 8) {
+        final ti = ((ix * 73856093) ^ (iy * 19349663)).abs() % texCount;
+        rr += texDr[ti] * 0.72;
+        gg += texDg[ti] * 0.72;
+        bb += texDb[ti] * 0.72;
+      }
       working.setPixelRgb(
         ix,
         iy,
-        rBuf[bi].round().clamp(0, 255),
-        gBuf[bi].round().clamp(0, 255),
-        bBuf[bi].round().clamp(0, 255),
+        rr.round().clamp(0, 255),
+        gg.round().clamp(0, 255),
+        bb.round().clamp(0, 255),
       );
     }
   }

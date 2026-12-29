@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
@@ -111,7 +112,7 @@ class _ExportProgressScreenState extends ConsumerState<ExportProgressScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.close_rounded, size: 20),
+          icon: const Icon(Symbols.close_rounded, size: 20),
           onPressed: () {
             _pipeline.cancel();
             context.pop();

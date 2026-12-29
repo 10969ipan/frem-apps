@@ -203,6 +203,30 @@ abstract final class PresetChangeSummary {
       ));
     }
 
+    // 2b. 3-Way Color Grading
+    final cg = config.colorGrading;
+    if (cg.shadowSat >= 1.0) {
+      items.add(PresetChangeItem(
+        category: 'Color Grading',
+        label: 'Bayangan',
+        value: 'H${cg.shadowHue.round()}° · ${cg.shadowSat.round()}%',
+      ));
+    }
+    if (cg.midtoneSat >= 1.0) {
+      items.add(PresetChangeItem(
+        category: 'Color Grading',
+        label: 'Midtone',
+        value: 'H${cg.midtoneHue.round()}° · ${cg.midtoneSat.round()}%',
+      ));
+    }
+    if (cg.highlightSat >= 1.0) {
+      items.add(PresetChangeItem(
+        category: 'Color Grading',
+        label: 'Sorotan',
+        value: 'H${cg.highlightHue.round()}° · ${cg.highlightSat.round()}%',
+      ));
+    }
+
     // 3. Base LUT Filter
     final baseIdx = config.preset.resolvedShaderIndex;
     if (baseIdx > 0 && config.preset.intensity > 0.01) {
@@ -317,13 +341,34 @@ abstract final class PresetChangeSummary {
       ));
     }
 
-    // 5. Lens & Optics
+    // 5. Lens, Perspective & Portrait Bokeh
     final lens = config.lens;
     if (lens.horizonDegrees.abs() >= 0.1) {
       items.add(PresetChangeItem(
         category: 'Lensa',
         label: 'Horizon',
         value: '${signed(lens.horizonDegrees, decimals: 1)}°',
+      ));
+    }
+    if (lens.verticalPerspective.abs() >= 0.5) {
+      items.add(PresetChangeItem(
+        category: 'Lensa',
+        label: 'Perspektif V',
+        value: signed(lens.verticalPerspective),
+      ));
+    }
+    if (lens.horizontalPerspective.abs() >= 0.5) {
+      items.add(PresetChangeItem(
+        category: 'Lensa',
+        label: 'Perspektif H',
+        value: signed(lens.horizontalPerspective),
+      ));
+    }
+    if (config.lensBlur.isActive) {
+      items.add(PresetChangeItem(
+        category: 'Bokeh AI',
+        label: 'Lens Blur',
+        value: config.lensBlur.apertureLabel,
       ));
     }
     if (lens.lensDistortionEnabled) {

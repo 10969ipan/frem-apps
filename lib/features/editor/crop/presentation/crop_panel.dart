@@ -1,31 +1,38 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/theme/frem_tokens.dart';
 import '../../../../app/theme/frem_typography.dart';
 import '../../../../core/engine/edit_history_controller.dart';
 import '../../../../core/engine/gpu_shader_renderer.dart';
+import '../../../../core/engine/on_device_ai_engine.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/l10n/frem_l10n_ext.dart';
 import '../../../../core/models/edit_config.dart';
 import '../../../../core/models/photo_asset.dart';
 import 'crop_overlay.dart';
 
-/// Precision Crop Panel supporting manual free-form crop, 90° rotation,
-/// horizontal/vertical flip, aspect swap, and social-media/print size templates.
+/// Precision Crop Panel supporting manual free-form crop, AI Smart Crop
+/// (face/saliency Rule-of-Thirds framing), 90° rotation, flip, and templates.
 class CropPanel extends ConsumerWidget {
   const CropPanel({
     required this.photo,
     required this.imageWidth,
     required this.imageHeight,
+    this.detectedFaces = const <Rect>[],
+    this.histogramRgba96,
     super.key,
   });
 
   final PhotoAsset photo;
   final int imageWidth;
   final int imageHeight;
+  final List<Rect> detectedFaces;
+  final Uint8List? histogramRgba96;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -72,9 +79,56 @@ class CropPanel extends ConsumerWidget {
                 ),
               ),
             ),
+            const SizedBox(width: 6),
+            InkWell(
+              borderRadius: BorderRadius.circular(FremRadius.full),
+              onTap: () {
+                final targetPreset =
+                    crop.aspectPresetId == 'free' || crop.aspectPresetId == 'original'
+                        ? 'ig_feed'
+                        : crop.aspectPresetId;
+                final targetRatio =
+                    CropTemplate.lockedAspectFor(targetPreset, rotAspect) ?? 0.8;
+                applyCrop(
+                  FremOnDeviceAiEngine.computeSmartCrop(
+                    current: crop,
+                    imageAspect: rotAspect,
+                    targetAspect: targetRatio,
+                    presetId: targetPreset,
+                    detectedFaces: detectedFaces,
+                    histogramRgba96: histogramRgba96,
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(FremRadius.full),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Symbols.auto_fix_high_rounded,
+                      size: 13,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      l10n.trAiSmartCrop,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            fontSize: 10.5,
+                            color: scheme.onPrimaryContainer,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             const Spacer(),
             _CropQuickBtn(
-              icon: Icons.rotate_right_rounded,
+              icon: Symbols.rotate_right_rounded,
               tooltip: 'Putar 90°',
               onTap: () {
                 final nextTurns = (crop.quarterTurns + 1) % 4;
@@ -102,7 +156,7 @@ class CropPanel extends ConsumerWidget {
             ),
             const SizedBox(width: 6),
             _CropQuickBtn(
-              icon: Icons.flip_rounded,
+              icon: Symbols.flip_rounded,
               tooltip: 'Balik Horizontal',
               active: crop.flipHorizontal,
               onTap: () => applyCrop(
@@ -111,7 +165,7 @@ class CropPanel extends ConsumerWidget {
             ),
             const SizedBox(width: 6),
             _CropQuickBtn(
-              icon: Icons.swap_vert_rounded,
+              icon: Symbols.swap_vert_rounded,
               tooltip: 'Balik Vertikal',
               active: crop.flipVertical,
               onTap: () => applyCrop(
@@ -303,7 +357,7 @@ class _AspectMiniIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isFree) {
-      return Icon(Icons.crop_free_rounded, size: 16, color: color);
+      return Icon(Symbols.crop_free_rounded, size: 16, color: color);
     }
     final r = (ratio ?? 1.0).clamp(0.45, 2.4);
     double w;

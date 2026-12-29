@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/theme/frem_tokens.dart';
 import '../../../../app/theme/frem_typography.dart';
@@ -86,7 +87,7 @@ class _MaskingPanelState extends ConsumerState<MaskingPanel> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.add_rounded,
+                      Symbols.add_rounded,
                       size: 14,
                       color: scheme.onPrimaryContainer,
                     ),
@@ -168,9 +169,9 @@ class _MaskingPanelState extends ConsumerState<MaskingPanel> {
         for (final mask in config.masks) ...[
           _MaskLayerRow(
             icon: switch (mask.type) {
-              MaskLayerType.skyAi => Icons.auto_awesome_outlined,
-              MaskLayerType.radialGradient => Icons.blur_circular_rounded,
-              _ => Icons.gradient_rounded,
+              MaskLayerType.skyAi => Symbols.auto_awesome_rounded,
+              MaskLayerType.radialGradient => Symbols.blur_circular_rounded,
+              _ => Symbols.gradient_rounded,
             },
             label: mask.id == 'mask_sky_ai'
                 ? l10n.skyAiDetect
@@ -201,7 +202,7 @@ class _MaskingPanelState extends ConsumerState<MaskingPanel> {
         ],
 
         _MaskLayerRow(
-          icon: Icons.content_cut_rounded,
+          icon: Symbols.content_cut_rounded,
           label: l10n.autoBgRemovalAi,
           valueText: config.backgroundRemoval.mode ==
                   BackgroundReplacementMode.none
@@ -231,7 +232,7 @@ class _MaskingPanelState extends ConsumerState<MaskingPanel> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.auto_awesome_outlined),
+              leading: const Icon(Symbols.auto_awesome_rounded),
               title: Text(l10n.skyAiDetect),
               subtitle: const Text('Atur eksposur langit secara terpisah'),
               onTap: () {
@@ -255,7 +256,7 @@ class _MaskingPanelState extends ConsumerState<MaskingPanel> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.gradient_rounded),
+              leading: const Icon(Symbols.gradient_rounded),
               title: Text(l10n.linearGradientBottom),
               subtitle: const Text('Tambahkan kontras gradien bagian bawah'),
               onTap: () {
@@ -279,7 +280,7 @@ class _MaskingPanelState extends ConsumerState<MaskingPanel> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.blur_circular_rounded),
+              leading: const Icon(Symbols.blur_circular_rounded),
               title: const Text('Gradien Radial · Fokus Subjek'),
               subtitle: const Text('Sorot atau gelapkan area tengah foto'),
               onTap: () {
@@ -303,7 +304,7 @@ class _MaskingPanelState extends ConsumerState<MaskingPanel> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.content_cut_rounded),
+              leading: const Icon(Symbols.content_cut_rounded),
               title: Text(l10n.autoBgRemovalAi),
               subtitle: const Text('Potong latar belakang & kuas pulihkan'),
               onTap: () {
@@ -367,7 +368,7 @@ class _MaskLayerRow extends StatelessWidget {
             GestureDetector(
               onTap: onToggleEnabled,
               child: Icon(
-                active ? Icons.visibility_rounded : Icons.visibility_off_outlined,
+                active ? Symbols.visibility_rounded : Symbols.visibility_off_rounded,
                 size: 16,
                 color: active ? scheme.primary : scheme.onSurfaceVariant,
               ),
@@ -399,7 +400,7 @@ class _MaskLayerRow extends StatelessWidget {
               GestureDetector(
                 onTap: onDelete,
                 child: Icon(
-                  Icons.close_rounded,
+                  Symbols.close_rounded,
                   size: 15,
                   color: scheme.onSurfaceVariant,
                 ),

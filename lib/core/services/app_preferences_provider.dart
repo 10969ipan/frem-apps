@@ -39,6 +39,7 @@ class AppPreferencesState {
     this.saveAlbumName = 'Frem',
     this.defaultGridMode = EditorGridMode.off,
     this.autoCleanHistory30Days = false,
+    this.geminiApiKey = '',
     this.previewCacheBytes = 0,
   });
 
@@ -75,7 +76,12 @@ class AppPreferencesState {
   final EditorGridMode defaultGridMode;
   final bool autoCleanHistory30Days;
 
+  /// Optional user Gemini API key for Cloud AI Text-to-Edit (empty = offline AI engine).
+  final String geminiApiKey;
+
   final int previewCacheBytes;
+
+  bool get hasGeminiApiKey => geminiApiKey.trim().isNotEmpty;
 
   bool get hasWatermarkImage =>
       watermarkImagePath != null &&
@@ -116,6 +122,7 @@ class AppPreferencesState {
     String? saveAlbumName,
     EditorGridMode? defaultGridMode,
     bool? autoCleanHistory30Days,
+    String? geminiApiKey,
     int? previewCacheBytes,
   }) {
     return AppPreferencesState(
@@ -147,6 +154,7 @@ class AppPreferencesState {
       defaultGridMode: defaultGridMode ?? this.defaultGridMode,
       autoCleanHistory30Days:
           autoCleanHistory30Days ?? this.autoCleanHistory30Days,
+      geminiApiKey: geminiApiKey ?? this.geminiApiKey,
       previewCacheBytes: previewCacheBytes ?? this.previewCacheBytes,
     );
   }
@@ -236,6 +244,7 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
                 : state.defaultGridMode,
         autoCleanHistory30Days: prefs.getBool('frem_auto_clean_30d') ??
             state.autoCleanHistory30Days,
+        geminiApiKey: prefs.getString('frem_gemini_api_key') ?? state.geminiApiKey,
         previewCacheBytes: cacheBytes,
       );
     } catch (_) {}
@@ -427,6 +436,12 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
   void setAutoCleanHistory30Days(bool value) {
     state = state.copyWith(autoCleanHistory30Days: value);
     _save((p) => p.setBool('frem_auto_clean_30d', value));
+  }
+
+  void setGeminiApiKey(String key) {
+    final trimmed = key.trim();
+    state = state.copyWith(geminiApiKey: trimmed);
+    _save((p) => p.setString('frem_gemini_api_key', trimmed));
   }
 
   Future<void> clearPreviewCache() async {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
@@ -84,7 +85,7 @@ class SettingsScreen extends ConsumerWidget {
           _GroupedCard(
             children: [
               _SegmentMenuRow(
-                icon: Icons.tune_rounded,
+                icon: Symbols.tune_rounded,
                 title: l10n.exportAndColor,
                 subtitle:
                     '${_SettingsLabels.formatShort(prefs.defaultExportFormat)} · ${_SettingsLabels.resolutionShort(prefs.defaultExportResolution, l10n)} · ${prefs.defaultCompressionQuality}% · ${prefs.saveAlbumName}',
@@ -92,7 +93,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const Divider(),
               _SegmentMenuRow(
-                icon: Icons.branding_watermark_outlined,
+                icon: Symbols.branding_watermark_rounded,
                 title: l10n.trSegWatermarkGrid,
                 subtitle:
                     '${prefs.watermarkEnabled ? (prefs.watermarkType == WatermarkType.image && prefs.hasWatermarkImage ? l10n.trPhotoLogoLabel : '"${prefs.watermarkText}"') : l10n.trGridOff} · Grid ${_SettingsLabels.gridShort(prefs.defaultGridMode, l10n)}',
@@ -100,16 +101,16 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const Divider(),
               _SegmentMenuRow(
-                icon: Icons.memory_rounded,
+                icon: Symbols.memory_rounded,
                 title: l10n.aiAndAutomation,
-                subtitle: prefs.lowRamPreviewMode
-                    ? '720p RAM · ${l10n.autoDetectSubject}'
-                    : '1080p GPU · ${l10n.autoDetectSubject}',
+                subtitle: prefs.hasGeminiApiKey
+                    ? '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · Cloud AI'
+                    : '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ${l10n.autoDetectSubject}',
                 onTap: () => openSegment(_SettingsSegment.aiAndPerformance),
               ),
               const Divider(),
               _SegmentMenuRow(
-                icon: Icons.style_outlined,
+                icon: Symbols.style_rounded,
                 title: l10n.trSegPresetsBackup,
                 subtitle:
                     '${library.customPresets.length} ${l10n.trCustomPresets} · .json / .xmp',
@@ -121,7 +122,7 @@ class SettingsScreen extends ConsumerWidget {
           _GroupedCard(
             children: [
               _SegmentMenuRow(
-                icon: Icons.palette_outlined,
+                icon: Symbols.palette_rounded,
                 title: l10n.trSegAppearanceLang,
                 subtitle: '$themeText · $langText',
                 onTap: () =>
@@ -129,7 +130,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const Divider(),
               _SegmentMenuRow(
-                icon: Icons.storage_outlined,
+                icon: Symbols.storage_rounded,
                 title: l10n.trSegStoragePrivacy,
                 subtitle:
                     '${l10n.previewCache} ${prefs.formattedCacheSize} · ${library.photos.length} ${l10n.trPhotos}',
@@ -137,7 +138,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const Divider(),
               _SegmentMenuRow(
-                icon: Icons.info_outline_rounded,
+                icon: Symbols.info_rounded,
                 title: l10n.trSegAboutUtil,
                 subtitle: '${l10n.trVersion10} · ${l10n.share} · ${l10n.trReset}',
                 onTap: () => openSegment(_SettingsSegment.aboutAndUtilities),
@@ -191,6 +192,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
               controller,
             ),
           _SettingsSegment.aiAndPerformance => _buildAiAndPerformance(
+              context,
               l10n,
               prefs,
               controller,
@@ -321,14 +323,14 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                     child: Row(
                       children: [
                         _ModePill(
-                          icon: Icons.text_fields_rounded,
+                          icon: Symbols.text_fields_rounded,
                           label: l10n.trTextLabel,
                           selected: prefs.watermarkType == WatermarkType.text,
                           onTap: () =>
                               controller.setWatermarkType(WatermarkType.text),
                         ),
                         _ModePill(
-                          icon: Icons.image_outlined,
+                          icon: Symbols.image_rounded,
                           label: l10n.trPhotoLogoLabel,
                           selected: prefs.watermarkType == WatermarkType.image,
                           onTap: () =>
@@ -368,7 +370,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                               fit: BoxFit.contain,
                             )
                           : Icon(
-                              Icons.add_photo_alternate_outlined,
+                              Symbols.add_photo_alternate_rounded,
                               size: 22,
                               color: scheme.onSurfaceVariant,
                             ),
@@ -509,6 +511,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
   }
 
   List<Widget> _buildAiAndPerformance(
+    BuildContext context,
     AppLocalizations l10n,
     AppPreferencesState prefs,
     AppPreferencesController controller,
@@ -532,6 +535,14 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
             label: l10n.trLowRamMode,
             value: prefs.lowRamPreviewMode,
             onChanged: controller.setLowRamPreviewMode,
+          ),
+          const Divider(),
+          _NavRow(
+            label: l10n.trGeminiKeyTitle,
+            subtitle: l10n.trGeminiKeySub,
+            value: prefs.hasGeminiApiKey ? 'Aktif (••••)' : 'AI Offline',
+            highlightValue: prefs.hasGeminiApiKey,
+            onTap: () => _editGeminiApiKey(context, l10n, prefs, controller),
           ),
         ],
       ),
@@ -626,19 +637,19 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                   child: Row(
                     children: [
                       _ModePill(
-                        icon: Icons.dark_mode_outlined,
+                        icon: Symbols.dark_mode_rounded,
                         label: l10n.darkLabel,
                         selected: prefs.themeMode == ThemeMode.dark,
                         onTap: () => controller.setThemeMode(ThemeMode.dark),
                       ),
                       _ModePill(
-                        icon: Icons.light_mode_outlined,
+                        icon: Symbols.light_mode_rounded,
                         label: l10n.lightLabel,
                         selected: prefs.themeMode == ThemeMode.light,
                         onTap: () => controller.setThemeMode(ThemeMode.light),
                       ),
                       _ModePill(
-                        icon: Icons.contrast_rounded,
+                        icon: Symbols.contrast_rounded,
                         label: l10n.systemLabel,
                         selected: prefs.themeMode == ThemeMode.system,
                         onTap: () => controller.setThemeMode(ThemeMode.system),
@@ -875,7 +886,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                 title: Text(_SettingsLabels.formatLong(fmt)),
                 trailing: prefs.defaultExportFormat == fmt
                     ? Icon(
-                        Icons.check_rounded,
+                        Symbols.check_rounded,
                         color: Theme.of(context).colorScheme.primary,
                       )
                     : null,
@@ -907,7 +918,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                 title: Text(_SettingsLabels.resolutionLong(res, l10n)),
                 trailing: prefs.defaultExportResolution == res
                     ? Icon(
-                        Icons.check_rounded,
+                        Symbols.check_rounded,
                         color: Theme.of(context).colorScheme.primary,
                       )
                     : null,
@@ -946,7 +957,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                 ),
                 trailing: prefs.defaultCompressionQuality == q
                     ? Icon(
-                        Icons.check_rounded,
+                        Symbols.check_rounded,
                         color: Theme.of(context).colorScheme.primary,
                       )
                     : null,
@@ -975,11 +986,11 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
           children: [
             for (final album in presets)
               ListTile(
-                leading: const Icon(Icons.folder_outlined, size: 20),
+                leading: const Icon(Symbols.folder_rounded, size: 20),
                 title: Text(album),
                 trailing: prefs.saveAlbumName == album
                     ? Icon(
-                        Icons.check_rounded,
+                        Symbols.check_rounded,
                         color: Theme.of(context).colorScheme.primary,
                       )
                     : null,
@@ -990,7 +1001,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
               ),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.create_new_folder_outlined, size: 20),
+              leading: const Icon(Symbols.create_new_folder_rounded, size: 20),
               title: const Text('Nama Folder Kustom...'),
               onTap: () async {
                 Navigator.of(ctx).pop();
@@ -1009,6 +1020,27 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _editGeminiApiKey(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppPreferencesState prefs,
+    AppPreferencesController controller,
+  ) async {
+    final key = await showDialog<String>(
+      context: context,
+      builder: (_) => _TextInputDialog(
+        title: l10n.trGeminiKeyTitle,
+        hint: 'AIza...',
+        initialValue: prefs.geminiApiKey,
+        obscureText: true,
+        allowClear: prefs.hasGeminiApiKey,
+      ),
+    );
+    if (key != null) {
+      controller.setGeminiApiKey(key);
+    }
   }
 
   Future<void> _editWatermarkText(
@@ -1043,14 +1075,14 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
               ListTile(
                 leading: Icon(
                   mode == EditorGridMode.off
-                      ? Icons.grid_off_rounded
-                      : Icons.grid_on_rounded,
+                      ? Symbols.grid_off_rounded
+                      : Symbols.grid_on_rounded,
                   size: 20,
                 ),
                 title: Text(_SettingsLabels.gridLong(mode, l10n)),
                 trailing: prefs.defaultGridMode == mode
                     ? Icon(
-                        Icons.check_rounded,
+                        Symbols.check_rounded,
                         color: Theme.of(context).colorScheme.primary,
                       )
                     : null,
@@ -1073,7 +1105,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.cleaning_services_outlined),
+              leading: const Icon(Symbols.cleaning_services_rounded),
               title: const Text('Bersihkan Cache Pratinjau Saja'),
               subtitle: const Text('Riwayat edit & preset kustom tetap aman'),
               onTap: () => Navigator.of(ctx).pop('cache'),
@@ -1081,7 +1113,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
             const Divider(height: 1),
             ListTile(
               leading: Icon(
-                Icons.delete_sweep_outlined,
+                Symbols.delete_sweep_rounded,
                 color: Theme.of(ctx).colorScheme.error,
               ),
               title: Text(
@@ -1398,7 +1430,7 @@ class _SegmentMenuRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Icon(
-              Icons.chevron_right_rounded,
+              Symbols.chevron_right_rounded,
               size: 19,
               color: scheme.onSurfaceVariant,
             ),
@@ -1414,11 +1446,15 @@ class _TextInputDialog extends StatefulWidget {
     required this.title,
     required this.hint,
     required this.initialValue,
+    this.obscureText = false,
+    this.allowClear = false,
   });
 
   final String title;
   final String hint;
   final String initialValue;
+  final bool obscureText;
+  final bool allowClear;
 
   @override
   State<_TextInputDialog> createState() => _TextInputDialogState();
@@ -1446,11 +1482,20 @@ class _TextInputDialogState extends State<_TextInputDialog> {
       content: TextField(
         controller: _ctrl,
         autofocus: true,
+        obscureText: widget.obscureText,
         textInputAction: TextInputAction.done,
         onSubmitted: (v) => Navigator.of(context).pop(v),
         decoration: InputDecoration(hintText: widget.hint),
       ),
       actions: [
+        if (widget.allowClear)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(''),
+            child: Text(
+              'Hapus',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Batal'),
@@ -1541,7 +1586,7 @@ class _NavRow extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Icon(
-              Icons.chevron_right_rounded,
+              Symbols.chevron_right_rounded,
               size: 18,
               color: scheme.onSurfaceVariant,
             ),

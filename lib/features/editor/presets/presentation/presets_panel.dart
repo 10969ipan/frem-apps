@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/theme/frem_tokens.dart';
 import '../../../../core/engine/edit_history_controller.dart';
+import '../../../../core/engine/on_device_ai_engine.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/l10n/frem_l10n_ext.dart';
 import '../../../../core/models/edit_config.dart';
@@ -13,11 +15,16 @@ import '../../../../core/widgets/frem_photo_thumb.dart';
 import '../../../../core/widgets/frem_slider.dart';
 import '../../../../core/widgets/preset_details_sheet.dart';
 
-/// 3D LUT Presets panel (`workspace_editor_utama`) with crash-free custom preset saving.
+/// 3D LUT Presets panel (`workspace_editor_utama`) with AI Scene recommendations.
 class PresetsPanel extends ConsumerStatefulWidget {
-  const PresetsPanel({required this.photo, super.key});
+  const PresetsPanel({
+    required this.photo,
+    this.sceneAnalysis,
+    super.key,
+  });
 
   final PhotoAsset photo;
+  final FremSceneAnalysis? sceneAnalysis;
 
   @override
   ConsumerState<PresetsPanel> createState() => _PresetsPanelState();
@@ -47,9 +54,106 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
         ? PresetChangeSummary.forPreset(activePreset)
         : PresetChangeSummary.fromConfig(config);
 
+    final scene = widget.sceneAnalysis;
+    final isEn = l10n.localeName.startsWith('en');
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (scene != null) ...[
+          SizedBox(
+            height: 28,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                GestureDetector(
+                  onTap: () => ctrl.update(scene.suggestedConfig),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(FremRadius.full),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Symbols.auto_awesome_rounded,
+                          size: 12,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${l10n.trAiSceneRec} · ${isEn ? scene.labelEn : scene.labelId}',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                fontSize: 10.5,
+                                color: scheme.onPrimaryContainer,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                for (final pid in scene.recommendedPresetIds) ...[
+                  Builder(builder: (_) {
+                    final rec = allPresets.where((p) => p.id == pid).firstOrNull;
+                    if (rec == null) return const SizedBox.shrink();
+                    final active = config.preset.presetId == rec.id;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: GestureDetector(
+                        onTap: () {
+                          final nextCfg = config.copyWith(
+                            preset: PresetAdjustment(
+                              presetId: rec.id,
+                              intensity: config.preset.intensity,
+                              shaderIndex: rec.shaderIndex,
+                            ),
+                          );
+                          ctrl.update(nextCfg);
+                          ref.read(photoLibraryProvider.notifier).recordPresetUsage(
+                                presetId: rec.id,
+                                name: rec.name,
+                                shaderIndex: rec.shaderIndex,
+                                config: nextCfg,
+                              );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: active
+                                ? scheme.surfaceContainerHighest
+                                : scheme.surfaceContainer,
+                            borderRadius: BorderRadius.circular(FremRadius.full),
+                            border: Border.all(
+                              color: active
+                                  ? scheme.primary
+                                  : scheme.outlineVariant,
+                            ),
+                          ),
+                          child: Text(
+                            rec.name,
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                  fontSize: 10.5,
+                                  color: active
+                                      ? scheme.primary
+                                      : scheme.onSurface,
+                                ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         Row(
           children: [
             Expanded(
@@ -256,7 +360,7 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                                       shape: BoxShape.circle,
                                     ),
                                     child: const Icon(
-                                      Icons.close_rounded,
+                                      Symbols.close_rounded,
                                       size: 12,
                                       color: Colors.white,
                                     ),
@@ -297,7 +401,7 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
             child: Row(
               children: [
                 Icon(
-                  Icons.info_outline_rounded,
+                  Symbols.info_rounded,
                   size: 13,
                   color: scheme.primary,
                 ),

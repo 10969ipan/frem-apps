@@ -40,6 +40,7 @@ abstract final class LightroomXmpPresetCodec {
 
     final l = config.light;
     final c = config.color;
+    final cg = config.colorGrading;
     final fx = config.effects;
     final det = config.detail;
     final lens = config.lens;
@@ -90,6 +91,13 @@ abstract final class LightroomXmpPresetCodec {
     crs:Tint="${c.tint.round()}"
     crs:Saturation="${c.saturation.round()}"
     crs:Vibrance="${c.vibrance.round()}"
+    crs:SplitToningShadowHue="${cg.shadowHue.round()}"
+    crs:SplitToningShadowSaturation="${cg.shadowSat.round()}"
+    crs:ColorGradeMidtoneHue="${cg.midtoneHue.round()}"
+    crs:ColorGradeMidtoneSat="${cg.midtoneSat.round()}"
+    crs:SplitToningHighlightHue="${cg.highlightHue.round()}"
+    crs:SplitToningHighlightSaturation="${cg.highlightSat.round()}"
+    crs:SplitToningBalance="${cg.balance.round()}"
     crs:Texture="${fx.texture.round()}"
     crs:Clarity2012="${fx.clarity.round()}"
     crs:Dehaze="${fx.dehaze.round()}"
@@ -229,6 +237,21 @@ $curveItems
         saturation: (readNum('crs:Saturation') ?? 0.0).clamp(-100.0, 100.0),
         vibrance: (readNum('crs:Vibrance') ?? 0.0).clamp(-100.0, 100.0),
         hsl: hsl,
+      ),
+      colorGrading: ColorGradingAdjustment(
+        shadowHue: (readNum('crs:SplitToningShadowHue') ?? 210.0).clamp(0.0, 360.0),
+        shadowSat:
+            (readNum('crs:SplitToningShadowSaturation') ?? 0.0).clamp(0.0, 100.0),
+        midtoneHue:
+            (readNum('crs:ColorGradeMidtoneHue') ?? 35.0).clamp(0.0, 360.0),
+        midtoneSat:
+            (readNum('crs:ColorGradeMidtoneSat') ?? 0.0).clamp(0.0, 100.0),
+        highlightHue:
+            (readNum('crs:SplitToningHighlightHue') ?? 42.0).clamp(0.0, 360.0),
+        highlightSat: (readNum('crs:SplitToningHighlightSaturation') ?? 0.0)
+            .clamp(0.0, 100.0),
+        balance:
+            (readNum('crs:SplitToningBalance') ?? 0.0).clamp(-100.0, 100.0),
       ),
       effects: EffectsAdjustment(
         texture: (readNum('crs:Texture') ?? 0.0).clamp(-100.0, 100.0),

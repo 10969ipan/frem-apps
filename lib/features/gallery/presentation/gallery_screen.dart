@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../../../app/theme/frem_tokens.dart';
@@ -671,32 +672,32 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ),
                 const Divider(height: 1),
                 CheckboxListTile(
-                  secondary: const Icon(Icons.image_outlined, size: 22),
+                  secondary: const Icon(Symbols.image_rounded, size: 22),
                   title: const Text('JPG / PNG'),
                   value: _filterJpgPng,
                   onChanged: (v) => toggle(() => _filterJpgPng = v ?? true),
                 ),
                 CheckboxListTile(
-                  secondary: const Icon(Icons.raw_on_outlined, size: 22),
+                  secondary: const Icon(Symbols.raw_on_rounded, size: 22),
                   title: Text(l10n.trRawFiles),
                   value: _filterRaw,
                   onChanged: (v) => toggle(() => _filterRaw = v ?? true),
                 ),
                 CheckboxListTile(
-                  secondary: const Icon(Icons.crop_portrait_rounded, size: 22),
+                  secondary: const Icon(Symbols.crop_portrait_rounded, size: 22),
                   title: Text(l10n.trPortraitPhotos),
                   value: _filterPortrait,
                   onChanged: (v) => toggle(() => _filterPortrait = v ?? true),
                 ),
                 CheckboxListTile(
-                  secondary: const Icon(Icons.crop_landscape_rounded, size: 22),
+                  secondary: const Icon(Symbols.crop_landscape_rounded, size: 22),
                   title: Text(l10n.trLandscapePhotos),
                   value: _filterLandscape,
                   onChanged: (v) => toggle(() => _filterLandscape = v ?? true),
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.date_range_rounded, size: 22),
+                  leading: const Icon(Symbols.date_range_rounded, size: 22),
                   title: Text(l10n.trCustomDateRange),
                   subtitle: Text(
                     _customDateRange == null
@@ -709,11 +710,11 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   ),
                   trailing: _customDateRange != null
                       ? IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18),
+                          icon: const Icon(Symbols.close_rounded, size: 18),
                           onPressed: () =>
                               toggle(() => _customDateRange = null),
                         )
-                      : const Icon(Icons.chevron_right_rounded),
+                      : const Icon(Symbols.chevron_right_rounded),
                   onTap: () async {
                     Navigator.of(ctx).pop();
                     final now = DateTime.now();
@@ -777,7 +778,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.library_add_check_outlined),
+                  leading: const Icon(Symbols.library_add_check_rounded),
                   title: Text(l10n.trPick),
                   onTap: () {
                     Navigator.of(ctx).pop();
@@ -793,7 +794,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 if (_tab == _GalleryTab.savedEdits &&
                     filteredSaved.length > 1)
                   ListTile(
-                    leading: const Icon(Icons.download_done_rounded),
+                    leading: const Icon(Symbols.download_done_rounded),
                     title: Text(
                       '${l10n.trSaveAllToGallery} (${filteredSaved.length})',
                     ),
@@ -815,7 +816,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ),
                 ListTile(
                   leading: Icon(
-                    Icons.grid_view_rounded,
+                    Symbols.grid_view_rounded,
                     color: _activeViewMode == _GalleryViewMode.squareGrid
                         ? scheme.primary
                         : scheme.onSurfaceVariant,
@@ -829,14 +830,14 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     ),
                   ),
                   trailing: _activeViewMode == _GalleryViewMode.squareGrid
-                      ? Icon(Icons.check_rounded, color: scheme.primary)
+                      ? Icon(Symbols.check_rounded, color: scheme.primary)
                       : null,
                   onTap: () =>
                       update(() => _setActiveViewMode(_GalleryViewMode.squareGrid)),
                 ),
                 ListTile(
                   leading: Icon(
-                    Icons.dashboard_outlined,
+                    Symbols.dashboard_rounded,
                     color: _activeViewMode == _GalleryViewMode.justifiedGrid
                         ? scheme.primary
                         : scheme.onSurfaceVariant,
@@ -850,7 +851,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     ),
                   ),
                   trailing: _activeViewMode == _GalleryViewMode.justifiedGrid
-                      ? Icon(Icons.check_rounded, color: scheme.primary)
+                      ? Icon(Symbols.check_rounded, color: scheme.primary)
                       : null,
                   onTap: () => update(
                     () => _setActiveViewMode(_GalleryViewMode.justifiedGrid),
@@ -858,7 +859,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ),
                 ListTile(
                   leading: Icon(
-                    Icons.view_list_rounded,
+                    Symbols.view_list_rounded,
                     color: _activeViewMode == _GalleryViewMode.list
                         ? scheme.primary
                         : scheme.onSurfaceVariant,
@@ -872,22 +873,22 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     ),
                   ),
                   trailing: _activeViewMode == _GalleryViewMode.list
-                      ? Icon(Icons.check_rounded, color: scheme.primary)
+                      ? Icon(Symbols.check_rounded, color: scheme.primary)
                       : null,
                   onTap: () =>
                       update(() => _setActiveViewMode(_GalleryViewMode.list)),
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.view_agenda_outlined),
+                  secondary: const Icon(Symbols.view_agenda_rounded),
                   title: Text(l10n.trGridSegmentation),
                   value: _segmentGrid,
                   onChanged: (v) => update(() => _segmentGrid = v),
                 ),
                 ListTile(
                   enabled: _segmentGrid,
-                  leading: const Icon(Icons.calendar_month_outlined),
+                  leading: const Icon(Symbols.calendar_month_rounded),
                   title: Text(_segmentByText(l10n)),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const Icon(Symbols.chevron_right_rounded),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     _showSegmentBySheet(context);
@@ -928,9 +929,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               ListTile(
                 leading: Icon(
                   switch (mode) {
-                    _SegmentBy.day => Icons.today_outlined,
-                    _SegmentBy.week => Icons.view_week_outlined,
-                    _SegmentBy.month => Icons.calendar_month_outlined,
+                    _SegmentBy.day => Symbols.today_rounded,
+                    _SegmentBy.week => Symbols.view_week_rounded,
+                    _SegmentBy.month => Symbols.calendar_month_rounded,
                   },
                   color: _segmentBy == mode
                       ? scheme.primary
@@ -944,7 +945,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   },
                 ),
                 trailing: _segmentBy == mode
-                    ? Icon(Icons.check_rounded, color: scheme.primary)
+                    ? Icon(Symbols.check_rounded, color: scheme.primary)
                     : null,
                 onTap: () {
                   setState(() {
@@ -989,7 +990,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 24),
+                      icon: const Icon(Symbols.close_rounded, size: 24),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                     const SizedBox(width: 4),
@@ -1016,7 +1017,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
                     _QuickSourceIcon(
-                      icon: Icons.photo_library_outlined,
+                      icon: Symbols.photo_library_rounded,
                       label: l10n.trSystemGallery,
                       onTap: () async {
                         Navigator.of(ctx).pop();
@@ -1029,7 +1030,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                       },
                     ),
                     _QuickSourceIcon(
-                      icon: Icons.auto_fix_high_outlined,
+                      icon: Symbols.auto_fix_high_rounded,
                       label: l10n.trAllEdits,
                       onTap: () {
                         Navigator.of(ctx).pop();
@@ -1040,7 +1041,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                       },
                     ),
                     _QuickSourceIcon(
-                      icon: Icons.grid_view_rounded,
+                      icon: Symbols.grid_view_rounded,
                       label: l10n.trToolCollage,
                       onTap: () {
                         Navigator.of(ctx).pop();
@@ -1118,7 +1119,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                                           )
                                         : Center(
                                             child: Icon(
-                                              Icons.photo_library_outlined,
+                                              Symbols.photo_library_rounded,
                                               size: 30,
                                               color: scheme.onSurfaceVariant,
                                             ),
@@ -1180,7 +1181,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               backgroundColor: _selectionBlue,
               foregroundColor: Colors.white,
               leading: IconButton(
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                icon: const Icon(Symbols.close_rounded, color: Colors.white),
                 onPressed: () => setState(_exitSelection),
               ),
               title: Text(
@@ -1195,7 +1196,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     _selectedSavedIds.isNotEmpty)
                   IconButton(
                     tooltip: l10n.trCopyPreset,
-                    icon: const Icon(Icons.copy_rounded,
+                    icon: const Icon(Symbols.content_copy_rounded,
                         size: 20, color: Colors.white),
                     onPressed: () {
                       final first = filteredSaved
@@ -1212,7 +1213,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     },
                   ),
                 IconButton(
-                  icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+                  icon: const Icon(Symbols.more_vert_rounded, color: Colors.white),
                   onPressed: () =>
                       _showViewOptionsSheet(context, filteredSaved),
                 ),
@@ -1271,7 +1272,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   context.push('/editor/${imported.id}');
                 }
               },
-              icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
+              icon: const Icon(Symbols.add_photo_alternate_rounded, size: 20),
               label: Text(l10n.trImport),
             )
           : null,
@@ -1314,7 +1315,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.date_range_rounded,
+                          Symbols.date_range_rounded,
                           size: 13,
                           color: scheme.primary,
                         ),
@@ -1329,7 +1330,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                         const SizedBox(width: 6),
                         GestureDetector(
                           onTap: () => setState(() => _customDateRange = null),
-                          child: const Icon(Icons.close_rounded, size: 14),
+                          child: const Icon(Symbols.close_rounded, size: 14),
                         ),
                       ],
                     ),
@@ -1404,7 +1405,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(Icons.keyboard_arrow_down_rounded, size: 22),
+                    const Icon(Symbols.keyboard_arrow_down_rounded, size: 22),
                   ],
                 ),
               ),
@@ -1413,9 +1414,8 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           IconButton(
             tooltip: 'Filter',
             icon: Icon(
-              _hasActiveFilter
-                  ? Icons.filter_alt_rounded
-                  : Icons.filter_alt_outlined,
+              Symbols.filter_alt_rounded,
+              fill: _hasActiveFilter ? 1.0 : 0.0,
               size: 21,
               color: _hasActiveFilter
                   ? scheme.primary
@@ -1426,7 +1426,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           IconButton(
             tooltip: _newestFirst ? 'Urut: Terbaru' : 'Urut: Terlama',
             icon: Icon(
-              Icons.sort_rounded,
+              Symbols.sort_rounded,
               size: 21,
               color: !_newestFirst ? scheme.primary : scheme.onSurfaceVariant,
             ),
@@ -1434,7 +1434,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           ),
           IconButton(
             tooltip: 'Opsi Tampilan & Pilih',
-            icon: const Icon(Icons.more_vert_rounded, size: 21),
+            icon: const Icon(Symbols.more_vert_rounded, size: 21),
             onPressed: () => _showViewOptionsSheet(context, filteredSaved),
           ),
         ],
@@ -1486,7 +1486,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           ),
           IconButton(
             tooltip: _newestFirst ? 'Urut: Terbaru' : 'Urut: Terlama',
-            icon: const Icon(Icons.sort_rounded, size: 20),
+            icon: const Icon(Symbols.sort_rounded, size: 20),
             onPressed: () => setState(() => _newestFirst = !_newestFirst),
           ),
         ],
@@ -1504,12 +1504,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     return FremFloatingActionDock(
       actions: [
         FremDockActionItem(
-          icon: Icons.move_to_inbox_rounded,
+          icon: Symbols.move_to_inbox_rounded,
           label: l10n.trImport,
           onTap: () => _importSelectedDevicePhotos(filteredDevice),
         ),
         FremDockActionItem(
-          icon: Icons.tune_rounded,
+          icon: Symbols.tune_rounded,
           label: l10n.trPastePreset,
           highlighted: hasCopiedPreset,
           onTap: () => _importSelectedDevicePhotos(
@@ -1518,12 +1518,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           ),
         ),
         FremDockActionItem(
-          icon: Icons.grid_view_outlined,
+          icon: Symbols.grid_view_rounded,
           label: l10n.trToolCollage,
           onTap: () => _openCollageFromDeviceSelection(filteredDevice),
         ),
         FremDockActionItem(
-          icon: Icons.share_outlined,
+          icon: Symbols.share_rounded,
           label: l10n.share,
           onTap: () => _shareSelectedDevicePhotos(filteredDevice),
         ),
@@ -1541,7 +1541,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     return FremFloatingActionDock(
       actions: [
         FremDockActionItem(
-          icon: Icons.share_outlined,
+          icon: Symbols.share_rounded,
           label: l10n.share,
           onTap: () {
             final targets = filteredSaved
@@ -1551,7 +1551,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           },
         ),
         FremDockActionItem(
-          icon: Icons.download_done_rounded,
+          icon: Symbols.download_done_rounded,
           label: l10n.trSave,
           onTap: () {
             final targets = filteredSaved
@@ -1561,7 +1561,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           },
         ),
         FremDockActionItem(
-          icon: Icons.grid_view_outlined,
+          icon: Symbols.grid_view_rounded,
           label: l10n.trToolCollage,
           onTap: () {
             final paths = filteredSaved
@@ -1576,18 +1576,18 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           },
         ),
         FremDockActionItem(
-          icon: Icons.tune_rounded,
+          icon: Symbols.tune_rounded,
           label: l10n.trPasteEdits,
           highlighted: hasCopiedPreset,
           onTap: () => _pastePresetToSelectedSavedPhotos(filteredSaved),
         ),
         FremDockActionItem(
-          icon: Icons.info_outline_rounded,
+          icon: Symbols.info_rounded,
           label: l10n.trInfo,
           onTap: () => _showSelectedSavedInfo(filteredSaved),
         ),
         FremDockActionItem(
-          icon: Icons.delete_outline_rounded,
+          icon: Symbols.delete_rounded,
           label: l10n.trDelete,
           destructive: true,
           onTap: _confirmDeleteSelectedSavedPhotos,
@@ -1615,7 +1615,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.photo_library_outlined,
+                Symbols.photo_library_rounded,
                 size: 36,
                 color: scheme.onSurfaceVariant,
               ),
@@ -1660,7 +1660,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.collections_outlined,
+              Symbols.collections_rounded,
               size: 38,
               color: scheme.onSurfaceVariant,
             ),
@@ -1964,7 +1964,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ],
               ),
             ),
-            Icon(Icons.tune_rounded, size: 18, color: scheme.onSurfaceVariant),
+            Icon(Symbols.tune_rounded, size: 18, color: scheme.onSurfaceVariant),
           ],
         ),
       ),
@@ -1988,7 +1988,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.auto_fix_high_outlined,
+                Symbols.auto_fix_high_rounded,
                 size: 36,
                 color: scheme.onSurfaceVariant,
               ),
@@ -2274,7 +2274,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               IconButton(
                 tooltip: 'Salin Preset',
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.copy_rounded, size: 17),
+                icon: const Icon(Symbols.content_copy_rounded, size: 17),
                 onPressed: () {
                   ref.read(photoLibraryProvider.notifier).copyPresetToClipboard(
                         library.configFor(item.id),
@@ -2293,7 +2293,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   ),
                 ),
                 onPressed: () => context.push('/export/${item.id}'),
-                icon: const Icon(Icons.upload_rounded, size: 15),
+                icon: const Icon(Symbols.upload_rounded, size: 15),
                 label: Text(l10n.exportAction),
               ),
             ],
@@ -2442,8 +2442,8 @@ class _SegmentHeader extends StatelessWidget {
             const SizedBox(width: 4),
             Icon(
               collapsed
-                  ? Icons.keyboard_arrow_right_rounded
-                  : Icons.keyboard_arrow_down_rounded,
+                  ? Symbols.keyboard_arrow_right_rounded
+                  : Symbols.keyboard_arrow_down_rounded,
               size: 18,
               color: scheme.onSurfaceVariant,
             ),

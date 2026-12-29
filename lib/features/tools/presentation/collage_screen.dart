@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../app/theme/frem_tokens.dart';
@@ -449,12 +450,12 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
         actions: [
           IconButton(
             tooltip: l10n.trChoosePhoto,
-            icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
+            icon: const Icon(Symbols.add_photo_alternate_rounded, size: 20),
             onPressed: _pickMultiFromSystem,
           ),
           IconButton(
             tooltip: l10n.share,
-            icon: const Icon(Icons.share_outlined, size: 19),
+            icon: const Icon(Symbols.share_rounded, size: 19),
             onPressed: _exporting ? null : _shareCollage,
           ),
           Padding(
@@ -780,7 +781,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
-                          Icons.add_rounded,
+                          Symbols.add_rounded,
                           size: 20,
                           color: scheme.primary,
                         ),
@@ -808,7 +809,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
-                        Icons.close_rounded,
+                        Symbols.close_rounded,
                         size: 14,
                         color: Colors.white,
                       ),
@@ -856,7 +857,7 @@ class _SlotGalleryPickerSheet extends ConsumerWidget {
                 const Spacer(),
                 TextButton.icon(
                   onPressed: onUseSystemPicker,
-                  icon: const Icon(Icons.photo_library_outlined, size: 15),
+                  icon: const Icon(Symbols.photo_library_rounded, size: 15),
                   label: const Text('Galeri Sistem'),
                 ),
               ],
