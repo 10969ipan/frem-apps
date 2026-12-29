@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frem/app/app.dart';
@@ -31,13 +32,16 @@ void main() {
     expect(find.text('Kelola Preset'), findsOneWidget);
     expect(find.text('Hapus Objek'), findsOneWidget);
 
-    // 4. Open Settings tab, scroll to Display Mode, and toggle Light -> Dark -> System without resetting route
+    // 4. Open Settings tab (clean segmented menu), enter Tampilan & Bahasa,
+    //    and toggle Light -> Dark -> System without resetting route
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
     expect(find.text('Ekspor & Warna'), findsOneWidget);
+    expect(find.text('Tampilan & Bahasa'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Terang'), 250);
+    await tester.tap(find.text('Tampilan & Bahasa'));
     await tester.pumpAndSettle();
+    expect(find.text('Mode Tampilan'), findsOneWidget);
 
     await tester.tap(find.text('Terang'));
     await tester.pumpAndSettle();
@@ -50,6 +54,9 @@ void main() {
     await tester.tap(find.text('Sistem'));
     await tester.pumpAndSettle();
     expect(find.text('Mode Tampilan'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
 
     // 5. Open Gallery tab (Lightroom-style clean dropdown header)
     await tester.tap(find.text('Galeri'));
