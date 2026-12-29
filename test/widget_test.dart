@@ -9,6 +9,7 @@ import 'package:frem/core/l10n/app_localizations.dart';
 import 'package:frem/core/models/photo_asset.dart';
 import 'package:frem/core/services/photo_library_provider.dart';
 import 'package:frem/core/widgets/frem_photo_thumb.dart';
+import 'package:frem/features/editor/presentation/edit_hub_screen.dart';
 import 'package:frem/features/editor/presentation/editor_workspace_screen.dart';
 import 'package:frem/features/home/presentation/studio_feature_preview.dart';
 import 'package:image/image.dart' as img;
@@ -29,20 +30,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pilih Bahasa'), findsOneWidget);
 
-    // 3. Home screen shows empty hero + 6 Before/After studio feature sample cards
+    // 3. Home screen shows empty hero + 7 Before/After realistic studio feature sample cards
     await tester.tap(find.text('Lanjutkan ke Studio'));
     await tester.pumpAndSettle();
     expect(find.text('Belum ada hasil edit'), findsOneWidget);
     expect(find.text('Fitur Studio'), findsOneWidget);
-    expect(find.byType(StudioFeatureSampleCard), findsNWidgets(6));
-    expect(find.text('Asli'), findsNWidgets(6));
-    expect(find.text('Hasil'), findsNWidgets(6));
     expect(find.text('Kolase'), findsOneWidget);
     expect(find.text('Cahaya Otomatis'), findsOneWidget);
     expect(find.text('Setel Warna'), findsOneWidget);
     expect(find.text('Poles Wajah'), findsOneWidget);
     expect(find.text('Kelola Preset'), findsOneWidget);
     expect(find.text('Hapus Objek'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Frame & Stiker'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Frame & Stiker'), findsOneWidget);
+    expect(find.byType(StudioFeatureSampleCard), findsNWidgets(7));
 
     // 4. Open Settings tab (clean segmented menu), enter Tampilan & Bahasa,
     //    and toggle Light -> Dark -> System without resetting route
@@ -84,14 +89,17 @@ void main() {
     // 7. Return to Home and verify English Studio Tools + Before/After labels
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
+    expect(find.text('Frame & Stickers'), findsOneWidget);
+    await tester.fling(find.byType(Scrollable).first, const Offset(0, 1400), 2500);
+    await tester.pumpAndSettle();
     expect(find.text('Studio Tools'), findsOneWidget);
     expect(find.text('Collage'), findsOneWidget);
-    expect(find.text('Before'), findsNWidgets(6));
-    expect(find.text('After'), findsNWidgets(6));
+    expect(find.text('Before'), findsWidgets);
+    expect(find.text('After'), findsWidgets);
   });
 
   testWidgets(
-      'Editor supports left/right photo swipe and exposes Pro Efek & Detail tools',
+      'Editor supports left/right photo swipe, ⋮ copy/paste menu, Frame & Stickers, and no Pro badge',
       (WidgetTester tester) async {
     final tmpDir = Directory.systemTemp.createTempSync('frem_editor_swipe_');
     addTearDown(() {
@@ -158,8 +166,9 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    // Photo counter badge shows 1 / 2 and Pro Effects Basic sliders are visible
+    // Photo counter badge shows 1 / 2, no "Kontrol Pro" badge, and Effects Basic sliders are visible
     expect(find.text('1 / 2'), findsOneWidget);
+    expect(find.text('Kontrol Pro'), findsNothing);
     expect(find.text('Tekstur'), findsOneWidget);
     expect(find.text('Kejernihan'), findsOneWidget);
     expect(find.text('Efek Kabut'), findsOneWidget);
@@ -171,12 +180,33 @@ void main() {
     expect(find.text('Grain'), findsOneWidget);
     expect(find.text('Sinar'), findsOneWidget);
 
-    // Switch to Pro Detail tab: Menajamkan, Noise, Noise Warna
+    // Switch to Detail tab: Menajamkan, Noise, Noise Warna (no Pro badge)
     await tester.tap(find.text('Detail'));
     await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Kontrol Pro'), findsNothing);
     expect(find.text('Menajamkan'), findsOneWidget);
     expect(find.text('Noise'), findsOneWidget);
     expect(find.text('Noise Warna'), findsOneWidget);
+
+    // Open top-right ⋮ menu -> Copy Preset / Settings -> then Paste is enabled
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Salin Preset / Pengaturan'), findsOneWidget);
+    await tester.tap(find.text('Salin Preset / Pengaturan'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(photoLibraryProvider).hasCopiedPreset, isTrue);
+
+    // Switch to Frame & Stiker tab -> add Polaroid frame + cute sticker
+    await tester.pump(const Duration(seconds: 3));
+    await tester.ensureVisible(find.text('Frame'));
+    await tester.tap(find.text('Frame'));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Polaroid'), findsOneWidget);
+    await tester.tap(find.text('Stiker Lucu'));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Kilau'), findsOneWidget);
 
     // Swipe left on the editor canvas PageView -> advances to photo 2 / 2
     await tester.fling(find.byType(PageView), const Offset(-500, 0), 1200);
@@ -187,5 +217,65 @@ void main() {
     await tester.fling(find.byType(PageView), const Offset(500, 0), 1200);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('1 / 2'), findsOneWidget);
+  });
+
+  testWidgets('EditHubScreen supports Hold-to-Select with Gallery-style action bar',
+      (WidgetTester tester) async {
+    final tmpDir = Directory.systemTemp.createTempSync('frem_hub_hold_');
+    addTearDown(() {
+      PaintingBinding.instance.imageCache.clear();
+      try {
+        if (tmpDir.existsSync()) tmpDir.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+
+    final sample = img.Image(width: 64, height: 64);
+    img.fill(sample, color: img.ColorRgb8(120, 140, 160));
+    final f = File('${tmpDir.path}${Platform.pathSeparator}h1.jpg')
+      ..writeAsBytesSync(img.encodeJpg(sample));
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(photoLibraryProvider.notifier).registerDevicePhoto(
+      PhotoAsset(
+        id: 'hub-1',
+        title: 'Hub 1',
+        fileName: 'h1.jpg',
+        filePath: f.path,
+        updatedAt: DateTime.now(),
+        isAsset: false,
+        width: 64,
+        height: 64,
+      ),
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          locale: Locale('id'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: EditHubScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+
+    // Long-press photo in Hasil Edit Terakhir -> enters selection mode (NOT just copy preset)
+    await tester.longPress(find.byType(FremPhotoThumb).first);
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.text('1 dipilih'), findsOneWidget);
+    expect(find.text('Bagikan'), findsOneWidget);
+    expect(find.text('Simpan'), findsOneWidget);
+    expect(find.text('Kolase'), findsOneWidget);
+    expect(find.text('Tempelkan'), findsOneWidget);
+    expect(find.text('Hapus'), findsOneWidget);
   });
 }

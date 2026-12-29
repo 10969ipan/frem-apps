@@ -374,6 +374,29 @@ abstract final class PresetChangeSummary {
       ));
     }
 
+    if (config.frameSticker.frameStyle != StudioFrameStyle.none) {
+      items.add(PresetChangeItem(
+        category: 'Frame',
+        label: 'Bingkai',
+        value: switch (config.frameSticker.frameStyle) {
+          StudioFrameStyle.minimalWhite => 'Putih Minimal',
+          StudioFrameStyle.polaroid => 'Polaroid',
+          StudioFrameStyle.film35mm => 'Film 35mm',
+          StudioFrameStyle.galleryBlack => 'Hitam Galeri',
+          StudioFrameStyle.pastelCute => 'Pastel Lucu',
+          StudioFrameStyle.instaxCream => 'Instax Krem',
+          StudioFrameStyle.none => 'Tanpa Bingkai',
+        },
+      ));
+    }
+    if (config.frameSticker.stickers.isNotEmpty) {
+      items.add(PresetChangeItem(
+        category: 'Stiker',
+        label: 'Stiker Lucu',
+        value: '${config.frameSticker.stickers.length} stiker',
+      ));
+    }
+
     if (items.isEmpty) {
       items.add(const PresetChangeItem(
         category: 'Umum',

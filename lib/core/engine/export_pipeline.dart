@@ -14,6 +14,7 @@ import '../models/export_options.dart';
 import '../models/photo_asset.dart';
 import '../services/app_preferences_provider.dart';
 import '../services/gallery_saver_service.dart';
+import '../widgets/frame_sticker_overlay.dart';
 import 'curve_lut.dart';
 import 'dng_raw_decoder.dart';
 import 'exif_reader.dart';
@@ -210,6 +211,27 @@ class FremExportPipeline {
       }
     }
 
+    // Pre-render WYSIWYG Frame & Cute Stickers overlay layer on UI isolate
+    Uint8List? frameStickerRgba;
+    var fsW = 0;
+    var fsH = 0;
+    if (config.frameSticker.isActive) {
+      final oddTurn = (config.crop.quarterTurns % 2) == 1;
+      final rotW = oddTurn ? asset.height : asset.width;
+      final rotH = oddTurn ? asset.width : asset.height;
+      final cw = math.max(1, (rotW * config.crop.widthFraction).round());
+      final ch = math.max(1, (rotH * config.crop.heightFraction).round());
+      final longest = math.max(cw, ch);
+      final scaleDown = longest > 1280 ? 1280.0 / longest : 1.0;
+      fsW = math.max(16, (cw * scaleDown).round());
+      fsH = math.max(16, (ch * scaleDown).round());
+      frameStickerRgba = await FrameStickerOverlay.renderToRgbaBytes(
+        config.frameSticker,
+        fsW,
+        fsH,
+      );
+    }
+
     if (_cancelled) throw StateError('Export cancelled');
     onProgress(0.08, 'Mendekode piksel sumber...');
 
@@ -221,6 +243,9 @@ class FremExportPipeline {
         resolution: options.resolution,
         quality: options.compressionQuality,
         keepTransparency: options.keepTransparency,
+        frameStickerRgba: frameStickerRgba,
+        frameStickerWidth: fsW,
+        frameStickerHeight: fsH,
         watermarkText: (wmRgba == null) ? watermark?.text : null,
         watermarkRgba: wmRgba,
         watermarkWidth: wmW,
@@ -420,6 +445,9 @@ class _ExportWorkerPayload {
     required this.resolution,
     required this.quality,
     required this.keepTransparency,
+    this.frameStickerRgba,
+    this.frameStickerWidth = 0,
+    this.frameStickerHeight = 0,
     this.watermarkText,
     this.watermarkRgba,
     this.watermarkWidth = 0,
@@ -436,6 +464,9 @@ class _ExportWorkerPayload {
   final ExportResolution resolution;
   final int quality;
   final bool keepTransparency;
+  final Uint8List? frameStickerRgba;
+  final int frameStickerWidth;
+  final int frameStickerHeight;
   final String? watermarkText;
   final Uint8List? watermarkRgba;
   final int watermarkWidth;
@@ -971,6 +1002,20 @@ _ExportWorkerOutput _runExportWorker(
     }
   }
 
+  if (payload.frameStickerRgba != null &&
+      payload.frameStickerWidth > 0 &&
+      payload.frameStickerHeight > 0) {
+    _compositeFullOverlayRgbaInWorker(
+      working,
+      rgba: payload.frameStickerRgba!,
+      srcW: payload.frameStickerWidth,
+      srcH: payload.frameStickerHeight,
+    );
+  } else if (config.frameSticker.frameStyle != StudioFrameStyle.none) {
+    // Headless VM fallback (unit tests where ui.PictureRecorder is unavailable)
+    _drawSimpleFrameFallbackInWorker(working, config.frameSticker);
+  }
+
   if (payload.watermarkRgba != null &&
       payload.watermarkWidth > 0 &&
       payload.watermarkHeight > 0) {
@@ -1010,6 +1055,66 @@ _ExportWorkerOutput _runExportWorker(
     width: working.width,
     height: working.height,
   );
+}
+
+void _compositeFullOverlayRgbaInWorker(
+  img.Image target, {
+  required Uint8List rgba,
+  required int srcW,
+  required int srcH,
+}) {
+  final overlay = img.Image.fromBytes(
+    width: srcW,
+    height: srcH,
+    bytes: rgba.buffer,
+    bytesOffset: rgba.offsetInBytes,
+    numChannels: 4,
+    order: img.ChannelOrder.rgba,
+  );
+  final resized = (srcW == target.width && srcH == target.height)
+      ? overlay
+      : img.copyResize(
+          overlay,
+          width: target.width,
+          height: target.height,
+          interpolation: img.Interpolation.linear,
+        );
+  for (var y = 0; y < target.height; y++) {
+    for (var x = 0; x < target.width; x++) {
+      final sp = resized.getPixel(x, y);
+      final sa = sp.aNormalized.toDouble().clamp(0.0, 1.0);
+      if (sa <= 0.004) continue;
+      final dp = target.getPixel(x, y);
+      dp.rNormalized = dp.rNormalized * (1.0 - sa) + sp.rNormalized * sa;
+      dp.gNormalized = dp.gNormalized * (1.0 - sa) + sp.gNormalized * sa;
+      dp.bNormalized = dp.bNormalized * (1.0 - sa) + sp.bNormalized * sa;
+    }
+  }
+}
+
+void _drawSimpleFrameFallbackInWorker(
+  img.Image target,
+  FrameStickerAdjustment fs,
+) {
+  final short = math.min(target.width, target.height);
+  final b = (short * fs.frameThickness.clamp(0.02, 0.14)).round().clamp(2, short ~/ 4);
+  final bottomB = fs.frameStyle == StudioFrameStyle.polaroid ? b * 3 : b;
+  final (fr, fg, fb) = switch (fs.frameStyle) {
+    StudioFrameStyle.galleryBlack || StudioFrameStyle.film35mm => (0.05, 0.05, 0.06),
+    StudioFrameStyle.pastelCute => (0.99, 0.91, 0.95),
+    StudioFrameStyle.instaxCream => (0.97, 0.94, 0.89),
+    _ => (0.98, 0.98, 0.98),
+  };
+  for (var y = 0; y < target.height; y++) {
+    for (var x = 0; x < target.width; x++) {
+      if (x < b || x >= target.width - b || y < b || y >= target.height - bottomB) {
+        final dp = target.getPixel(x, y);
+        dp.rNormalized = fr;
+        dp.gNormalized = fg;
+        dp.bNormalized = fb;
+      }
+    }
+  }
 }
 
 void _drawImageWatermarkInWorker(

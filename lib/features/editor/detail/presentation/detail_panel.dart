@@ -47,22 +47,6 @@ class _DetailPanelState extends ConsumerState<DetailPanel> {
               l10n.trTabDetail,
               style: Theme.of(context).textTheme.labelLarge,
             ),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(FremRadius.full),
-                border: Border.all(color: scheme.outlineVariant),
-              ),
-              child: Text(
-                l10n.trProControlBadge,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: 9.5,
-                      color: scheme.onSurfaceVariant,
-                    ),
-              ),
-            ),
             const Spacer(),
             GestureDetector(
               onTap: () => ctrl.update(

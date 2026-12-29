@@ -125,7 +125,7 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
         const SizedBox(height: FremSpacing.gutterXs),
 
         SizedBox(
-          height: 82,
+          height: 92,
           child: filtered.isEmpty
               ? Center(
                   child: Text(
@@ -178,43 +178,56 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                         width: 72,
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(FremRadius.base),
+                          borderRadius: BorderRadius.circular(FremRadius.md),
                           border: Border.all(
                             color: selected
                                 ? scheme.primary
                                 : scheme.outlineVariant,
-                            width: selected ? 1.6 : 1.0,
+                            width: selected ? 1.8 : 1.0,
                           ),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: Stack(
+                          fit: StackFit.expand,
                           children: [
                             Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Expanded(
-                                  child: FremPhotoThumb(
-                                    asset: widget.photo,
-                                    cacheWidth: 160,
-                                    presetId: preset.customConfig == null
-                                        ? preset.id
-                                        : null,
-                                    config: preset.customConfig,
+                                  child: ClipRect(
+                                    child: SizedBox.expand(
+                                      child: FremPhotoThumb(
+                                        asset: widget.photo,
+                                        cacheWidth: 180,
+                                        fit: BoxFit.cover,
+                                        presetId: preset.customConfig == null
+                                            ? preset.id
+                                            : null,
+                                        config: preset.customConfig,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                Padding(
+                                Container(
+                                  height: 22,
+                                  alignment: Alignment.center,
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 3,
-                                    horizontal: 3,
+                                    horizontal: 4,
                                   ),
+                                  color: scheme.surfaceContainer,
                                   child: Text(
                                     preset.name,
                                     maxLines: 1,
+                                    textAlign: TextAlign.center,
                                     overflow: TextOverflow.ellipsis,
                                     style: Theme.of(context)
                                         .textTheme
                                         .labelSmall
                                         ?.copyWith(
                                           fontSize: 10,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
                                           color: selected
                                               ? scheme.primary
                                               : scheme.onSurface,

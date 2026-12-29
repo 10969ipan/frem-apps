@@ -39,6 +39,7 @@ flutter:
     - assets/icons/
     - assets/luts/
     - assets/profiles/
+    - assets/samples/
 
   shaders:
     - assets/shaders/frem_editor.frag

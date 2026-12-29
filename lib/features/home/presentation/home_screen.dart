@@ -246,6 +246,21 @@ class HomeScreen extends ConsumerWidget {
               );
             },
           ),
+          const SizedBox(height: FremSpacing.gutterSm),
+          // 7th Studio Feature: Full-width symmetrical showcase for Frame & Cute Stickers
+          AspectRatio(
+            aspectRatio: 2.15,
+            child: StudioFeatureSampleCard(
+              kind: StudioFeatureSampleKind.frameSticker,
+              icon: Icons.emoji_emotions_outlined,
+              title: l10n.trToolFrameSticker,
+              subtitle: l10n.trToolFrameStickerSub,
+              beforeLabel: l10n.trBeforeShort,
+              afterLabel: l10n.trAfterShort,
+              wide: true,
+              onTap: () => _openToolOnPhoto(context, ref, tab: 'frame'),
+            ),
+          ),
         ],
       ),
     );
