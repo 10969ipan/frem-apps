@@ -640,8 +640,8 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: _BatchDeckButton(
-                            icon: Icons.upload_rounded,
-                            label: 'Ekspor (${_selectedIds.length})',
+                            icon: Icons.download_done_rounded,
+                            label: 'Simpan (${_selectedIds.length})',
                             primary: true,
                             onTap: () => _runBatchExport(context, allEntries),
                           ),
@@ -673,6 +673,9 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
     final options = ExportOptions(
       format: prefs.defaultExportFormat,
       colorSpace: prefs.defaultColorSpace,
+      resolution: prefs.defaultExportResolution,
+      compressionQuality: prefs.defaultCompressionQuality,
+      includeExif: prefs.defaultIncludeExif,
     );
     final pipeline = FremExportPipeline();
     final progressNotifier =
@@ -684,18 +687,36 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
       builder: (ctx) => PopScope(
         canPop: false,
         child: AlertDialog(
-          title: const Text('Mengekspor Batch'),
+          title: const Text('Menyimpan ke Galeri'),
           content: ValueListenableBuilder<(int, int, double)>(
             valueListenable: progressNotifier,
-            builder: (_, val, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Foto ${val.$1} dari ${val.$2}'),
-                const SizedBox(height: 10),
-                LinearProgressIndicator(value: val.$3),
-              ],
-            ),
+            builder: (_, val, _) {
+              final overall = ((val.$1 - 1) + val.$3) / val.$2;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Foto ${val.$1} dari ${val.$2}'),
+                      Text(
+                        '${(overall * 100).round()}%',
+                        style: FremTypography.mono(
+                          fontSize: 12,
+                          color: Theme.of(ctx).colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(FremRadius.full),
+                    child: LinearProgressIndicator(value: overall, minHeight: 6),
+                  ),
+                ],
+              );
+            },
           ),
           actions: [
             TextButton(
@@ -725,10 +746,13 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pop();
         setState(_selectedIds.clear);
+        final savedCount = results.where((r) => r.savedToDeviceGallery).length;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${results.length} foto berhasil diekspor ke Galeri Frem.',
+              savedCount > 0
+                  ? '$savedCount foto berhasil disimpan ke Galeri (Album Frem).'
+                  : 'Ekspor selesai, tetapi izin penyimpanan galeri belum aktif.',
             ),
           ),
         );

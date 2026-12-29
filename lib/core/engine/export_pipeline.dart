@@ -4,7 +4,6 @@ import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:gal/gal.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -12,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/edit_config.dart';
 import '../models/export_options.dart';
 import '../models/photo_asset.dart';
+import '../services/gallery_saver_service.dart';
 import 'curve_lut.dart';
 import 'dng_raw_decoder.dart';
 import 'exif_reader.dart';
@@ -179,22 +179,17 @@ class FremExportPipeline {
 
     var savedToDevice = false;
     String? galleryError;
-    if (saveToGallery && outputPath != fileName) {
+    if (saveToGallery) {
       onProgress(0.94, 'Menyimpan ke Galeri...');
-      try {
-        var hasAccess = await Gal.hasAccess(toAlbum: true);
-        if (!hasAccess) {
-          hasAccess = await Gal.requestAccess(toAlbum: true);
-        }
-        if (hasAccess) {
-          await Gal.putImage(outputPath, album: 'Frem');
-          savedToDevice = true;
-        } else {
-          galleryError = 'Izin penyimpanan galeri ditolak.';
-        }
-      } catch (e) {
-        galleryError = e.toString();
-        savedToDevice = false;
+      final outcome = await FremGallerySaver.saveImageBytes(
+        bytes: finalBytes,
+        fileName: fileName,
+        album: 'Frem',
+      );
+      savedToDevice = outcome.saved;
+      galleryError = outcome.errorMessage;
+      if (outcome.localPath != fileName) {
+        outputPath = outcome.localPath;
       }
     }
 
@@ -634,27 +629,7 @@ _ExportWorkerOutput _runExportWorker(
       }
 
       if (presetIdx > 0 && presetInt > 0.0) {
-        var pr = r;
-        var pg = g;
-        var pb = b;
-        if (presetIdx == 1) {
-          pr = ((r * 1.06 + 0.015) - 0.5) * 1.12 + 0.5;
-          pg = ((g * 1.01) - 0.5) * 1.12 + 0.5;
-          pb = ((b * 0.91 + 0.025) - 0.5) * 1.12 + 0.5;
-        } else if (presetIdx == 2) {
-          final m = ((0.32 * r + 0.56 * g + 0.12 * b) - 0.48) * 1.38 + 0.48;
-          pr = m;
-          pg = m;
-          pb = m;
-        } else if (presetIdx == 3) {
-          pr = r * 0.94 + 0.02;
-          pg = g * 0.98 + 0.02;
-          pb = b * 1.06 + 0.03;
-        } else if (presetIdx == 4) {
-          pr = (r * 0.96 - 0.5) * 1.16 + 0.5;
-          pg = (g * 0.99 - 0.5) * 1.16 + 0.5;
-          pb = ((b * 1.10 + 0.015) - 0.5) * 1.16 + 0.5;
-        }
+        final (pr, pg, pb) = _applyPresetInWorker(r, g, b, presetIdx);
         r = (r + (pr.clamp(0.0, 1.0) - r) * presetInt).clamp(0.0, 1.0);
         g = (g + (pg.clamp(0.0, 1.0) - g) * presetInt).clamp(0.0, 1.0);
         b = (b + (pb.clamp(0.0, 1.0) - b) * presetInt).clamp(0.0, 1.0);
@@ -709,6 +684,128 @@ _ExportWorkerOutput _runExportWorker(
     width: working.width,
     height: working.height,
   );
+}
+
+(double, double, double) _applyPresetInWorker(
+  double r,
+  double g,
+  double b,
+  int idx,
+) {
+  final l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  switch (idx) {
+    case 1: // Filmic
+      var pr = ((r * 1.06 + 0.015) - 0.5) * 1.12 + 0.5;
+      var pg = ((g * 1.01) - 0.5) * 1.12 + 0.5;
+      var pb = ((b * 0.91 + 0.025) - 0.5) * 1.12 + 0.5;
+      final pl = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
+      return (pl + (pr - pl) * 0.94, pl + (pg - pl) * 0.94, pl + (pb - pl) * 0.94);
+    case 2: // Noir
+      final m = ((0.32 * r + 0.56 * g + 0.12 * b) - 0.48) * 1.38 + 0.48;
+      return (m, m, m);
+    case 3: // Nordic
+      var pr = r * 0.94 + 0.02;
+      var pg = g * 0.98 + 0.02;
+      var pb = b * 1.06 + 0.03;
+      final pl = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
+      pr = (pl + (pr - pl) * 0.80) * 0.96 + 0.03;
+      pg = (pl + (pg - pl) * 0.80) * 0.96 + 0.03;
+      pb = (pl + (pb - pl) * 0.80) * 0.96 + 0.03;
+      return (pr, pg, pb);
+    case 4: // Cobalt
+      return (
+        (r * 0.96 - 0.5) * 1.16 + 0.5,
+        (g * 0.99 - 0.5) * 1.16 + 0.5,
+        ((b * 1.10 + 0.015) - 0.5) * 1.16 + 0.5,
+      );
+    case 5: // Kodak Gold
+      return (
+        ((r * 1.10 + 0.025) - 0.48) * 1.10 + 0.50,
+        ((g * 1.04 + 0.01) - 0.48) * 1.10 + 0.50,
+        ((b * 0.84 + 0.01) - 0.48) * 1.10 + 0.50,
+      );
+    case 6: // Fuji Velvet
+      var pr = r * 0.97 + 0.01;
+      var pg = g * 1.06 + 0.015;
+      var pb = b * 1.03 + 0.02;
+      final pl = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
+      return (
+        ((pl + (pr - pl) * 1.12) - 0.5) * 1.06 + 0.5,
+        ((pl + (pg - pl) * 1.12) - 0.5) * 1.06 + 0.5,
+        ((pl + (pb - pl) * 1.12) - 0.5) * 1.06 + 0.5,
+      );
+    case 7: // Matte Fade
+      final pr = r * 0.84 + 0.085;
+      final pg = g * 0.84 + 0.080;
+      final pb = b * 0.84 + 0.095;
+      final pl = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
+      return (pl + (pr - pl) * 0.86, pl + (pg - pl) * 0.86, pl + (pb - pl) * 0.86);
+    case 8: // Golden Hour
+      final pr = r * 1.14 + 0.03;
+      final pg = g * 1.02 + 0.01;
+      final pb = b * 0.82;
+      final pl = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
+      return (pl + (pr - pl) * 1.08, pl + (pg - pl) * 1.08, pl + (pb - pl) * 1.08);
+    case 9: // Soft Peach
+      return (
+        ((r * 1.06 + 0.035) - 0.5) * 0.94 + 0.52,
+        ((g * 1.01 + 0.02) - 0.5) * 0.94 + 0.52,
+        ((b * 0.96 + 0.025) - 0.5) * 0.94 + 0.52,
+      );
+    case 10: // Creamy Studio
+      final pr = r * 1.03 + 0.03;
+      final pg = g * 1.02 + 0.028;
+      final pb = b * 0.97 + 0.02;
+      final pl = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
+      return (
+        ((pl + (pr - pl) * 0.88) - 0.5) * 0.95 + 0.52,
+        ((pl + (pg - pl) * 0.88) - 0.5) * 0.95 + 0.52,
+        ((pl + (pb - pl) * 0.88) - 0.5) * 0.95 + 0.52,
+      );
+    case 11: // Teal & Orange
+      final pr = (r + 0.12 * l - 0.5) * 1.18 + 0.5;
+      final pg = (g + 0.08 * (1.0 - l) + 0.05 * l - 0.5) * 1.18 + 0.5;
+      final pb = (b + 0.11 * (1.0 - l) - 0.06 * l - 0.5) * 1.18 + 0.5;
+      return (pr, pg, pb);
+    case 12: // Cyber Neon
+      return (
+        ((r * 1.08 + 0.02) - 0.48) * 1.24 + 0.48,
+        ((g * 0.90) - 0.48) * 1.24 + 0.48,
+        ((b * 1.16 + 0.04) - 0.48) * 1.24 + 0.48,
+      );
+    case 13: // Moody Forest
+      final pr = r * 0.88;
+      final pg = g * 0.98 + 0.01;
+      final pb = b * 0.86 + 0.015;
+      final pl = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
+      return (
+        ((pl + (pr - pl) * 0.82) - 0.5) * 1.18 + 0.46,
+        ((pl + (pg - pl) * 0.82) - 0.5) * 1.18 + 0.46,
+        ((pl + (pb - pl) * 0.82) - 0.5) * 1.18 + 0.46,
+      );
+    case 14: // Vintage Sepia
+      return (
+        r + ((l * 1.08 + 0.05) - r) * 0.82,
+        g + ((l * 0.94 + 0.025) - g) * 0.82,
+        b + ((l * 0.74) - b) * 0.82,
+      );
+    case 15: // Silver B&W
+      final m = ((0.25 * r + 0.62 * g + 0.13 * b - 0.5) * 1.12 + 0.52)
+          .clamp(0.0, 1.0);
+      return (m * 0.98, m * 0.99, m * 1.02);
+    case 16: // High-Key Mono
+      final m = ((0.30 * r + 0.58 * g + 0.12 * b - 0.42) * 1.20 + 0.56)
+          .clamp(0.0, 1.0);
+      return (m, m, m);
+    case 17: // Vivid Pop
+      return (
+        ((l + (r - l) * 1.32) - 0.5) * 1.12 + 0.51,
+        ((l + (g - l) * 1.32) - 0.5) * 1.12 + 0.51,
+        ((l + (b - l) * 1.32) - 0.5) * 1.12 + 0.51,
+      );
+    default:
+      return (r, g, b);
+  }
 }
 
 double _sampleBias(double x, List<double> b) {

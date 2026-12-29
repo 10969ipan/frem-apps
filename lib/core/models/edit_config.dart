@@ -398,7 +398,7 @@ class LensAdjustment {
   }
 }
 
-enum PresetCategory { all, film, mono, custom }
+enum PresetCategory { all, film, portrait, cinema, mono, custom }
 
 class StudioPreset {
   const StudioPreset({
@@ -466,8 +466,86 @@ class StudioPreset {
     StudioPreset(
       id: 'cobalt',
       name: 'Cobalt',
-      category: PresetCategory.film,
+      category: PresetCategory.cinema,
       shaderIndex: 4,
+    ),
+    StudioPreset(
+      id: 'kodak_gold',
+      name: 'Kodak Gold',
+      category: PresetCategory.film,
+      shaderIndex: 5,
+    ),
+    StudioPreset(
+      id: 'fuji_velvet',
+      name: 'Fuji Velvet',
+      category: PresetCategory.film,
+      shaderIndex: 6,
+    ),
+    StudioPreset(
+      id: 'matte_fade',
+      name: 'Matte Fade',
+      category: PresetCategory.film,
+      shaderIndex: 7,
+    ),
+    StudioPreset(
+      id: 'golden_hour',
+      name: 'Golden Hour',
+      category: PresetCategory.portrait,
+      shaderIndex: 8,
+    ),
+    StudioPreset(
+      id: 'soft_peach',
+      name: 'Soft Peach',
+      category: PresetCategory.portrait,
+      shaderIndex: 9,
+    ),
+    StudioPreset(
+      id: 'creamy_studio',
+      name: 'Creamy',
+      category: PresetCategory.portrait,
+      shaderIndex: 10,
+    ),
+    StudioPreset(
+      id: 'teal_orange',
+      name: 'Teal Orange',
+      category: PresetCategory.cinema,
+      shaderIndex: 11,
+    ),
+    StudioPreset(
+      id: 'cyber_neon',
+      name: 'Cyber Neon',
+      category: PresetCategory.cinema,
+      shaderIndex: 12,
+    ),
+    StudioPreset(
+      id: 'moody_forest',
+      name: 'Moody Green',
+      category: PresetCategory.cinema,
+      shaderIndex: 13,
+    ),
+    StudioPreset(
+      id: 'vintage_sepia',
+      name: 'Sepia 1978',
+      category: PresetCategory.film,
+      shaderIndex: 14,
+    ),
+    StudioPreset(
+      id: 'silver_bw',
+      name: 'Silver B&W',
+      category: PresetCategory.mono,
+      shaderIndex: 15,
+    ),
+    StudioPreset(
+      id: 'high_key_mono',
+      name: 'High-Key',
+      category: PresetCategory.mono,
+      shaderIndex: 16,
+    ),
+    StudioPreset(
+      id: 'vivid_pop',
+      name: 'Vivid Pop',
+      category: PresetCategory.portrait,
+      shaderIndex: 17,
     ),
   ];
 

@@ -11,7 +11,9 @@ import 'package:frem/core/engine/icc_exif_writer.dart';
 import 'package:frem/core/models/edit_config.dart';
 import 'package:frem/core/models/export_options.dart';
 import 'package:frem/core/models/photo_asset.dart';
+import 'package:frem/core/services/app_preferences_provider.dart';
 import 'package:frem/core/services/photo_library_provider.dart';
+import 'package:frem/core/services/share_service.dart';
 import 'package:frem/features/editor/crop/presentation/crop_overlay.dart';
 import 'package:image/image.dart' as img;
 
@@ -185,6 +187,62 @@ void main() {
       expect(progressEvents.last, 1.0);
       expect(result.width, 40);
       expect(result.height, 120);
+    });
+
+    test('StudioPreset ships 18 filters and deleteCustomPreset cleans history & clipboard', () {
+      expect(StudioPreset.builtIn.length, 18);
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final ctrl = container.read(photoLibraryProvider.notifier);
+
+      final created = ctrl.saveCustomPreset(
+        'Warm Studio',
+        const EditConfig(
+          preset: PresetAdjustment(presetId: 'kodak_gold', intensity: 0.85, shaderIndex: 5),
+        ),
+      );
+      ctrl.recordPresetUsage(
+        presetId: created.id,
+        name: created.name,
+        shaderIndex: created.shaderIndex,
+        config: created.customConfig!,
+      );
+      ctrl.copyPresetToClipboard(created.customConfig!, label: created.name);
+
+      expect(container.read(photoLibraryProvider).customPresets.length, 1);
+      expect(container.read(photoLibraryProvider).recentPresets.length, 1);
+      expect(container.read(photoLibraryProvider).hasCopiedPreset, isTrue);
+
+      ctrl.deleteCustomPreset(created.id);
+      final after = container.read(photoLibraryProvider);
+      expect(after.customPresets, isEmpty);
+      expect(after.recentPresets, isEmpty);
+      expect(after.hasCopiedPreset, isFalse);
+    });
+
+    test('Share link generator and studio settings preferences work cleanly', () {
+      final link = FremShareService.buildPresetShareCode(
+        const EditConfig(
+          preset: PresetAdjustment(presetId: 'teal_orange', intensity: 0.8, shaderIndex: 11),
+        ),
+        'Teal Orange',
+      );
+      expect(link, startsWith('${FremShareService.appShareUrl}#preset='));
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final prefsCtrl = container.read(appPreferencesProvider.notifier);
+      prefsCtrl.setDefaultExportResolution(ExportResolution.qhd2k);
+      prefsCtrl.setDefaultCompressionQuality(85);
+      prefsCtrl.setDefaultIncludeExif(false);
+      prefsCtrl.setLowRamPreviewMode(true);
+
+      final st = container.read(appPreferencesProvider);
+      expect(st.defaultExportResolution, ExportResolution.qhd2k);
+      expect(st.defaultCompressionQuality, 85);
+      expect(st.defaultIncludeExif, isFalse);
+      expect(st.lowRamPreviewMode, isTrue);
     });
   });
 }

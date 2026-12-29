@@ -6,6 +6,7 @@ import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/models/export_options.dart';
 import '../../../core/services/app_preferences_provider.dart';
+import '../../../core/services/share_service.dart';
 
 /// Studio Settings screen (`pengaturan_frem` & `pengaturan_mode_terang`).
 class SettingsScreen extends ConsumerWidget {
@@ -29,6 +30,13 @@ class SettingsScreen extends ConsumerWidget {
   String _colorSpaceLabel(ExportColorSpace cs) => switch (cs) {
         ExportColorSpace.displayP3 => 'Display P3',
         ExportColorSpace.srgb => 'sRGB',
+      };
+
+  String _resolutionLabel(ExportResolution r) => switch (r) {
+        ExportResolution.original => 'Asli',
+        ExportResolution.uhd4k => '4K (3840px)',
+        ExportResolution.qhd2k => '2K (2560px)',
+        ExportResolution.web => 'Web (1600px)',
       };
 
   @override
@@ -76,6 +84,18 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const Divider(),
               _NavRow(
+                label: 'Resolusi Ekspor Default',
+                value: _resolutionLabel(prefs.defaultExportResolution),
+                onTap: () => _pickDefaultResolution(context, prefs, controller),
+              ),
+              const Divider(),
+              _NavRow(
+                label: 'Kualitas Kompresi Default',
+                value: '${prefs.defaultCompressionQuality}%',
+                onTap: () => _pickDefaultQuality(context, prefs, controller),
+              ),
+              const Divider(),
+              _NavRow(
                 label: l10n.colorSpaceLabel,
                 subtitle: prefs.defaultColorSpace == ExportColorSpace.displayP3
                     ? 'Rentang warna lebih luas (~25% di layar OLED/iPhone)'
@@ -86,6 +106,15 @@ class SettingsScreen extends ConsumerWidget {
                       ? ExportColorSpace.srgb
                       : ExportColorSpace.displayP3,
                 ),
+              ),
+              const Divider(),
+              _SwitchRow(
+                label: 'Sertakan Metadata EXIF (Privasi)',
+                subtitle: prefs.defaultIncludeExif
+                    ? 'Info kamera & tanggal tetap tersimpan di foto ekspor'
+                    : 'Hapus metadata EXIF/GPS otomatis untuk privasi sosmed',
+                value: prefs.defaultIncludeExif,
+                onChanged: controller.setDefaultIncludeExif,
               ),
               const Divider(),
               _SwitchRow(
@@ -113,6 +142,15 @@ class SettingsScreen extends ConsumerWidget {
                 label: l10n.autoSaveHistory,
                 value: prefs.autoSaveEditHistory,
                 onChanged: controller.setAutoSaveEditHistory,
+              ),
+              const Divider(),
+              _SwitchRow(
+                label: 'Mode Hemat RAM (HP Entry-Level)',
+                subtitle: prefs.lowRamPreviewMode
+                    ? 'Aktif · Pratinjau 720p untuk kelancaran maksimal di RAM 2–3 GB'
+                    : 'Standar · Pratinjau tajam 1080p real-time GPU',
+                value: prefs.lowRamPreviewMode,
+                onChanged: controller.setLowRamPreviewMode,
               ),
             ],
           ),
@@ -313,7 +351,134 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
+
+          const SizedBox(height: FremSpacing.gutterLg),
+
+          // Section 4: Tentang & Bagikan Aplikasi
+          const _SectionLabel('Aplikasi & Utilitas'),
+          const SizedBox(height: FremSpacing.gutterXs),
+          _GroupedCard(
+            children: [
+              _NavRow(
+                label: 'Bagikan Aplikasi Frem',
+                subtitle: 'Kirim tautan Frem ke WhatsApp, Telegram, atau sosmed lain',
+                value: 'Bagikan',
+                highlightValue: true,
+                onTap: () => FremShareService.shareLink(
+                  subject: 'Frem — Studio Edit Foto Ringan',
+                  text:
+                      'Edit foto profesional ringan untuk Android & iOS dengan Frem Studio!\n${FremShareService.appShareUrl}',
+                ),
+              ),
+              const Divider(),
+              _NavRow(
+                label: 'Reset Pengaturan ke Default',
+                subtitle: 'Kembalikan format ekspor, warna, & preferensi awal',
+                value: 'Reset',
+                onTap: () async {
+                  await controller.resetDefaults();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Pengaturan dikembalikan ke bawaan.'),
+                      ),
+                    );
+                  }
+                },
+              ),
+              const Divider(),
+              Padding(
+                padding: const EdgeInsets.all(FremSpacing.gutterSm),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Frem Studio Engine',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                    Text(
+                      'v1.0 · GPU Shader + C++17',
+                      style: FremTypography.mono(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _pickDefaultResolution(
+    BuildContext context,
+    AppPreferencesState prefs,
+    AppPreferencesController controller,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final res in ExportResolution.values)
+              ListTile(
+                title: Text(_resolutionLabel(res)),
+                trailing: prefs.defaultExportResolution == res
+                    ? Icon(
+                        Icons.check_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                      )
+                    : null,
+                onTap: () {
+                  controller.setDefaultExportResolution(res);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickDefaultQuality(
+    BuildContext context,
+    AppPreferencesState prefs,
+    AppPreferencesController controller,
+  ) async {
+    const levels = [75, 85, 92, 100];
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final q in levels)
+              ListTile(
+                title: Text('$q%'),
+                subtitle: Text(
+                  q == 100
+                      ? 'Maksimal tanpa kompresi berlebih'
+                      : (q == 92
+                          ? 'Direkomendasikan · tajam & ukuran seimbang'
+                          : 'Ukuran berkas lebih hemat'),
+                ),
+                trailing: prefs.defaultCompressionQuality == q
+                    ? Icon(
+                        Icons.check_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                      )
+                    : null,
+                onTap: () {
+                  controller.setDefaultCompressionQuality(q);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -455,9 +620,11 @@ class _SwitchRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.subtitle,
   });
 
   final String label;
+  final String? subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -471,8 +638,18 @@ class _SwitchRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.labelMedium),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: Theme.of(context).textTheme.labelMedium),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ],
+            ),
           ),
+          const SizedBox(width: 8),
           Switch(value: value, onChanged: onChanged),
         ],
       ),

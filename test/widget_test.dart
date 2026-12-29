@@ -31,22 +31,25 @@ void main() {
     expect(find.text('Kelola Preset'), findsOneWidget);
     expect(find.text('Hapus Objek'), findsOneWidget);
 
-    // 4. Open Settings tab and toggle Light -> Dark -> System without resetting route
+    // 4. Open Settings tab, scroll to Display Mode, and toggle Light -> Dark -> System without resetting route
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
     expect(find.text('Ekspor & Warna'), findsOneWidget);
 
+    await tester.scrollUntilVisible(find.text('Terang'), 250);
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Terang'));
     await tester.pumpAndSettle();
-    expect(find.text('Ekspor & Warna'), findsOneWidget);
+    expect(find.text('Mode Tampilan'), findsOneWidget);
 
     await tester.tap(find.text('Gelap'));
     await tester.pumpAndSettle();
-    expect(find.text('Ekspor & Warna'), findsOneWidget);
+    expect(find.text('Mode Tampilan'), findsOneWidget);
 
     await tester.tap(find.text('Sistem'));
     await tester.pumpAndSettle();
-    expect(find.text('Ekspor & Warna'), findsOneWidget);
+    expect(find.text('Mode Tampilan'), findsOneWidget);
 
     // 5. Open Gallery tab
     await tester.tap(find.text('Galeri'));

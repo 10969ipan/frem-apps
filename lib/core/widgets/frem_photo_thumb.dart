@@ -96,28 +96,49 @@ class FremPhotoThumb extends StatelessWidget {
     final idx = c.preset.resolvedShaderIndex;
     final pInt = c.preset.intensity.clamp(0.0, 1.0);
 
-    if (idx == 2 && pInt > 0.1) {
-      // Noir monochrome blend
+    if ((idx == 2 || idx == 15 || idx == 16) && pInt > 0.1) {
+      // Monochrome presets (Noir / Silver B&W / High-Key)
       final monoSat = sat * (1.0 - pInt);
       final sr = (1 - monoSat) * 0.30;
       final sg = (1 - monoSat) * 0.59;
       final sb = (1 - monoSat) * 0.11;
+      final boost = idx == 16 ? 18.0 : (idx == 15 ? 4.0 : -8.0);
       return ColorFilter.matrix(<double>[
-        (sr + monoSat) * rScale, sg * gScale, sb * bScale, 0, offset,
-        sr * rScale, (sg + monoSat) * gScale, sb * bScale, 0, offset,
-        sr * rScale, sg * gScale, (sb + monoSat) * bScale, 0, offset,
+        (sr + monoSat) * rScale, sg * gScale, sb * bScale, 0, offset + boost,
+        sr * rScale, (sg + monoSat) * gScale, sb * bScale, 0, offset + boost,
+        sr * rScale, sg * gScale, (sb + monoSat) * bScale, 0, offset + boost,
         0, 0, 0, 1, 0,
       ]);
     }
 
-    if (idx == 1) {
-      rScale *= 1.0 + 0.06 * pInt;
-      bScale *= 1.0 - 0.08 * pInt;
-    } else if (idx == 3) {
+    if (idx == 1 || idx == 5 || idx == 8) {
+      rScale *= 1.0 + 0.09 * pInt;
+      bScale *= 1.0 - 0.10 * pInt;
+    } else if (idx == 3 || idx == 4) {
       rScale *= 1.0 - 0.05 * pInt;
-      bScale *= 1.0 + 0.06 * pInt;
-    } else if (idx == 4) {
-      bScale *= 1.0 + 0.10 * pInt;
+      bScale *= 1.0 + 0.09 * pInt;
+    } else if (idx == 6 || idx == 13) {
+      gScale *= 1.0 + 0.07 * pInt;
+    } else if (idx == 7) {
+      offset += 18.0 * pInt;
+    } else if (idx == 9 || idx == 10) {
+      rScale *= 1.0 + 0.05 * pInt;
+      offset += 10.0 * pInt;
+    } else if (idx == 11) {
+      rScale *= 1.0 + 0.08 * pInt;
+      bScale *= 1.0 + 0.04 * pInt;
+    } else if (idx == 12) {
+      rScale *= 1.0 + 0.08 * pInt;
+      gScale *= 1.0 - 0.08 * pInt;
+      bScale *= 1.0 + 0.14 * pInt;
+    } else if (idx == 14) {
+      rScale *= 1.0 + 0.10 * pInt;
+      gScale *= 1.0 + 0.02 * pInt;
+      bScale *= 1.0 - 0.18 * pInt;
+    } else if (idx == 17) {
+      rScale *= 1.0 + 0.05 * pInt;
+      gScale *= 1.0 + 0.05 * pInt;
+      bScale *= 1.0 + 0.05 * pInt;
     }
 
     final sr = (1 - sat) * 0.2126;
@@ -156,6 +177,84 @@ class FremPhotoThumb extends StatelessWidget {
           0.96, 0, 0, 0, -4,
           0, 1.00, 0.02, 0, -2,
           0, 0.04, 1.14, 0, 6,
+          0, 0, 0, 1, 0,
+        ]),
+      'kodak_gold' => const ColorFilter.matrix(<double>[
+          1.12, 0.04, 0, 0, 8,
+          0, 1.04, 0, 0, 3,
+          0, 0, 0.82, 0, 2,
+          0, 0, 0, 1, 0,
+        ]),
+      'fuji_velvet' => const ColorFilter.matrix(<double>[
+          0.96, 0.02, 0, 0, 2,
+          0, 1.08, 0.02, 0, 5,
+          0, 0.02, 1.04, 0, 6,
+          0, 0, 0, 1, 0,
+        ]),
+      'matte_fade' => const ColorFilter.matrix(<double>[
+          0.84, 0.04, 0.02, 0, 22,
+          0.02, 0.84, 0.02, 0, 20,
+          0.02, 0.02, 0.86, 0, 24,
+          0, 0, 0, 1, 0,
+        ]),
+      'golden_hour' => const ColorFilter.matrix(<double>[
+          1.16, 0.05, 0, 0, 10,
+          0, 1.03, 0, 0, 3,
+          0, 0, 0.80, 0, 0,
+          0, 0, 0, 1, 0,
+        ]),
+      'soft_peach' => const ColorFilter.matrix(<double>[
+          1.06, 0.02, 0, 0, 12,
+          0, 1.00, 0.02, 0, 8,
+          0, 0, 0.96, 0, 10,
+          0, 0, 0, 1, 0,
+        ]),
+      'creamy_studio' => const ColorFilter.matrix(<double>[
+          1.02, 0.04, 0.02, 0, 10,
+          0.02, 1.00, 0.02, 0, 9,
+          0.02, 0.02, 0.94, 0, 8,
+          0, 0, 0, 1, 0,
+        ]),
+      'teal_orange' => const ColorFilter.matrix(<double>[
+          1.14, 0, -0.06, 0, 4,
+          0, 1.04, 0.04, 0, 2,
+          -0.06, 0.06, 1.10, 0, 6,
+          0, 0, 0, 1, 0,
+        ]),
+      'cyber_neon' => const ColorFilter.matrix(<double>[
+          1.14, -0.04, 0.06, 0, 4,
+          -0.02, 0.88, 0.04, 0, -6,
+          0.06, 0, 1.22, 0, 10,
+          0, 0, 0, 1, 0,
+        ]),
+      'moody_forest' => const ColorFilter.matrix(<double>[
+          0.86, 0.04, 0, 0, -8,
+          0, 0.98, 0.02, 0, -4,
+          0, 0.04, 0.84, 0, -4,
+          0, 0, 0, 1, 0,
+        ]),
+      'vintage_sepia' => const ColorFilter.matrix(<double>[
+          0.42, 0.62, 0.14, 0, 12,
+          0.32, 0.56, 0.12, 0, 6,
+          0.22, 0.44, 0.10, 0, 0,
+          0, 0, 0, 1, 0,
+        ]),
+      'silver_bw' => const ColorFilter.matrix(<double>[
+          0.26, 0.62, 0.12, 0, 4,
+          0.26, 0.62, 0.12, 0, 5,
+          0.26, 0.62, 0.12, 0, 8,
+          0, 0, 0, 1, 0,
+        ]),
+      'high_key_mono' => const ColorFilter.matrix(<double>[
+          0.32, 0.60, 0.12, 0, 22,
+          0.32, 0.60, 0.12, 0, 22,
+          0.32, 0.60, 0.12, 0, 22,
+          0, 0, 0, 1, 0,
+        ]),
+      'vivid_pop' => const ColorFilter.matrix(<double>[
+          1.22, -0.08, -0.04, 0, 2,
+          -0.06, 1.22, -0.06, 0, 2,
+          -0.04, -0.08, 1.22, 0, 2,
           0, 0, 0, 1, 0,
         ]),
       _ => null,

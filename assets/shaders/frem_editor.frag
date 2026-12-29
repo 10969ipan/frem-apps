@@ -184,29 +184,115 @@ float skinMaskYCbCr(vec3 c) {
 vec3 applyPresetLook(vec3 c, float idx) {
   if (idx < 0.5) return c;
 
+  // 1: Filmic (Warm Analog)
   if (idx < 1.5) {
     vec3 warm = vec3(c.r * 1.06 + 0.015, c.g * 1.01, c.b * 0.91 + 0.025);
     warm = (warm - 0.5) * 1.12 + 0.5;
     float l = getLuma(warm);
-    return mix(vec3(l), warm, 0.94);
+    return clamp(mix(vec3(l), warm, 0.94), 0.0, 1.0);
   }
-
+  // 2: Noir (High Contrast B&W)
   if (idx < 2.5) {
     float mono = dot(c, vec3(0.32, 0.56, 0.12));
     mono = clamp((mono - 0.48) * 1.38 + 0.48, 0.0, 1.0);
     return vec3(mono);
   }
-
+  // 3: Nordic (Cool Minimal)
   if (idx < 3.5) {
     vec3 cool = vec3(c.r * 0.94 + 0.02, c.g * 0.98 + 0.02, c.b * 1.06 + 0.03);
     float l = getLuma(cool);
     cool = mix(vec3(l), cool, 0.80);
     return clamp(cool * 0.96 + 0.03, 0.0, 1.0);
   }
-
-  vec3 cobalt = vec3(c.r * 0.96, c.g * 0.99, c.b * 1.10 + 0.015);
-  cobalt = (cobalt - 0.5) * 1.16 + 0.5;
-  return clamp(cobalt, 0.0, 1.0);
+  // 4: Cobalt (Deep Cinematic Blue)
+  if (idx < 4.5) {
+    vec3 cobalt = vec3(c.r * 0.96, c.g * 0.99, c.b * 1.10 + 0.015);
+    cobalt = (cobalt - 0.5) * 1.16 + 0.5;
+    return clamp(cobalt, 0.0, 1.0);
+  }
+  // 5: Kodak Gold (Rich 35mm Warm Amber)
+  if (idx < 5.5) {
+    vec3 g = vec3(c.r * 1.10 + 0.025, c.g * 1.04 + 0.01, c.b * 0.84 + 0.01);
+    g = (g - 0.48) * 1.10 + 0.50;
+    return clamp(g, 0.0, 1.0);
+  }
+  // 6: Fuji Velvet (Rich Emerald & Soft Pastel)
+  if (idx < 6.5) {
+    vec3 f = vec3(c.r * 0.97 + 0.01, c.g * 1.06 + 0.015, c.b * 1.03 + 0.02);
+    float l = getLuma(f);
+    f = mix(vec3(l), f, 1.12);
+    return clamp((f - 0.5) * 1.06 + 0.5, 0.0, 1.0);
+  }
+  // 7: Matte Fade (Lifted Indie Blacks)
+  if (idx < 7.5) {
+    vec3 m = c * 0.84 + vec3(0.085, 0.080, 0.095);
+    float l = getLuma(m);
+    return clamp(mix(vec3(l), m, 0.86), 0.0, 1.0);
+  }
+  // 8: Golden Hour (Warm Sunset Glow)
+  if (idx < 8.5) {
+    vec3 s = vec3(c.r * 1.14 + 0.03, c.g * 1.02 + 0.01, c.b * 0.82);
+    float l = getLuma(s);
+    s = mix(vec3(l), s, 1.08);
+    return clamp(s, 0.0, 1.0);
+  }
+  // 9: Soft Peach (Luminous Portrait Skin)
+  if (idx < 9.5) {
+    vec3 p = vec3(c.r * 1.06 + 0.035, c.g * 1.01 + 0.02, c.b * 0.96 + 0.025);
+    p = (p - 0.5) * 0.94 + 0.52;
+    return clamp(p, 0.0, 1.0);
+  }
+  // 10: Creamy Studio (Clean Warm Editorial)
+  if (idx < 10.5) {
+    vec3 cr = vec3(c.r * 1.03 + 0.03, c.g * 1.02 + 0.028, c.b * 0.97 + 0.02);
+    float l = getLuma(cr);
+    cr = mix(vec3(l), cr, 0.88);
+    return clamp((cr - 0.5) * 0.95 + 0.52, 0.0, 1.0);
+  }
+  // 11: Teal & Orange (Blockbuster Split Tone)
+  if (idx < 11.5) {
+    float l = getLuma(c);
+    vec3 shadowTint = vec3(0.0, 0.08, 0.11) * (1.0 - l);
+    vec3 highTint = vec3(0.12, 0.05, -0.06) * l;
+    vec3 to = (c + shadowTint + highTint - 0.5) * 1.18 + 0.5;
+    return clamp(to, 0.0, 1.0);
+  }
+  // 12: Cyber Neon (Night Magenta-Blue Pop)
+  if (idx < 12.5) {
+    vec3 cn = vec3(c.r * 1.08 + 0.02, c.g * 0.90, c.b * 1.16 + 0.04);
+    cn = (cn - 0.48) * 1.24 + 0.48;
+    return clamp(cn, 0.0, 1.0);
+  }
+  // 13: Moody Forest (Deep Cinematic Green)
+  if (idx < 13.5) {
+    vec3 mf = vec3(c.r * 0.88, c.g * 0.98 + 0.01, c.b * 0.86 + 0.015);
+    float l = getLuma(mf);
+    mf = mix(vec3(l), mf, 0.82);
+    return clamp((mf - 0.5) * 1.18 + 0.46, 0.0, 1.0);
+  }
+  // 14: Sepia 1978 (Warm Nostalgic Vintage)
+  if (idx < 14.5) {
+    float l = getLuma(c);
+    vec3 sep = vec3(l * 1.08 + 0.05, l * 0.94 + 0.025, l * 0.74);
+    return clamp(mix(c, sep, 0.82), 0.0, 1.0);
+  }
+  // 15: Silver B&W (Smooth Midtone Monochrome)
+  if (idx < 15.5) {
+    float m = dot(c, vec3(0.25, 0.62, 0.13));
+    m = clamp((m - 0.5) * 1.12 + 0.52, 0.0, 1.0);
+    return vec3(m * 0.98, m * 0.99, m * 1.02);
+  }
+  // 16: High-Key Mono (Bright Minimal Editorial B&W)
+  if (idx < 16.5) {
+    float m = dot(c, vec3(0.30, 0.58, 0.12));
+    m = clamp((m - 0.42) * 1.20 + 0.56, 0.0, 1.0);
+    return vec3(m);
+  }
+  // 17: Vivid Pop (Crisp Social Punch)
+  float lv = getLuma(c);
+  vec3 v = mix(vec3(lv), c, 1.32);
+  v = (v - 0.5) * 1.12 + 0.51;
+  return clamp(v, 0.0, 1.0);
 }
 
 vec2 mapToSourceUv(vec2 outUv) {

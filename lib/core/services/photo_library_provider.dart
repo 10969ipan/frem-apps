@@ -13,6 +13,7 @@ import '../engine/photo_proxy_loader.dart';
 import '../models/edit_config.dart';
 import '../models/export_options.dart';
 import '../models/photo_asset.dart';
+import 'app_preferences_provider.dart';
 
 class PhotoLibraryState {
   const PhotoLibraryState({
@@ -448,9 +449,21 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
   }
 
   void deleteCustomPreset(String presetId) {
+    final removed = state.customPresets
+        .where((p) => p.id == presetId)
+        .firstOrNull;
     final next = state.customPresets.where((p) => p.id != presetId).toList();
-    state = state.copyWith(customPresets: next);
+    final nextRecent =
+        state.recentPresets.where((r) => r.presetId != presetId).toList();
+    final shouldClearClip =
+        removed != null && state.copiedPresetName == removed.name;
+    state = state.copyWith(
+      customPresets: next,
+      recentPresets: nextRecent,
+      clearCopiedPreset: shouldClearClip,
+    );
     _persistCustomPresets();
+    _persistRecentPresets();
   }
 
   void batchApplyConfig(
@@ -540,7 +553,13 @@ final photoLibraryProvider =
 );
 
 final photoProxyLoaderProvider = Provider<PhotoProxyLoader>((ref) {
-  final loader = PhotoProxyLoader();
+  final lowRam = ref.watch(
+    appPreferencesProvider.select((p) => p.lowRamPreviewMode),
+  );
+  final loader = PhotoProxyLoader(
+    maxPreviewEdgePx: lowRam ? 720 : 1080,
+    maxCachedProxies: 1,
+  );
   ref.onDispose(loader.clear);
   return loader;
 });

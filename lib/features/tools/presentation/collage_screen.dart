@@ -1,18 +1,18 @@
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gal/gal.dart';
-import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/services/device_gallery_provider.dart';
+import '../../../core/services/gallery_saver_service.dart';
+import '../../../core/services/share_service.dart';
 import '../../../core/widgets/device_asset_thumb.dart';
 import '../../../core/widgets/frem_slider.dart';
 
@@ -134,70 +134,207 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
     }
   }
 
-  Future<void> _exportCollage() async {
+  /// Renders the collage using Flutter's native GPU Canvas + ImageDecoder so
+  /// HEIC, JPEG, PNG, WebP, EXIF rotation, and rounded corners ALWAYS succeed cleanly.
+  Future<Uint8List?> _renderCollagePngBytes() async {
     final validPaths = <String>[];
     for (var i = 0; i < _slotCount; i++) {
       final p = _slots[i];
       if (p != null && p.isNotEmpty) validPaths.add(p);
     }
-    if (validPaths.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pilih minimal 1 foto untuk membuat kolase.'),
-        ),
-      );
-      return;
-    }
+    if (validPaths.isEmpty) return null;
 
-    setState(() => _exporting = true);
+    final decodedImages = <ui.Image>[];
     try {
-      final byteList = <Uint8List>[];
       for (var i = 0; i < _slotCount; i++) {
         final path = (_slots[i] != null && _slots[i]!.isNotEmpty)
             ? _slots[i]!
             : validPaths[i % validPaths.length];
-        byteList.add(await File(path).readAsBytes());
+        final bytes = await File(path).readAsBytes();
+        final codec = await ui.instantiateImageCodec(
+          bytes,
+          targetWidth: 1080,
+        );
+        final frame = await codec.getNextFrame();
+        decodedImages.add(frame.image);
+        codec.dispose();
       }
 
-      final payload = _CollagePayload(
-        images: byteList,
-        layoutIndex: _layout.index,
-        outWidth: _ratio.outW,
-        outHeight: _ratio.outH,
-        spacingPx: (_spacing * 3.0).round(),
-        bgArgb: _bgColor,
+      final outW = _ratio.outW.toDouble();
+      final outH = _ratio.outH.toDouble();
+      final gap = (_spacing * 3.0).clamp(0.0, 80.0);
+      final rad = (_radius * 3.0).clamp(0.0, 80.0);
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, outW, outH));
+
+      // Matte background
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, outW, outH),
+        Paint()..color = Color(_bgColor),
       );
-      final jpgBytes = await Isolate.run(() => _renderCollageWorker(payload));
 
-      final dir = await getTemporaryDirectory();
-      final outDir =
-          Directory('${dir.path}${Platform.pathSeparator}frem_exports');
-      if (!await outDir.exists()) await outDir.create(recursive: true);
-      final outPath =
-          '${outDir.path}${Platform.pathSeparator}frem_collage_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      await File(outPath).writeAsBytes(jpgBytes, flush: true);
+      void drawSlot(ui.Image src, Rect dst) {
+        canvas.save();
+        if (rad > 0.5) {
+          canvas.clipRRect(RRect.fromRectAndRadius(dst, Radius.circular(rad)));
+        } else {
+          canvas.clipRect(dst);
+        }
+        final srcW = src.width.toDouble();
+        final srcH = src.height.toDouble();
+        final srcAspect = srcW / math.max(1.0, srcH);
+        final dstAspect = dst.width / math.max(1.0, dst.height);
 
-      var hasAccess = await Gal.hasAccess(toAlbum: true);
-      if (!hasAccess) hasAccess = await Gal.requestAccess(toAlbum: true);
-      if (hasAccess) {
-        await Gal.putImage(outPath, album: 'Frem');
+        Rect srcRect;
+        if (srcAspect > dstAspect) {
+          final cropW = srcH * dstAspect;
+          srcRect = Rect.fromLTWH((srcW - cropW) * 0.5, 0, cropW, srcH);
+        } else {
+          final cropH = srcW / dstAspect;
+          srcRect = Rect.fromLTWH(0, (srcH - cropH) * 0.5, srcW, cropH);
+        }
+        canvas.drawImageRect(
+          src,
+          srcRect,
+          dst,
+          Paint()..filterQuality = FilterQuality.high,
+        );
+        canvas.restore();
       }
+
+      final innerW = outW - gap * 2;
+      final innerH = outH - gap * 2;
+      switch (_layout) {
+        case _CollageLayout.splitVertical:
+          final halfW = (innerW - gap) * 0.5;
+          drawSlot(decodedImages[0], Rect.fromLTWH(gap, gap, halfW, innerH));
+          drawSlot(
+            decodedImages[1 % decodedImages.length],
+            Rect.fromLTWH(gap * 2 + halfW, gap, halfW, innerH),
+          );
+        case _CollageLayout.splitHorizontal:
+          final halfH = (innerH - gap) * 0.5;
+          drawSlot(decodedImages[0], Rect.fromLTWH(gap, gap, innerW, halfH));
+          drawSlot(
+            decodedImages[1 % decodedImages.length],
+            Rect.fromLTWH(gap, gap * 2 + halfH, innerW, halfH),
+          );
+        case _CollageLayout.threeGrid:
+          final halfW = (innerW - gap) * 0.5;
+          final halfH = (innerH - gap) * 0.5;
+          drawSlot(decodedImages[0], Rect.fromLTWH(gap, gap, halfW, innerH));
+          drawSlot(
+            decodedImages[1 % decodedImages.length],
+            Rect.fromLTWH(gap * 2 + halfW, gap, halfW, halfH),
+          );
+          drawSlot(
+            decodedImages[2 % decodedImages.length],
+            Rect.fromLTWH(gap * 2 + halfW, gap * 2 + halfH, halfW, halfH),
+          );
+        case _CollageLayout.fourGrid:
+          final halfW = (innerW - gap) * 0.5;
+          final halfH = (innerH - gap) * 0.5;
+          drawSlot(decodedImages[0], Rect.fromLTWH(gap, gap, halfW, halfH));
+          drawSlot(
+            decodedImages[1 % decodedImages.length],
+            Rect.fromLTWH(gap * 2 + halfW, gap, halfW, halfH),
+          );
+          drawSlot(
+            decodedImages[2 % decodedImages.length],
+            Rect.fromLTWH(gap, gap * 2 + halfH, halfW, halfH),
+          );
+          drawSlot(
+            decodedImages[3 % decodedImages.length],
+            Rect.fromLTWH(gap * 2 + halfW, gap * 2 + halfH, halfW, halfH),
+          );
+      }
+
+      final picture = recorder.endRecording();
+      final rendered = await picture.toImage(_ratio.outW, _ratio.outH);
+      picture.dispose();
+      final byteData =
+          await rendered.toByteData(format: ui.ImageByteFormat.png);
+      rendered.dispose();
+      return byteData?.buffer.asUint8List();
+    } finally {
+      for (final im in decodedImages) {
+        im.dispose();
+      }
+    }
+  }
+
+  Future<void> _exportCollage() async {
+    setState(() => _exporting = true);
+    try {
+      final pngBytes = await _renderCollagePngBytes();
+      if (pngBytes == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Pilih minimal 1 foto untuk membuat kolase.'),
+            ),
+          );
+        }
+        return;
+      }
+
+      final fileName =
+          'frem_collage_${DateTime.now().millisecondsSinceEpoch}.png';
+      final outcome = await FremGallerySaver.saveImageBytes(
+        bytes: pngBytes,
+        fileName: fileName,
+        album: 'Frem',
+      );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              hasAccess
-                  ? 'Kolase (${_ratio.outW}×${_ratio.outH}) berhasil disimpan ke Album Frem.'
-                  : 'Kolase selesai dibuat (izin galeri belum aktif).',
+              outcome.saved
+                  ? 'Kolase (${_ratio.outW}×${_ratio.outH}) tersimpan di ${outcome.albumName ?? 'Galeri'}.'
+                  : 'Gagal simpan ke galeri: ${outcome.errorMessage ?? 'Cek izin penyimpanan'}',
             ),
           ),
         );
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal mengekspor kolase.')),
+          SnackBar(content: Text('Gagal mengekspor kolase: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _shareCollage() async {
+    setState(() => _exporting = true);
+    try {
+      final pngBytes = await _renderCollagePngBytes();
+      if (pngBytes == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Pilih minimal 1 foto untuk dibagikan.'),
+            ),
+          );
+        }
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final outPath =
+          '${dir.path}${Platform.pathSeparator}frem_collage_share_${DateTime.now().millisecondsSinceEpoch}.png';
+      await File(outPath).writeAsBytes(pngBytes, flush: true);
+      await FremShareService.shareImageFile(
+        outPath,
+        caption: 'Kolase foto dibuat dengan Frem Studio · ${FremShareService.appShareUrl}',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal membagikan kolase: $e')),
         );
       }
     } finally {
@@ -217,6 +354,11 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
             tooltip: 'Pilih Beberapa Foto Sekaligus',
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
             onPressed: _pickMultiFromSystem,
+          ),
+          IconButton(
+            tooltip: 'Bagikan ke Sosmed / Aplikasi',
+            icon: const Icon(Icons.share_outlined, size: 19),
+            onPressed: _exporting ? null : _shareCollage,
           ),
           Padding(
             padding: const EdgeInsets.only(right: FremSpacing.gutterSm),
@@ -748,116 +890,4 @@ class _LayoutChip extends StatelessWidget {
       ),
     );
   }
-}
-
-class _CollagePayload {
-  const _CollagePayload({
-    required this.images,
-    required this.layoutIndex,
-    required this.outWidth,
-    required this.outHeight,
-    required this.spacingPx,
-    required this.bgArgb,
-  });
-
-  final List<Uint8List> images;
-  final int layoutIndex;
-  final int outWidth;
-  final int outHeight;
-  final int spacingPx;
-  final int bgArgb;
-}
-
-Uint8List _renderCollageWorker(_CollagePayload payload) {
-  final outW = payload.outWidth;
-  final outH = payload.outHeight;
-  final canvas = img.Image(width: outW, height: outH);
-  final bgR = (payload.bgArgb >> 16) & 0xFF;
-  final bgG = (payload.bgArgb >> 8) & 0xFF;
-  final bgB = payload.bgArgb & 0xFF;
-  img.fill(canvas, color: img.ColorRgb8(bgR, bgG, bgB));
-
-  final decoded = payload.images
-      .map(img.decodeImage)
-      .whereType<img.Image>()
-      .toList();
-  if (decoded.isEmpty) {
-    return Uint8List.fromList(img.encodeJpg(canvas, quality: 92));
-  }
-
-  final gap = payload.spacingPx.clamp(0, 80);
-
-  /// True center-crop BoxFit.cover scaling — zero aspect distortion!
-  void blitSlot(img.Image src, int x, int y, int targetW, int targetH) {
-    final w = math.max(2, targetW);
-    final h = math.max(2, targetH);
-    final targetAspect = w / h;
-    final srcAspect = src.width / math.max(1, src.height);
-
-    int cropX = 0;
-    int cropY = 0;
-    int cropW = src.width;
-    int cropH = src.height;
-    if (srcAspect > targetAspect) {
-      cropW = (src.height * targetAspect).round().clamp(1, src.width);
-      cropX = (src.width - cropW) ~/ 2;
-    } else {
-      cropH = (src.width / targetAspect).round().clamp(1, src.height);
-      cropY = (src.height - cropH) ~/ 2;
-    }
-    final cropped = img.copyCrop(
-      src,
-      x: cropX,
-      y: cropY,
-      width: cropW,
-      height: cropH,
-    );
-    final fitted = img.copyResize(
-      cropped,
-      width: w,
-      height: h,
-      interpolation: img.Interpolation.linear,
-    );
-    img.compositeImage(canvas, fitted, dstX: x, dstY: y);
-  }
-
-  final innerW = outW - gap * 2;
-  final innerH = outH - gap * 2;
-  switch (payload.layoutIndex) {
-    case 0: // splitVertical (50/50)
-      final halfW = (innerW - gap) ~/ 2;
-      blitSlot(decoded[0], gap, gap, halfW, innerH);
-      blitSlot(decoded[1 % decoded.length], gap * 2 + halfW, gap, halfW, innerH);
-    case 1: // splitHorizontal (50/50)
-      final halfH = (innerH - gap) ~/ 2;
-      blitSlot(decoded[0], gap, gap, innerW, halfH);
-      blitSlot(decoded[1 % decoded.length], gap, gap * 2 + halfH, innerW, halfH);
-    case 2: // threeGrid (50/50 left + 50/50 right stack)
-      final halfW = (innerW - gap) ~/ 2;
-      final halfH = (innerH - gap) ~/ 2;
-      blitSlot(decoded[0], gap, gap, halfW, innerH);
-      blitSlot(decoded[1 % decoded.length], gap * 2 + halfW, gap, halfW, halfH);
-      blitSlot(
-        decoded[2 % decoded.length],
-        gap * 2 + halfW,
-        gap * 2 + halfH,
-        halfW,
-        halfH,
-      );
-    default: // fourGrid (2x2 balanced)
-      final halfW = (innerW - gap) ~/ 2;
-      final halfH = (innerH - gap) ~/ 2;
-      blitSlot(decoded[0], gap, gap, halfW, halfH);
-      blitSlot(decoded[1 % decoded.length], gap * 2 + halfW, gap, halfW, halfH);
-      blitSlot(decoded[2 % decoded.length], gap, gap * 2 + halfH, halfW, halfH);
-      blitSlot(
-        decoded[3 % decoded.length],
-        gap * 2 + halfW,
-        gap * 2 + halfH,
-        halfW,
-        halfH,
-      );
-  }
-
-  return Uint8List.fromList(img.encodeJpg(canvas, quality: 92));
 }

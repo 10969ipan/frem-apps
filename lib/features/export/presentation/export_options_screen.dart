@@ -10,6 +10,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/models/export_options.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
+import '../../../core/services/share_service.dart';
 import '../../../core/widgets/frem_live_edited_preview.dart';
 import '../../../core/widgets/frem_slider.dart';
 
@@ -33,7 +34,10 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
     final prefs = ref.read(appPreferencesProvider);
     _options = ExportOptions(
       format: prefs.defaultExportFormat,
+      resolution: prefs.defaultExportResolution,
+      compressionQuality: prefs.defaultCompressionQuality,
       colorSpace: prefs.defaultColorSpace,
+      includeExif: prefs.defaultIncludeExif,
     );
   }
 
@@ -378,11 +382,12 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                       ),
                     ),
                     onPressed: () {
-                      ref.read(photoLibraryProvider.notifier).setActiveExportOptions(
-                            _options,
-                            shareAfterExport: true,
-                          );
-                      context.push('/export/${widget.photoId}/progress');
+                      FremShareService.showPhotoShareSheet(
+                        context: context,
+                        photo: photo,
+                        config: config,
+                        options: _options,
+                      );
                     },
                     icon: const Icon(Icons.share_outlined, size: 17),
                     label: Text(l10n.share),

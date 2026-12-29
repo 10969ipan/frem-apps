@@ -10,6 +10,7 @@ import '../../../core/engine/export_pipeline.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/models/export_options.dart';
 import '../../../core/services/photo_library_provider.dart';
+import '../../../core/services/share_service.dart';
 import '../../../core/widgets/frem_live_edited_preview.dart';
 
 /// Export completion screen (`ekspor_selesai_frem`) displaying the actual
@@ -165,19 +166,16 @@ class ExportDoneScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(FremRadius.full),
                       ),
                     ),
-                    onPressed: () async {
-                      if (result == null) return;
-                      final ok =
-                          await FremExportPipeline().shareFile(result.outputPath);
-                      if (!ok && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('File ekspor belum tersedia untuk dibagikan.'),
-                          ),
-                        );
-                      }
+                    onPressed: () {
+                      FremShareService.showPhotoShareSheet(
+                        context: context,
+                        photo: photo,
+                        config: config,
+                        readyFilePath: result?.outputPath,
+                        options: options,
+                      );
                     },
-                    icon: const Icon(Icons.upload_rounded, size: 17),
+                    icon: const Icon(Icons.share_outlined, size: 17),
                     label: Text(l10n.share),
                   ),
                   const SizedBox(width: FremSpacing.gutterSm),

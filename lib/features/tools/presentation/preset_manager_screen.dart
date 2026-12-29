@@ -121,9 +121,49 @@ class PresetManagerScreen extends ConsumerWidget {
                               size: 18,
                               color: scheme.error,
                             ),
-                            onPressed: () => ref
-                                .read(photoLibraryProvider.notifier)
-                                .deleteCustomPreset(custom[i].id),
+                            onPressed: () async {
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Hapus Preset'),
+                                  content: Text(
+                                    'Hapus preset kustom "${custom[i].name}"?',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop(false),
+                                      child: const Text('Batal'),
+                                    ),
+                                    FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor:
+                                            Theme.of(ctx).colorScheme.error,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop(true),
+                                      child: const Text('Hapus'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (ok == true) {
+                                final name = custom[i].name;
+                                ref
+                                    .read(photoLibraryProvider.notifier)
+                                    .deleteCustomPreset(custom[i].id);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Preset "$name" telah dihapus.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
                           ),
                         ],
                       ),

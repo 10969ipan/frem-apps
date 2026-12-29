@@ -9,8 +9,12 @@ class AppPreferencesState {
   const AppPreferencesState({
     this.themeMode = ThemeMode.dark,
     this.locale = const Locale('id'),
-    this.defaultExportFormat = ExportFormat.pngTransparent,
+    this.defaultExportFormat = ExportFormat.jpeg,
+    this.defaultExportResolution = ExportResolution.original,
+    this.defaultCompressionQuality = 92,
     this.defaultColorSpace = ExportColorSpace.displayP3,
+    this.defaultIncludeExif = true,
+    this.lowRamPreviewMode = false,
     this.saveRawCopy = true,
     this.autoDetectSubject = true,
     this.autoSaveEditHistory = true,
@@ -20,7 +24,11 @@ class AppPreferencesState {
   final ThemeMode themeMode;
   final Locale locale;
   final ExportFormat defaultExportFormat;
+  final ExportResolution defaultExportResolution;
+  final int defaultCompressionQuality;
   final ExportColorSpace defaultColorSpace;
+  final bool defaultIncludeExif;
+  final bool lowRamPreviewMode;
   final bool saveRawCopy;
   final bool autoDetectSubject;
   final bool autoSaveEditHistory;
@@ -39,7 +47,11 @@ class AppPreferencesState {
     ThemeMode? themeMode,
     Locale? locale,
     ExportFormat? defaultExportFormat,
+    ExportResolution? defaultExportResolution,
+    int? defaultCompressionQuality,
     ExportColorSpace? defaultColorSpace,
+    bool? defaultIncludeExif,
+    bool? lowRamPreviewMode,
     bool? saveRawCopy,
     bool? autoDetectSubject,
     bool? autoSaveEditHistory,
@@ -49,7 +61,13 @@ class AppPreferencesState {
       themeMode: themeMode ?? this.themeMode,
       locale: locale ?? this.locale,
       defaultExportFormat: defaultExportFormat ?? this.defaultExportFormat,
+      defaultExportResolution:
+          defaultExportResolution ?? this.defaultExportResolution,
+      defaultCompressionQuality:
+          defaultCompressionQuality ?? this.defaultCompressionQuality,
       defaultColorSpace: defaultColorSpace ?? this.defaultColorSpace,
+      defaultIncludeExif: defaultIncludeExif ?? this.defaultIncludeExif,
+      lowRamPreviewMode: lowRamPreviewMode ?? this.lowRamPreviewMode,
       saveRawCopy: saveRawCopy ?? this.saveRawCopy,
       autoDetectSubject: autoDetectSubject ?? this.autoDetectSubject,
       autoSaveEditHistory: autoSaveEditHistory ?? this.autoSaveEditHistory,
@@ -73,6 +91,8 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
       final themeIdx = prefs.getInt('frem_theme_mode');
       final langCode = prefs.getString('frem_locale');
       final formatIdx = prefs.getInt('frem_export_format');
+      final resIdx = prefs.getInt('frem_export_resolution');
+      final quality = prefs.getInt('frem_export_quality');
       final csIdx = prefs.getInt('frem_color_space');
       final cacheBytes = await _cacheService.getUsedCacheBytes();
 
@@ -85,10 +105,20 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
             formatIdx != null && formatIdx < ExportFormat.values.length
                 ? ExportFormat.values[formatIdx]
                 : state.defaultExportFormat,
+        defaultExportResolution:
+            resIdx != null && resIdx < ExportResolution.values.length
+                ? ExportResolution.values[resIdx]
+                : state.defaultExportResolution,
+        defaultCompressionQuality:
+            quality != null ? quality.clamp(50, 100) : state.defaultCompressionQuality,
         defaultColorSpace:
             csIdx != null && csIdx < ExportColorSpace.values.length
                 ? ExportColorSpace.values[csIdx]
                 : state.defaultColorSpace,
+        defaultIncludeExif:
+            prefs.getBool('frem_include_exif') ?? state.defaultIncludeExif,
+        lowRamPreviewMode:
+            prefs.getBool('frem_low_ram_mode') ?? state.lowRamPreviewMode,
         saveRawCopy: prefs.getBool('frem_save_raw') ?? state.saveRawCopy,
         autoDetectSubject:
             prefs.getBool('frem_auto_subject') ?? state.autoDetectSubject,
@@ -124,6 +154,44 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
   void setDefaultExportFormat(ExportFormat format) {
     state = state.copyWith(defaultExportFormat: format);
     _save((p) => p.setInt('frem_export_format', format.index));
+  }
+
+  void setDefaultExportResolution(ExportResolution res) {
+    state = state.copyWith(defaultExportResolution: res);
+    _save((p) => p.setInt('frem_export_resolution', res.index));
+  }
+
+  void setDefaultCompressionQuality(int quality) {
+    final q = quality.clamp(50, 100);
+    state = state.copyWith(defaultCompressionQuality: q);
+    _save((p) => p.setInt('frem_export_quality', q));
+  }
+
+  void setDefaultIncludeExif(bool value) {
+    state = state.copyWith(defaultIncludeExif: value);
+    _save((p) => p.setBool('frem_include_exif', value));
+  }
+
+  void setLowRamPreviewMode(bool value) {
+    state = state.copyWith(lowRamPreviewMode: value);
+    _save((p) => p.setBool('frem_low_ram_mode', value));
+  }
+
+  Future<void> resetDefaults() async {
+    final cacheBytes = state.previewCacheBytes;
+    state = AppPreferencesState(previewCacheBytes: cacheBytes);
+    await _save((p) async {
+      await p.remove('frem_theme_mode');
+      await p.remove('frem_export_format');
+      await p.remove('frem_export_resolution');
+      await p.remove('frem_export_quality');
+      await p.remove('frem_color_space');
+      await p.remove('frem_include_exif');
+      await p.remove('frem_low_ram_mode');
+      await p.remove('frem_save_raw');
+      await p.remove('frem_auto_subject');
+      await p.remove('frem_auto_history');
+    });
   }
 
   void setDefaultColorSpace(ExportColorSpace colorSpace) {

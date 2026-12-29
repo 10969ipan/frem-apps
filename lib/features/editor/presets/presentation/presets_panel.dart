@@ -62,6 +62,20 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                     ),
                     const SizedBox(width: 6),
                     _CategoryPill(
+                      label: 'Potret',
+                      selected: _category == PresetCategory.portrait,
+                      onTap: () =>
+                          setState(() => _category = PresetCategory.portrait),
+                    ),
+                    const SizedBox(width: 6),
+                    _CategoryPill(
+                      label: 'Sinema',
+                      selected: _category == PresetCategory.cinema,
+                      onTap: () =>
+                          setState(() => _category = PresetCategory.cinema),
+                    ),
+                    const SizedBox(width: 6),
+                    _CategoryPill(
                       label: l10n.filterMono,
                       selected: _category == PresetCategory.mono,
                       onTap: () =>
@@ -116,6 +130,7 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                   itemBuilder: (context, index) {
                     final preset = filtered[index];
                     final selected = config.preset.presetId == preset.id;
+                    final isCustom = preset.category == PresetCategory.custom;
                     return GestureDetector(
                       onTap: () {
                         final EditConfig nextCfg;
@@ -140,9 +155,17 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                               config: nextCfg,
                             );
                       },
+                      onLongPress: isCustom
+                          ? () => _confirmDeletePreset(
+                                context,
+                                preset,
+                                config,
+                                ctrl,
+                              )
+                          : null,
                       child: AnimatedContainer(
                         duration: FremMotion.stateChange,
-                        width: 66,
+                        width: 72,
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainer,
                           borderRadius: BorderRadius.circular(FremRadius.base),
@@ -154,38 +177,69 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                           ),
                         ),
                         clipBehavior: Clip.antiAlias,
-                        child: Column(
+                        child: Stack(
                           children: [
-                            Expanded(
-                              child: FremPhotoThumb(
-                                asset: widget.photo,
-                                cacheWidth: 160,
-                                presetId: preset.customConfig == null
-                                    ? preset.id
-                                    : null,
-                                config: preset.customConfig,
-                              ),
+                            Column(
+                              children: [
+                                Expanded(
+                                  child: FremPhotoThumb(
+                                    asset: widget.photo,
+                                    cacheWidth: 160,
+                                    presetId: preset.customConfig == null
+                                        ? preset.id
+                                        : null,
+                                    config: preset.customConfig,
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 3,
+                                    horizontal: 3,
+                                  ),
+                                  child: Text(
+                                    preset.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          fontSize: 10,
+                                          color: selected
+                                              ? scheme.primary
+                                              : scheme.onSurface,
+                                        ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 3,
-                                horizontal: 2,
-                              ),
-                              child: Text(
-                                preset.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelSmall
-                                    ?.copyWith(
-                                      fontSize: 10,
-                                      color: selected
-                                          ? scheme.primary
-                                          : scheme.onSurface,
+                            if (isCustom)
+                              Positioned(
+                                top: 3,
+                                right: 3,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => _confirmDeletePreset(
+                                    context,
+                                    preset,
+                                    config,
+                                    ctrl,
+                                  ),
+                                  child: Container(
+                                    width: 18,
+                                    height: 18,
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.72),
+                                      shape: BoxShape.circle,
                                     ),
+                                    child: const Icon(
+                                      Icons.close_rounded,
+                                      size: 12,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -244,6 +298,56 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Preset "${preset.name}" berhasil disimpan.')),
+      );
+    }
+  }
+
+  Future<void> _confirmDeletePreset(
+    BuildContext context,
+    StudioPreset preset,
+    EditConfig config,
+    EditHistoryController ctrl,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Preset'),
+        content: Text(
+          'Hapus preset kustom "${preset.name}"? Tindakan ini tidak dapat dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    ref.read(photoLibraryProvider.notifier).deleteCustomPreset(preset.id);
+    if (config.preset.presetId == preset.id) {
+      ctrl.update(
+        config.copyWith(
+          preset: const PresetAdjustment(
+            presetId: 'natural',
+            intensity: 1.0,
+            shaderIndex: 0,
+          ),
+        ),
+      );
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Preset "${preset.name}" telah dihapus.')),
       );
     }
   }

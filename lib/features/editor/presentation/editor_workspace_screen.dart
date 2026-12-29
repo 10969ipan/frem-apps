@@ -18,6 +18,7 @@ import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
+import '../../../core/services/share_service.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 import '../background_removal/presentation/background_removal_panel.dart';
 import '../color_hsl/presentation/color_hsl_panel.dart';
@@ -306,6 +307,21 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                 ),
               ),
               onPressed: () => setState(() => _showHistogram = !_showHistogram),
+            ),
+            IconButton(
+              tooltip: 'Bagikan',
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              icon: const Icon(Icons.share_outlined, size: 18),
+              onPressed: () {
+                _syncToLibrary();
+                FremShareService.showPhotoShareSheet(
+                  context: context,
+                  photo: photo,
+                  config: history.current,
+                );
+              },
             ),
             Padding(
               padding: const EdgeInsets.only(left: 4, right: FremSpacing.gutterSm),
