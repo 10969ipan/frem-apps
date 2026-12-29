@@ -18,6 +18,7 @@ import '../../../core/widgets/copied_preset_banner.dart';
 import '../../../core/widgets/device_asset_thumb.dart';
 import '../../../core/widgets/frem_justified_photo_grid.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
+import '../../editor/presentation/editor_workspace_screen.dart';
 
 enum _GalleryTab { device, savedEdits }
 
@@ -252,8 +253,11 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     });
   }
 
-  /// Opens a single device photo as an independent Studio copy so RAW/gallery stays untouched.
+  /// Opens a single device photo as an independent Studio copy so RAW/gallery stays untouched,
+  /// passing sibling album photos so the user can swipe left/right inside the Editor.
   Future<void> _openDeviceAssetAsStudioCopy(AssetEntity entity) async {
+    final siblings = _filterDeviceAssets(ref.read(deviceGalleryProvider).assets);
+    final idx = siblings.indexWhere((e) => e.id == entity.id);
     final resolved = await ref
         .read(deviceGalleryProvider.notifier)
         .resolveToPhotoAsset(entity);
@@ -262,7 +266,15 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         .read(photoLibraryProvider.notifier)
         .importDevicePhotoAsStudioCopy(resolved);
     if (mounted) {
-      context.push('/editor/${studioCopy.id}');
+      context.push(
+        '/editor/${studioCopy.id}',
+        extra: siblings.length > 1 && idx >= 0
+            ? EditorSwipePayload(
+                deviceEntities: siblings,
+                initialDeviceIndex: idx,
+              )
+            : null,
+      );
     }
   }
 

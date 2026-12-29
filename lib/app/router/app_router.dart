@@ -85,6 +85,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           photoId: state.pathParameters['photoId'] ?? 'unknown',
           initialTab: state.uri.queryParameters['tab'],
           autoLight: state.uri.queryParameters['autoLight'] == '1',
+          swipePayload: state.extra is EditorSwipePayload
+              ? state.extra as EditorSwipePayload
+              : null,
         ),
       ),
       GoRoute(

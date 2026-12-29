@@ -11,6 +11,7 @@ import '../../../core/models/photo_asset.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/widgets/copied_preset_banner.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
+import 'studio_feature_preview.dart';
 
 /// Home screen — clean focus showing ONLY the single most recent edit hero card
 /// (full recent edits grid lives on the Edit tab) plus 6 Studio Quick Tools.
@@ -82,12 +83,14 @@ class HomeScreen extends ConsumerWidget {
 
     final studioFeatures = [
       (
+        kind: StudioFeatureSampleKind.collage,
         title: l10n.trToolCollage,
         subtitle: l10n.trToolCollageSub,
         icon: Icons.grid_view_rounded,
         onTap: () => context.push('/tools/collage'),
       ),
       (
+        kind: StudioFeatureSampleKind.autoLight,
         title: l10n.trToolAutoLight,
         subtitle: l10n.trToolAutoLightSub,
         icon: Icons.auto_fix_high_rounded,
@@ -99,24 +102,28 @@ class HomeScreen extends ConsumerWidget {
         ),
       ),
       (
+        kind: StudioFeatureSampleKind.colorGrade,
         title: l10n.trToolColor,
         subtitle: l10n.trToolColorSub,
         icon: Icons.palette_outlined,
         onTap: () => _openToolOnPhoto(context, ref, tab: 'color'),
       ),
       (
+        kind: StudioFeatureSampleKind.retouch,
         title: l10n.trToolRetouch,
         subtitle: l10n.trToolRetouchSub,
         icon: Icons.face_retouching_natural_outlined,
         onTap: () => _openToolOnPhoto(context, ref, tab: 'retouch'),
       ),
       (
+        kind: StudioFeatureSampleKind.presets,
         title: l10n.trToolPresets,
         subtitle: '${library.allPresets.length} ${l10n.trToolPresetsSub}',
         icon: Icons.style_outlined,
         onTap: () => context.push('/tools/presets'),
       ),
       (
+        kind: StudioFeatureSampleKind.objectRemoval,
         title: l10n.trToolObjectRemoval,
         subtitle: l10n.trToolObjectRemovalSub,
         icon: Icons.cleaning_services_outlined,
@@ -223,15 +230,18 @@ class HomeScreen extends ConsumerWidget {
               crossAxisCount: 2,
               mainAxisSpacing: FremSpacing.gutterSm,
               crossAxisSpacing: FremSpacing.gutterSm,
-              childAspectRatio: 1.55,
+              childAspectRatio: 0.96,
             ),
             itemCount: studioFeatures.length,
             itemBuilder: (context, index) {
               final f = studioFeatures[index];
-              return _StudioFeatureCard(
+              return StudioFeatureSampleCard(
+                kind: f.kind,
                 icon: f.icon,
                 title: f.title,
                 subtitle: f.subtitle,
+                beforeLabel: l10n.trBeforeShort,
+                afterLabel: l10n.trAfterShort,
                 onTap: f.onTap,
               );
             },
@@ -324,71 +334,6 @@ class _HeroRecentCard extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StudioFeatureCard extends StatelessWidget {
-  const _StudioFeatureCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      borderRadius: BorderRadius.circular(FremRadius.lg),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(FremSpacing.gutterSm + 2),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(FremRadius.lg),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(FremRadius.base),
-                border: Border.all(color: scheme.outlineVariant),
-              ),
-              child: Icon(icon, size: 18, color: scheme.primary),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
             ),
           ],
         ),

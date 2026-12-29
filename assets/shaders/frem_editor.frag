@@ -25,6 +25,12 @@ uniform vec4 u_preset;
 uniform vec4 u_bgColor;
 // Retouch (Poles Wajah): x=skinSmooth, y=faceBrighten, z=warmGlow, w=softenShadows
 uniform vec4 u_retouch;
+// Pro Effects: x=texture (-1..1), y=clarity (-1..1), z=dehaze (-1..1), w=vignette (-1..1)
+uniform vec4 u_effects;
+// Pro Effects Extra: x=grain (0..1), y=glow (0..1), z=unused, w=unused
+uniform vec4 u_effectsExtra;
+// Pro Detail: x=sharpen (0..1), y=noiseReduction (0..1), z=colorNoiseReduction (0..1), w=unused
+uniform vec4 u_detail;
 // Selective Masks: x=skyEv (-2..2), y=skyEnabled (0/1), z=gradContrast (-1..1), w=gradEnabled (0/1)
 uniform vec4 u_mask;
 // Extra Masks: x=radialEv (-2..2), y=radialEnabled (0/1), z=hasSubjectMaskTex (0/1), w=refineStrength (0..1)
@@ -412,6 +418,89 @@ void main() {
     }
   }
 
+  // Pro Detail & Fine Texture (4-tap shared neighborhood, zero cost when all are 0)
+  vec2 px = vec2(1.0) / max(u_imageSize, vec2(64.0));
+  if (abs(u_effects.x) > 0.004 ||
+      u_detail.x > 0.004 ||
+      u_detail.y > 0.004 ||
+      u_detail.z > 0.004) {
+    vec2 dStep = px * 1.4;
+    vec3 n1 = texture(u_image, clamp(finalUv + vec2( dStep.x, 0.0), 0.0, 1.0)).rgb;
+    vec3 n2 = texture(u_image, clamp(finalUv + vec2(-dStep.x, 0.0), 0.0, 1.0)).rgb;
+    vec3 n3 = texture(u_image, clamp(finalUv + vec2(0.0,  dStep.y), 0.0, 1.0)).rgb;
+    vec3 n4 = texture(u_image, clamp(finalUv + vec2(0.0, -dStep.y), 0.0, 1.0)).rgb;
+    vec3 avg4 = 0.25 * (n1 + n2 + n3 + n4);
+
+    // Color Noise Reduction (chroma-only smoothing preserves luminance sharpness)
+    if (u_detail.z > 0.004) {
+      float yC = getLuma(color);
+      float yA = getLuma(avg4);
+      vec3 chromaSmooth = mix(color - vec3(yC), avg4 - vec3(yA), u_detail.z * 0.92);
+      color = clamp(vec3(yC) + chromaSmooth, 0.0, 1.0);
+    }
+
+    // Luminance Noise Reduction (edge-preserving bilateral weighting)
+    if (u_detail.y > 0.004) {
+      float sigma = mix(0.05, 0.22, u_detail.y);
+      float inv2s = 1.0 / (2.0 * sigma * sigma + 0.0005);
+      float w1 = exp(-dot(n1 - color, n1 - color) * inv2s);
+      float w2 = exp(-dot(n2 - color, n2 - color) * inv2s);
+      float w3 = exp(-dot(n3 - color, n3 - color) * inv2s);
+      float w4 = exp(-dot(n4 - color, n4 - color) * inv2s);
+      vec3 nr = (color * 1.15 + n1*w1 + n2*w2 + n3*w3 + n4*w4) /
+                (1.15 + w1 + w2 + w3 + w4);
+      color = mix(color, nr, u_detail.y * 0.88);
+    }
+
+    // Fine Texture (high-frequency micro-contrast)
+    if (abs(u_effects.x) > 0.004) {
+      float tLum = getLuma(color);
+      float midProt = 0.35 + 0.65 * (4.0 * tLum * (1.0 - tLum));
+      color = clamp(color + (color - avg4) * (u_effects.x * 1.15 * midProt), 0.0, 1.0);
+    }
+
+    // Unsharp Mask Sharpening (with noise-floor threshold)
+    if (u_detail.x > 0.004) {
+      vec3 edge = color - avg4;
+      float edgeMask = smoothstep(0.012, 0.055, length(edge));
+      color = clamp(color + edge * (u_detail.x * 1.90 * edgeMask), 0.0, 1.0);
+    }
+  }
+
+  // Wide-radius Clarity (Kejernihan) & Highlight Bloom Glow (Sinar)
+  vec3 glowBloomAccum = vec3(0.0);
+  if (abs(u_effects.y) > 0.004 || u_effectsExtra.y > 0.004) {
+    vec2 wStep = max(px * 6.0, vec2(0.0075));
+    vec3 s1 = texture(u_image, clamp(finalUv + vec2( wStep.x, 0.0), 0.0, 1.0)).rgb;
+    vec3 s2 = texture(u_image, clamp(finalUv + vec2(-wStep.x, 0.0), 0.0, 1.0)).rgb;
+    vec3 s3 = texture(u_image, clamp(finalUv + vec2(0.0,  wStep.y), 0.0, 1.0)).rgb;
+    vec3 s4 = texture(u_image, clamp(finalUv + vec2(0.0, -wStep.y), 0.0, 1.0)).rgb;
+    vec3 s5 = texture(u_image, clamp(finalUv + vec2( wStep.x,  wStep.y), 0.0, 1.0)).rgb;
+    vec3 s6 = texture(u_image, clamp(finalUv + vec2(-wStep.x, -wStep.y), 0.0, 1.0)).rgb;
+    vec3 s7 = texture(u_image, clamp(finalUv + vec2( wStep.x, -wStep.y), 0.0, 1.0)).rgb;
+    vec3 s8 = texture(u_image, clamp(finalUv + vec2(-wStep.x,  wStep.y), 0.0, 1.0)).rgb;
+
+    if (abs(u_effects.y) > 0.004) {
+      vec3 wideAvg = (s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8) * 0.125;
+      float cL = getLuma(color);
+      float midBell = 4.0 * cL * (1.0 - cL);
+      color = clamp(color + (color - wideAvg) * (u_effects.y * 0.90 * midBell), 0.0, 1.0);
+    }
+
+    if (u_effectsExtra.y > 0.004) {
+      vec3 hSum =
+        max(s1 - vec3(0.52), vec3(0.0)) +
+        max(s2 - vec3(0.52), vec3(0.0)) +
+        max(s3 - vec3(0.52), vec3(0.0)) +
+        max(s4 - vec3(0.52), vec3(0.0)) +
+        max(s5 - vec3(0.52), vec3(0.0)) +
+        max(s6 - vec3(0.52), vec3(0.0)) +
+        max(s7 - vec3(0.52), vec3(0.0)) +
+        max(s8 - vec3(0.52), vec3(0.0));
+      glowBloomAccum = (hSum * 0.125) * 2.15 * vec3(1.04, 1.01, 0.96);
+    }
+  }
+
   // 1. Exposure EV
   color *= exp2(u_light.x);
 
@@ -430,6 +519,21 @@ void main() {
   // 4. Contrast
   color = (color - 0.5) * (1.0 + u_light.y * 0.65) + 0.5;
   color = clamp(color, 0.0, 1.0);
+
+  // 4b. Dehaze / Efek Kabut
+  if (abs(u_effects.z) > 0.004) {
+    if (u_effects.z > 0.0) {
+      float amt = u_effects.z * 0.55;
+      float minCh = min(color.r, min(color.g, color.b));
+      color = clamp((color - vec3(amt * 0.24 * minCh)) / max(0.45, 1.0 - amt * 0.34), 0.0, 1.0);
+      float lD = getLuma(color);
+      color = clamp(mix(vec3(lD), color, 1.0 + u_effects.z * 0.25), 0.0, 1.0);
+    } else {
+      float fog = -u_effects.z * 0.48;
+      float fL = getLuma(color);
+      color = mix(color, vec3(0.84, 0.87, 0.91), fog * (0.45 + 0.55 * (1.0 - fL)));
+    }
+  }
 
   // 5. Master + RGB Tone Curve
   color = vec3(
@@ -468,6 +572,29 @@ void main() {
   // 9. Preset Look & Intensity
   vec3 presetColor = applyPresetLook(clamp(color, 0.0, 1.0), u_preset.x);
   color = mix(color, presetColor, clamp(u_preset.y, 0.0, 1.0));
+
+  // 9b. Highlight Glow (Sinar), Creative Vignette & Organic Film Grain
+  if (u_effectsExtra.y > 0.004) {
+    vec3 bloom = clamp(glowBloomAccum * (u_effectsExtra.y * 0.92), 0.0, 0.85);
+    color = clamp(1.0 - (1.0 - color) * (1.0 - bloom), 0.0, 1.0);
+  }
+  if (abs(u_effects.w) > 0.004) {
+    float vr = smoothstep(0.20, 0.82, length((uv - 0.5) * vec2(1.15, 1.0)));
+    if (u_effects.w < 0.0) {
+      color *= mix(1.0, max(0.08, 1.0 + u_effects.w * 0.92), vr);
+    } else {
+      color = mix(color, vec3(1.0), vr * u_effects.w * 0.70);
+    }
+  }
+  if (u_effectsExtra.x > 0.004) {
+    vec2 gCoord = floor(FlutterFragCoord().xy * 0.75);
+    float h1 = fract(sin(dot(gCoord, vec2(12.9898, 78.233))) * 43758.5453);
+    float h2 = fract(sin(dot(gCoord + vec2(19.31, 7.17), vec2(39.346, 11.135))) * 24634.6345);
+    float grainNoise = (h1 + h2) - 1.0;
+    float gLum = getLuma(color);
+    float midW = 0.25 + 0.75 * (1.0 - abs(gLum * 2.0 - 1.0));
+    color = clamp(color + vec3(grainNoise * u_effectsExtra.x * 0.16 * midW), 0.0, 1.0);
+  }
 
   // 10. High-Smoothness 9-Tap Background Removal & Custom Background Color
   float bgMode = u_preset.z;

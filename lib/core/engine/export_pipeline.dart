@@ -616,6 +616,18 @@ _ExportWorkerOutput _runExportWorker(
   final bgFeatherHalf = 0.08 + config.backgroundRemoval.edgeSmoothness * 0.20;
   final bgCenter = config.backgroundRemoval.edgeRefineEnabled ? 0.52 : 0.44;
 
+  final fx = config.effects;
+  final det = config.detail;
+  final fxTexture = (fx.texture / 100.0).clamp(-1.0, 1.0);
+  final fxClarity = (fx.clarity / 100.0).clamp(-1.0, 1.0);
+  final fxDehaze = (fx.dehaze / 100.0).clamp(-1.0, 1.0);
+  final fxVignette = (fx.vignette / 100.0).clamp(-1.0, 1.0);
+  final fxGrain = (fx.grain / 100.0).clamp(0.0, 1.0);
+  final fxGlow = (fx.glow / 100.0).clamp(0.0, 1.0);
+  final detSharpen = (det.sharpen / 100.0).clamp(0.0, 1.0);
+  final detNr = (det.noiseReduction / 100.0).clamp(0.0, 1.0);
+  final detColorNr = (det.colorNoiseReduction / 100.0).clamp(0.0, 1.0);
+
   img.Image? skinBlurCopy;
   if (retouch.skinSmooth > 0.01) {
     final down = img.copyResize(
@@ -625,6 +637,30 @@ _ExportWorkerOutput _runExportWorker(
     );
     skinBlurCopy = img.copyResize(
       img.gaussianBlur(down, radius: 2),
+      width: working.width,
+      height: working.height,
+      interpolation: img.Interpolation.linear,
+    );
+  }
+
+  // Optional fast blurred copies for Pro Effects (Clarity, Glow) & Detail (Texture/Sharpen/NR)
+  img.Image? fineBlurCopy;
+  if (fxTexture.abs() > 0.004 ||
+      detSharpen > 0.004 ||
+      detNr > 0.004 ||
+      detColorNr > 0.004) {
+    fineBlurCopy = img.gaussianBlur(working.clone(), radius: 1);
+  }
+
+  img.Image? wideBlurCopy;
+  if (fxClarity.abs() > 0.004 || fxGlow > 0.004) {
+    final down = img.copyResize(
+      working,
+      width: math.max(160, working.width ~/ 4),
+      interpolation: img.Interpolation.linear,
+    );
+    wideBlurCopy = img.copyResize(
+      img.gaussianBlur(down, radius: 3),
       width: working.width,
       height: working.height,
       interpolation: img.Interpolation.linear,
@@ -694,6 +730,77 @@ _ExportWorkerOutput _runExportWorker(
         }
       }
 
+      if (fineBlurCopy != null) {
+        final fp = fineBlurCopy.getPixel(x, y);
+        final fr = fp.rNormalized.toDouble();
+        final fg = fp.gNormalized.toDouble();
+        final fb = fp.bNormalized.toDouble();
+
+        if (detColorNr > 0.004) {
+          final yC = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          final yA = 0.2126 * fr + 0.7152 * fg + 0.0722 * fb;
+          final mixC = detColorNr * 0.92;
+          r = (yC + (r - yC) * (1.0 - mixC) + (fr - yA) * mixC).clamp(0.0, 1.0);
+          g = (yC + (g - yC) * (1.0 - mixC) + (fg - yA) * mixC).clamp(0.0, 1.0);
+          b = (yC + (b - yC) * (1.0 - mixC) + (fb - yA) * mixC).clamp(0.0, 1.0);
+        }
+        if (detNr > 0.004) {
+          final diff2 =
+              (fr - r) * (fr - r) + (fg - g) * (fg - g) + (fb - b) * (fb - b);
+          final sigma = 0.05 + 0.17 * detNr;
+          final wEdge = math.exp(-diff2 / (2.0 * sigma * sigma + 0.0005));
+          final amt = detNr * 0.85 * wEdge;
+          r = (r + (fr - r) * amt).clamp(0.0, 1.0);
+          g = (g + (fg - g) * amt).clamp(0.0, 1.0);
+          b = (b + (fb - b) * amt).clamp(0.0, 1.0);
+        }
+        if (fxTexture.abs() > 0.004) {
+          final tLum = (0.2126 * r + 0.7152 * g + 0.0722 * b).clamp(0.0, 1.0);
+          final midProt = 0.35 + 0.65 * (4.0 * tLum * (1.0 - tLum));
+          final gain = fxTexture * 1.15 * midProt;
+          r = (r + (r - fr) * gain).clamp(0.0, 1.0);
+          g = (g + (g - fg) * gain).clamp(0.0, 1.0);
+          b = (b + (b - fb) * gain).clamp(0.0, 1.0);
+        }
+        if (detSharpen > 0.004) {
+          final dr = r - fr;
+          final dg = g - fg;
+          final db = b - fb;
+          final edgeMag = math.sqrt(dr * dr + dg * dg + db * db);
+          final em = ((edgeMag - 0.012) / 0.043).clamp(0.0, 1.0);
+          final gain = detSharpen * 1.90 * em;
+          r = (r + dr * gain).clamp(0.0, 1.0);
+          g = (g + dg * gain).clamp(0.0, 1.0);
+          b = (b + db * gain).clamp(0.0, 1.0);
+        }
+      }
+
+      var bloomR = 0.0;
+      var bloomG = 0.0;
+      var bloomB = 0.0;
+      if (wideBlurCopy != null) {
+        final wp = wideBlurCopy.getPixel(x, y);
+        final wr = wp.rNormalized.toDouble();
+        final wg = wp.gNormalized.toDouble();
+        final wb = wp.bNormalized.toDouble();
+        if (fxClarity.abs() > 0.004) {
+          final cL = (0.2126 * r + 0.7152 * g + 0.0722 * b).clamp(0.0, 1.0);
+          final midBell = 4.0 * cL * (1.0 - cL);
+          final gain = fxClarity * 0.90 * midBell;
+          r = (r + (r - wr) * gain).clamp(0.0, 1.0);
+          g = (g + (g - wg) * gain).clamp(0.0, 1.0);
+          b = (b + (b - wb) * gain).clamp(0.0, 1.0);
+        }
+        if (fxGlow > 0.004) {
+          bloomR = (math.max(0.0, wr - 0.52) * 2.15 * 1.04 * fxGlow * 0.92)
+              .clamp(0.0, 0.85);
+          bloomG = (math.max(0.0, wg - 0.52) * 2.15 * 1.01 * fxGlow * 0.92)
+              .clamp(0.0, 0.85);
+          bloomB = (math.max(0.0, wb - 0.52) * 2.15 * 0.96 * fxGlow * 0.92)
+              .clamp(0.0, 0.85);
+        }
+      }
+
       r *= expMul * (1.0 + tempNorm * 0.18);
       g *= expMul * (1.0 - tintNorm * 0.10);
       b *= expMul * (1.0 - tempNorm * 0.18);
@@ -708,6 +815,29 @@ _ExportWorkerOutput _runExportWorker(
       r = ((r - 0.5) * contrastFactor + 0.5).clamp(0.0, 1.0);
       g = ((g - 0.5) * contrastFactor + 0.5).clamp(0.0, 1.0);
       b = ((b - 0.5) * contrastFactor + 0.5).clamp(0.0, 1.0);
+
+      if (fxDehaze.abs() > 0.004) {
+        if (fxDehaze > 0.0) {
+          final amt = fxDehaze * 0.55;
+          final minCh = math.min(r, math.min(g, b));
+          final denom = math.max(0.45, 1.0 - amt * 0.34);
+          r = ((r - amt * 0.24 * minCh) / denom).clamp(0.0, 1.0);
+          g = ((g - amt * 0.24 * minCh) / denom).clamp(0.0, 1.0);
+          b = ((b - amt * 0.24 * minCh) / denom).clamp(0.0, 1.0);
+          final lD = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          final satBoost = 1.0 + fxDehaze * 0.25;
+          r = (lD + (r - lD) * satBoost).clamp(0.0, 1.0);
+          g = (lD + (g - lD) * satBoost).clamp(0.0, 1.0);
+          b = (lD + (b - lD) * satBoost).clamp(0.0, 1.0);
+        } else {
+          final fog = -fxDehaze * 0.48;
+          final fL = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          final blend = (fog * (0.45 + 0.55 * (1.0 - fL))).clamp(0.0, 1.0);
+          r = r + (0.84 - r) * blend;
+          g = g + (0.87 - g) * blend;
+          b = b + (0.91 - b) * blend;
+        }
+      }
 
       r = (masterLut[(r * 255).round()] / 255.0 + _sampleBias(r, redBias))
           .clamp(0.0, 1.0);
@@ -764,6 +894,46 @@ _ExportWorkerOutput _runExportWorker(
         r = (r + (pr.clamp(0.0, 1.0) - r) * presetInt).clamp(0.0, 1.0);
         g = (g + (pg.clamp(0.0, 1.0) - g) * presetInt).clamp(0.0, 1.0);
         b = (b + (pb.clamp(0.0, 1.0) - b) * presetInt).clamp(0.0, 1.0);
+      }
+
+      if (fxGlow > 0.004) {
+        r = (1.0 - (1.0 - r) * (1.0 - bloomR)).clamp(0.0, 1.0);
+        g = (1.0 - (1.0 - g) * (1.0 - bloomG)).clamp(0.0, 1.0);
+        b = (1.0 - (1.0 - b) * (1.0 - bloomB)).clamp(0.0, 1.0);
+      }
+
+      if (fxVignette.abs() > 0.004) {
+        final vdx = (uNorm - 0.5) * 1.15;
+        final vdy = vNorm - 0.5;
+        final vDist = math.sqrt(vdx * vdx + vdy * vdy);
+        final vt = ((vDist - 0.20) / 0.62).clamp(0.0, 1.0);
+        final vr = vt * vt * (3.0 - 2.0 * vt);
+        if (fxVignette < 0.0) {
+          final dark = math.max(0.08, 1.0 + fxVignette * 0.92);
+          final mul = 1.0 + (dark - 1.0) * vr;
+          r = (r * mul).clamp(0.0, 1.0);
+          g = (g * mul).clamp(0.0, 1.0);
+          b = (b * mul).clamp(0.0, 1.0);
+        } else {
+          final mixW = (vr * fxVignette * 0.70).clamp(0.0, 1.0);
+          r = r + (1.0 - r) * mixW;
+          g = g + (1.0 - g) * mixW;
+          b = b + (1.0 - b) * mixW;
+        }
+      }
+
+      if (fxGrain > 0.004) {
+        final s1 = math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+        final s2 = math.sin((x + 19.31) * 39.346 + (y + 7.17) * 11.135) * 24634.6345;
+        final h1 = s1 - s1.floorToDouble();
+        final h2 = s2 - s2.floorToDouble();
+        final n = (h1 + h2) - 1.0;
+        final gLum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        final midW = 0.25 + 0.75 * (1.0 - (gLum * 2.0 - 1.0).abs());
+        final delta = n * fxGrain * 0.16 * midW;
+        r = (r + delta).clamp(0.0, 1.0);
+        g = (g + delta).clamp(0.0, 1.0);
+        b = (b + delta).clamp(0.0, 1.0);
       }
 
       if (subjectMatte != null) {

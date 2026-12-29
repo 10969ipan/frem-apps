@@ -17,6 +17,7 @@ import '../../../core/widgets/device_asset_thumb.dart';
 import '../../../core/widgets/frem_justified_photo_grid.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 import '../../../core/widgets/preset_details_sheet.dart';
+import 'editor_workspace_screen.dart';
 
 /// Edit tab hub (`edit_frem`) — hosts the Justified Grid of up to 10 recent edits
 /// (with dates + "See More" when > 10), plus ONLY recently-used presets with silent
@@ -37,6 +38,8 @@ class EditHubScreen extends ConsumerWidget {
     WidgetRef ref,
     AssetEntity entity,
   ) async {
+    final siblings = ref.read(deviceGalleryProvider).assets;
+    final idx = siblings.indexWhere((e) => e.id == entity.id);
     final resolved = await ref
         .read(deviceGalleryProvider.notifier)
         .resolveToPhotoAsset(entity);
@@ -45,7 +48,15 @@ class EditHubScreen extends ConsumerWidget {
         .read(photoLibraryProvider.notifier)
         .importDevicePhotoAsStudioCopy(resolved);
     if (context.mounted) {
-      context.push('/editor/${studioCopy.id}');
+      context.push(
+        '/editor/${studioCopy.id}',
+        extra: siblings.length > 1 && idx >= 0
+            ? EditorSwipePayload(
+                deviceEntities: siblings,
+                initialDeviceIndex: idx,
+              )
+            : null,
+      );
     }
   }
 

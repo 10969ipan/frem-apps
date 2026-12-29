@@ -53,13 +53,19 @@ class LiveHistogramOverlay extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'ISO $iso',
-                style: FremTypography.mono(fontSize: 10, color: textColor),
+              Flexible(
+                child: Text(
+                  'ISO $iso',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: FremTypography.mono(fontSize: 9.5, color: textColor),
+                ),
               ),
+              const SizedBox(width: 4),
               Text(
                 aperture,
-                style: FremTypography.mono(fontSize: 10, color: textColor),
+                maxLines: 1,
+                style: FremTypography.mono(fontSize: 9.5, color: textColor),
               ),
             ],
           ),

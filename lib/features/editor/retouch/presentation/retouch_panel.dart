@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/frem_tokens.dart';
 import '../../../../core/engine/edit_history_controller.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/l10n/frem_l10n_ext.dart';
 import '../../../../core/models/edit_config.dart';
 import '../../../../core/widgets/frem_slider.dart';
 
@@ -40,7 +41,7 @@ class _RetouchPanelState extends ConsumerState<RetouchPanel> {
       children: [
         Row(
           children: [
-            Text('Poles Wajah', style: Theme.of(context).textTheme.labelLarge),
+            Text(l10n.trToolRetouch, style: Theme.of(context).textTheme.labelLarge),
             const Spacer(),
             GestureDetector(
               onTap: () => ctrl.update(
@@ -61,7 +62,7 @@ class _RetouchPanelState extends ConsumerState<RetouchPanel> {
             Expanded(
               child: FremSlider(
                 compact: true,
-                label: 'Haluskan Kulit',
+                label: l10n.trSkinSmooth,
                 valueText: '${(r.skinSmooth * 100).round()}%',
                 value: r.skinSmooth,
                 min: 0.0,
@@ -77,7 +78,7 @@ class _RetouchPanelState extends ConsumerState<RetouchPanel> {
             Expanded(
               child: FremSlider(
                 compact: true,
-                label: 'Cerahkan Wajah',
+                label: l10n.trFaceBrighten,
                 valueText: '${(r.faceBrighten * 100).round()}%',
                 value: r.faceBrighten,
                 min: 0.0,
@@ -97,7 +98,7 @@ class _RetouchPanelState extends ConsumerState<RetouchPanel> {
             Expanded(
               child: FremSlider(
                 compact: true,
-                label: 'Rona Hangat',
+                label: l10n.trWarmGlow,
                 valueText: '${(r.warmGlow * 100).round()}%',
                 value: r.warmGlow,
                 min: 0.0,
@@ -113,7 +114,7 @@ class _RetouchPanelState extends ConsumerState<RetouchPanel> {
             Expanded(
               child: FremSlider(
                 compact: true,
-                label: 'Haluskan Bayangan',
+                label: l10n.trSoftenShadows,
                 valueText: '${(r.softenShadows * 100).round()}%',
                 value: r.softenShadows,
                 min: 0.0,

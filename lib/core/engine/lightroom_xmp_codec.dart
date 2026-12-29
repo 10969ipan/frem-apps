@@ -40,7 +40,11 @@ abstract final class LightroomXmpPresetCodec {
 
     final l = config.light;
     final c = config.color;
+    final fx = config.effects;
+    final det = config.detail;
     final lens = config.lens;
+    final combinedVignette =
+        (lens.vignetteCorrection + fx.vignette).clamp(-100.0, 100.0);
     final isMono = config.preset.resolvedShaderIndex == 2 ||
         config.preset.resolvedShaderIndex == 15 ||
         config.preset.resolvedShaderIndex == 16;
@@ -86,14 +90,22 @@ abstract final class LightroomXmpPresetCodec {
     crs:Tint="${c.tint.round()}"
     crs:Saturation="${c.saturation.round()}"
     crs:Vibrance="${c.vibrance.round()}"
+    crs:Texture="${fx.texture.round()}"
+    crs:Clarity2012="${fx.clarity.round()}"
+    crs:Dehaze="${fx.dehaze.round()}"
+    crs:GrainAmount="${fx.grain.round()}"
+    crs:Sharpness="${det.sharpen.round()}"
+    crs:LuminanceSmoothing="${det.noiseReduction.round()}"
+    crs:ColorNoiseReduction="${det.colorNoiseReduction.round()}"
     crs:ConvertToGrayscale="${isMono ? 'True' : 'False'}"
-    crs:PostCropVignetteAmount="${lens.vignetteCorrection.round()}"
+    crs:PostCropVignetteAmount="${combinedVignette.round()}"
     crs:LensProfileEnable="${lens.lensDistortionEnabled ? 1 : 0}"
     crs:AutoLateralCA="${lens.chromaticAberrationFix ? 1 : 0}"
 ${hslAttrs.toString().trimRight()}
     frem:PresetId="${_escapeXml(preset.id)}"
     frem:ShaderIndex="${preset.shaderIndex}"
-    frem:PresetIntensity="${config.preset.intensity.toStringAsFixed(2)}">
+    frem:PresetIntensity="${config.preset.intensity.toStringAsFixed(2)}"
+    frem:Glow="${fx.glow.round()}">
    <crs:Name>
     <rdf:Alt>
      <rdf:li xml:lang="x-default">$safeName</rdf:li>
@@ -218,11 +230,25 @@ $curveItems
         vibrance: (readNum('crs:Vibrance') ?? 0.0).clamp(-100.0, 100.0),
         hsl: hsl,
       ),
+      effects: EffectsAdjustment(
+        texture: (readNum('crs:Texture') ?? 0.0).clamp(-100.0, 100.0),
+        clarity: (readNum('crs:Clarity2012') ?? 0.0).clamp(-100.0, 100.0),
+        dehaze: (readNum('crs:Dehaze') ?? 0.0).clamp(-100.0, 100.0),
+        vignette:
+            (readNum('crs:PostCropVignetteAmount') ?? 0.0).clamp(-100.0, 100.0),
+        grain: (readNum('crs:GrainAmount') ?? 0.0).clamp(0.0, 100.0),
+        glow: (readNum('frem:Glow') ?? 0.0).clamp(0.0, 100.0),
+      ),
+      detail: DetailAdjustment(
+        sharpen: (readNum('crs:Sharpness') ?? 0.0).clamp(0.0, 100.0),
+        noiseReduction:
+            (readNum('crs:LuminanceSmoothing') ?? 0.0).clamp(0.0, 100.0),
+        colorNoiseReduction:
+            (readNum('crs:ColorNoiseReduction') ?? 0.0).clamp(0.0, 100.0),
+      ),
       lens: LensAdjustment(
         horizonDegrees: (readNum('crs:CropAngle') ?? 0.0).clamp(-15.0, 15.0),
         lensDistortionEnabled: (readNum('crs:LensProfileEnable') ?? 0) >= 0.5,
-        vignetteCorrection:
-            (readNum('crs:PostCropVignetteAmount') ?? 0.0).clamp(-100.0, 100.0),
         chromaticAberrationFix: (readNum('crs:AutoLateralCA') ?? 0) >= 0.5,
       ),
       preset: PresetAdjustment(

@@ -6,6 +6,8 @@ class EditConfig {
   const EditConfig({
     this.light = const LightAdjustment(),
     this.color = const ColorAdjustment(),
+    this.effects = const EffectsAdjustment(),
+    this.detail = const DetailAdjustment(),
     this.lens = const LensAdjustment(),
     this.crop = const CropAdjustment(),
     this.retouch = const RetouchAdjustment(),
@@ -32,6 +34,8 @@ class EditConfig {
 
   final LightAdjustment light;
   final ColorAdjustment color;
+  final EffectsAdjustment effects;
+  final DetailAdjustment detail;
   final LensAdjustment lens;
   final CropAdjustment crop;
   final RetouchAdjustment retouch;
@@ -43,6 +47,8 @@ class EditConfig {
   EditConfig copyWith({
     LightAdjustment? light,
     ColorAdjustment? color,
+    EffectsAdjustment? effects,
+    DetailAdjustment? detail,
     LensAdjustment? lens,
     CropAdjustment? crop,
     RetouchAdjustment? retouch,
@@ -54,6 +60,8 @@ class EditConfig {
     return EditConfig(
       light: light ?? this.light,
       color: color ?? this.color,
+      effects: effects ?? this.effects,
+      detail: detail ?? this.detail,
       lens: lens ?? this.lens,
       crop: crop ?? this.crop,
       retouch: retouch ?? this.retouch,
@@ -67,6 +75,8 @@ class EditConfig {
   Map<String, dynamic> toJson() => {
         'light': light.toJson(),
         'color': color.toJson(),
+        'effects': effects.toJson(),
+        'detail': detail.toJson(),
         'lens': lens.toJson(),
         'crop': crop.toJson(),
         'retouch': retouch.toJson(),
@@ -84,6 +94,12 @@ class EditConfig {
       color: json['color'] is Map<String, dynamic>
           ? ColorAdjustment.fromJson(json['color'] as Map<String, dynamic>)
           : const ColorAdjustment(),
+      effects: json['effects'] is Map<String, dynamic>
+          ? EffectsAdjustment.fromJson(json['effects'] as Map<String, dynamic>)
+          : const EffectsAdjustment(),
+      detail: json['detail'] is Map<String, dynamic>
+          ? DetailAdjustment.fromJson(json['detail'] as Map<String, dynamic>)
+          : const DetailAdjustment(),
       lens: json['lens'] is Map<String, dynamic>
           ? LensAdjustment.fromJson(json['lens'] as Map<String, dynamic>)
           : const LensAdjustment(),
@@ -335,6 +351,131 @@ class ColorAdjustment {
       saturation: (json['saturation'] as num?)?.toDouble() ?? 0.0,
       vibrance: (json['vibrance'] as num?)?.toDouble() ?? 0.0,
       hsl: hslMap,
+    );
+  }
+}
+
+class EffectsAdjustment {
+  const EffectsAdjustment({
+    this.texture = 0.0,
+    this.clarity = 0.0,
+    this.dehaze = 0.0,
+    this.vignette = 0.0,
+    this.grain = 0.0,
+    this.glow = 0.0,
+  });
+
+  /// Fine micro-contrast & surface texture (`-100..+100`).
+  final double texture;
+
+  /// Midtone local contrast (`-100..+100`).
+  final double clarity;
+
+  /// Atmospheric haze removal (+) or soft mist/fog (-) (`-100..+100`).
+  final double dehaze;
+
+  /// Creative edge vignette (`-100` darkens corners, `+100` brightens corners).
+  final double vignette;
+
+  /// Organic film grain (`0..100`).
+  final double grain;
+
+  /// Luminous highlight bloom / halation glow ("Sinar") (`0..100`).
+  final double glow;
+
+  bool get isActive =>
+      texture.abs() > 0.1 ||
+      clarity.abs() > 0.1 ||
+      dehaze.abs() > 0.1 ||
+      vignette.abs() > 0.1 ||
+      grain > 0.1 ||
+      glow > 0.1;
+
+  EffectsAdjustment copyWith({
+    double? texture,
+    double? clarity,
+    double? dehaze,
+    double? vignette,
+    double? grain,
+    double? glow,
+  }) {
+    return EffectsAdjustment(
+      texture: texture ?? this.texture,
+      clarity: clarity ?? this.clarity,
+      dehaze: dehaze ?? this.dehaze,
+      vignette: vignette ?? this.vignette,
+      grain: grain ?? this.grain,
+      glow: glow ?? this.glow,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'texture': texture,
+        'clarity': clarity,
+        'dehaze': dehaze,
+        'vignette': vignette,
+        'grain': grain,
+        'glow': glow,
+      };
+
+  factory EffectsAdjustment.fromJson(Map<String, dynamic> json) {
+    return EffectsAdjustment(
+      texture: (json['texture'] as num?)?.toDouble().clamp(-100.0, 100.0) ?? 0.0,
+      clarity: (json['clarity'] as num?)?.toDouble().clamp(-100.0, 100.0) ?? 0.0,
+      dehaze: (json['dehaze'] as num?)?.toDouble().clamp(-100.0, 100.0) ?? 0.0,
+      vignette:
+          (json['vignette'] as num?)?.toDouble().clamp(-100.0, 100.0) ?? 0.0,
+      grain: (json['grain'] as num?)?.toDouble().clamp(0.0, 100.0) ?? 0.0,
+      glow: (json['glow'] as num?)?.toDouble().clamp(0.0, 100.0) ?? 0.0,
+    );
+  }
+}
+
+class DetailAdjustment {
+  const DetailAdjustment({
+    this.sharpen = 0.0,
+    this.noiseReduction = 0.0,
+    this.colorNoiseReduction = 0.0,
+  });
+
+  /// Edge sharpening / unsharp mask (`0..100`).
+  final double sharpen;
+
+  /// Edge-preserving luminance noise reduction (`0..100`).
+  final double noiseReduction;
+
+  /// Chroma-only color speckle noise reduction (`0..100`).
+  final double colorNoiseReduction;
+
+  bool get isActive =>
+      sharpen > 0.1 || noiseReduction > 0.1 || colorNoiseReduction > 0.1;
+
+  DetailAdjustment copyWith({
+    double? sharpen,
+    double? noiseReduction,
+    double? colorNoiseReduction,
+  }) {
+    return DetailAdjustment(
+      sharpen: sharpen ?? this.sharpen,
+      noiseReduction: noiseReduction ?? this.noiseReduction,
+      colorNoiseReduction: colorNoiseReduction ?? this.colorNoiseReduction,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'sharpen': sharpen,
+        'noiseReduction': noiseReduction,
+        'colorNoiseReduction': colorNoiseReduction,
+      };
+
+  factory DetailAdjustment.fromJson(Map<String, dynamic> json) {
+    return DetailAdjustment(
+      sharpen: (json['sharpen'] as num?)?.toDouble().clamp(0.0, 100.0) ?? 0.0,
+      noiseReduction:
+          (json['noiseReduction'] as num?)?.toDouble().clamp(0.0, 100.0) ?? 0.0,
+      colorNoiseReduction:
+          (json['colorNoiseReduction'] as num?)?.toDouble().clamp(0.0, 100.0) ??
+              0.0,
     );
   }
 }

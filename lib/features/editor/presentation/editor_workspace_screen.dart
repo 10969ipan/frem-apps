@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:photo_manager/photo_manager.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
@@ -18,13 +20,17 @@ import '../../../core/l10n/frem_l10n_ext.dart';
 import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/app_preferences_provider.dart';
+import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/services/share_service.dart';
+import '../../../core/widgets/device_asset_thumb.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 import '../background_removal/presentation/background_removal_panel.dart';
 import '../color_hsl/presentation/color_hsl_panel.dart';
 import '../crop/presentation/crop_overlay.dart';
 import '../crop/presentation/crop_panel.dart';
+import '../detail/presentation/detail_panel.dart';
+import '../effects/presentation/effects_panel.dart';
 import '../lens_raw/presentation/lens_raw_panel.dart';
 import '../light_curve/presentation/light_curve_panel.dart';
 import '../masking/presentation/masking_panel.dart';
@@ -32,20 +38,53 @@ import '../presets/presentation/presets_panel.dart';
 import '../retouch/presentation/retouch_panel.dart';
 import '../widgets/live_histogram_overlay.dart';
 
-enum EditorToolTab { light, color, crop, retouch, masking, lens, presets }
+enum EditorToolTab {
+  light,
+  color,
+  effects,
+  detail,
+  crop,
+  retouch,
+  masking,
+  lens,
+  presets,
+}
 
-/// Focused Edge-to-Edge Studio Editor (`workspace_editor_utama` & `workspace_editor_mode_terang`).
+/// Optional sibling photo list passed via GoRouter `extra` so opening a photo
+/// from the Device Gallery allows swiping left/right across the whole album.
+class EditorSwipePayload {
+  const EditorSwipePayload({
+    this.deviceEntities = const <AssetEntity>[],
+    this.initialDeviceIndex = 0,
+  });
+
+  final List<AssetEntity> deviceEntities;
+  final int initialDeviceIndex;
+}
+
+class _EditorPhotoSlot {
+  _EditorPhotoSlot({this.studioPhotoId, this.deviceEntity});
+
+  String? studioPhotoId;
+  final AssetEntity? deviceEntity;
+  PhotoAsset? resolvedTransientPhoto;
+}
+
+/// Focused Edge-to-Edge Studio Editor with horizontal swipe photo switching,
+/// Pro Effects (`Efek`), Pro Detail (`Detail`), and 60 fps GPU shader preview.
 class EditorWorkspaceScreen extends ConsumerStatefulWidget {
   const EditorWorkspaceScreen({
     required this.photoId,
     this.initialTab,
     this.autoLight = false,
+    this.swipePayload,
     super.key,
   });
 
   final String photoId;
   final String? initialTab;
   final bool autoLight;
+  final EditorSwipePayload? swipePayload;
 
   @override
   ConsumerState<EditorWorkspaceScreen> createState() =>
@@ -54,6 +93,10 @@ class EditorWorkspaceScreen extends ConsumerStatefulWidget {
 
 class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   late EditorToolTab _activeTab;
+  late List<_EditorPhotoSlot> _slots;
+  late int _currentIndex;
+  late final PageController _pageController;
+
   bool _showBackgroundRemoval = false;
   bool _showHistogram = true;
   bool _draggingHorizon = false;
@@ -61,6 +104,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   bool _brushModeActive = false;
   bool _brushRestoreMode = true;
   double _brushSize = 0.07;
+
+  int _loadGeneration = 0;
+  bool _loadingPhoto = false;
+  String? _loadedConfigJson;
 
   DecodedPhotoProxy? _proxy;
   Uint8List? _baseSubjectMatte;
@@ -78,51 +125,177 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     _activeTab = switch (widget.initialTab) {
       'light' => EditorToolTab.light,
       'color' => EditorToolTab.color,
+      'effects' => EditorToolTab.effects,
+      'detail' => EditorToolTab.detail,
       'crop' => EditorToolTab.crop,
       'retouch' => EditorToolTab.retouch,
       'masking' => EditorToolTab.masking,
       'lens' => EditorToolTab.lens,
       _ => EditorToolTab.presets,
     };
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initSession());
+
+    _buildSessionSlots();
+    _pageController = PageController(initialPage: _currentIndex);
+
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _loadSlotAt(_currentIndex, applyInitialAutoLight: widget.autoLight),
+    );
+  }
+
+  void _buildSessionSlots() {
+    final payload = widget.swipePayload;
+    if (payload != null && payload.deviceEntities.isNotEmpty) {
+      final initIdx = payload.initialDeviceIndex.clamp(
+        0,
+        payload.deviceEntities.length - 1,
+      );
+      _slots = [
+        for (var i = 0; i < payload.deviceEntities.length; i++)
+          _EditorPhotoSlot(
+            studioPhotoId: i == initIdx ? widget.photoId : null,
+            deviceEntity: payload.deviceEntities[i],
+          ),
+      ];
+      _currentIndex = initIdx;
+      return;
+    }
+
+    final studioPhotos = ref.read(photoLibraryProvider).photos;
+    if (studioPhotos.isEmpty) {
+      _slots = [_EditorPhotoSlot(studioPhotoId: widget.photoId)];
+      _currentIndex = 0;
+      return;
+    }
+
+    _slots = [
+      for (final p in studioPhotos) _EditorPhotoSlot(studioPhotoId: p.id),
+    ];
+    final idx = _slots.indexWhere((s) => s.studioPhotoId == widget.photoId);
+    if (idx >= 0) {
+      _currentIndex = idx;
+    } else {
+      _slots.insert(0, _EditorPhotoSlot(studioPhotoId: widget.photoId));
+      _currentIndex = 0;
+    }
   }
 
   @override
   void dispose() {
+    _pageController.dispose();
     _subjectMaskImage?.dispose();
     super.dispose();
   }
 
-  Future<void> _initSession() async {
+  _EditorPhotoSlot get _currentSlot =>
+      _slots[_currentIndex.clamp(0, _slots.length - 1)];
+
+  PhotoAsset? _resolveSlotPhoto(
+    _EditorPhotoSlot slot,
+    PhotoLibraryState library,
+  ) {
+    if (slot.studioPhotoId != null) {
+      return library.photoById(slot.studioPhotoId!) ??
+          slot.resolvedTransientPhoto;
+    }
+    return slot.resolvedTransientPhoto;
+  }
+
+  bool _isCurrentConfigModified() {
+    final current = ref.read(editHistoryProvider).current;
+    final currentJson = jsonEncode(current.toJson());
+    return _loadedConfigJson != null && currentJson != _loadedConfigJson;
+  }
+
+  Future<void> _loadSlotAt(
+    int index, {
+    bool applyInitialAutoLight = false,
+  }) async {
+    if (index < 0 || index >= _slots.length) return;
+    final gen = ++_loadGeneration;
+    final slot = _slots[index];
+
+    // Clear GPU proxy BEFORE loader evicts previous ui.Image (entry-level RAM safety)
+    final oldMask = _subjectMaskImage;
+    setState(() {
+      _loadingPhoto = true;
+      _proxy = null;
+      _baseSubjectMatte = null;
+      _subjectMaskImage = null;
+      _lastRenderedStrokeCount = -1;
+      _lastHistConfig = null;
+      _cachedHistogram = HistogramData.empty;
+      _showBackgroundRemoval = false;
+      _brushModeActive = false;
+    });
+    oldMask?.dispose();
+
     final library = ref.read(photoLibraryProvider);
-    final photo = library.photoById(widget.photoId);
-    if (photo == null) return;
-    final savedConfig = library.configFor(photo.id);
-    ref.read(editHistoryProvider.notifier).loadSession(photo.id, savedConfig);
+    PhotoAsset? photo = _resolveSlotPhoto(slot, library);
+    EditConfig initialConfig;
+
+    if (slot.studioPhotoId != null && photo != null) {
+      initialConfig = library.configFor(photo.id);
+    } else if (slot.deviceEntity != null) {
+      photo = await ref
+          .read(deviceGalleryProvider.notifier)
+          .resolveToPhotoAsset(slot.deviceEntity!);
+      if (!mounted || gen != _loadGeneration) return;
+      slot.resolvedTransientPhoto = photo;
+      initialConfig = const EditConfig(
+        preset: PresetAdjustment(presetId: 'natural', intensity: 1.0),
+      );
+    } else {
+      if (mounted && gen == _loadGeneration) {
+        setState(() => _loadingPhoto = false);
+      }
+      return;
+    }
+
+    if (photo == null || !mounted || gen != _loadGeneration) {
+      if (mounted && gen == _loadGeneration) {
+        setState(() => _loadingPhoto = false);
+      }
+      return;
+    }
+
+    _loadedConfigJson = jsonEncode(initialConfig.toJson());
+    ref.read(editHistoryProvider.notifier).loadSession(photo.id, initialConfig);
 
     try {
       final proxy = await ref.read(photoProxyLoaderProvider).load(photo);
-      if (!mounted) return;
+      if (!mounted || gen != _loadGeneration) return;
       final baseMatte = SubjectMaskEngine.computeBaseMatte(proxy.maskProxyRgba);
       setState(() {
         _proxy = proxy;
         _baseSubjectMatte = baseMatte;
         _lastHistConfig = null;
+        _loadingPhoto = false;
       });
-      await _rebuildMaskTexture(savedConfig.backgroundRemoval.brushStrokes);
-      if (widget.autoLight && mounted) {
+      await _rebuildMaskTexture(
+        initialConfig.backgroundRemoval.brushStrokes,
+        generation: gen,
+      );
+      if (applyInitialAutoLight && mounted && gen == _loadGeneration) {
         _runAutoLight();
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted && gen == _loadGeneration) {
+        setState(() => _loadingPhoto = false);
+      }
+    }
   }
 
-  Future<void> _rebuildMaskTexture(List<MaskBrushStroke> strokes) async {
+  Future<void> _rebuildMaskTexture(
+    List<MaskBrushStroke> strokes, {
+    int? generation,
+  }) async {
     final base = _baseSubjectMatte;
     if (base == null) return;
+    final gen = generation ?? _loadGeneration;
     _lastRenderedStrokeCount = strokes.length;
     final composed = SubjectMaskEngine.applyBrushStrokes(base, strokes);
     final nextImage = await SubjectMaskEngine.matteToUiImage(composed);
-    if (!mounted) {
+    if (!mounted || gen != _loadGeneration) {
       nextImage.dispose();
       return;
     }
@@ -156,14 +329,95 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     _rebuildMaskTexture(nextStrokes);
   }
 
-  void _syncToLibrary() {
+  /// Saves edits on the active slot. If the user swiped to a transient Device Gallery
+  /// photo and actually edited it, promotes it into an independent Studio copy.
+  void _syncToLibrary({bool onlyIfModified = false}) {
+    final slot = _currentSlot;
     final prefs = ref.read(appPreferencesProvider);
     final history = ref.read(editHistoryProvider);
-    ref.read(photoLibraryProvider.notifier).savePhotoConfig(
-          widget.photoId,
-          history.current,
-          persist: prefs.autoSaveEditHistory,
+    final modified = _isCurrentConfigModified();
+
+    if (slot.studioPhotoId != null) {
+      if (onlyIfModified && !modified) return;
+      ref.read(photoLibraryProvider.notifier).savePhotoConfig(
+            slot.studioPhotoId!,
+            history.current,
+            persist: prefs.autoSaveEditHistory,
+          );
+      _loadedConfigJson = jsonEncode(history.current.toJson());
+      return;
+    }
+
+    if (modified && slot.resolvedTransientPhoto != null) {
+      final transient = slot.resolvedTransientPhoto!;
+      final cfgSnapshot = history.current;
+      ref
+          .read(photoLibraryProvider.notifier)
+          .importDevicePhotoAsStudioCopy(transient, initialConfig: cfgSnapshot)
+          .then((studioCopy) {
+        slot.studioPhotoId = studioCopy.id;
+      });
+      _loadedConfigJson = jsonEncode(cfgSnapshot.toJson());
+    }
+  }
+
+  /// Guarantees the active photo exists as a Studio copy before Share or Export.
+  Future<PhotoAsset?> _ensureActivePhotoInStudio() async {
+    final slot = _currentSlot;
+    final library = ref.read(photoLibraryProvider);
+    final history = ref.read(editHistoryProvider);
+    final prefs = ref.read(appPreferencesProvider);
+
+    if (slot.studioPhotoId != null) {
+      ref.read(photoLibraryProvider.notifier).savePhotoConfig(
+            slot.studioPhotoId!,
+            history.current,
+            persist: prefs.autoSaveEditHistory,
+          );
+      _loadedConfigJson = jsonEncode(history.current.toJson());
+      return ref.read(photoLibraryProvider).photoById(slot.studioPhotoId!);
+    }
+
+    PhotoAsset? source = slot.resolvedTransientPhoto;
+    if (source == null && slot.deviceEntity != null) {
+      source = await ref
+          .read(deviceGalleryProvider.notifier)
+          .resolveToPhotoAsset(slot.deviceEntity!);
+      slot.resolvedTransientPhoto = source;
+    }
+    if (source == null) return library.photoById(widget.photoId);
+
+    final studioCopy = await ref
+        .read(photoLibraryProvider.notifier)
+        .importDevicePhotoAsStudioCopy(
+          source,
+          initialConfig: history.current,
         );
+    slot.studioPhotoId = studioCopy.id;
+    _loadedConfigJson = jsonEncode(history.current.toJson());
+    return studioCopy;
+  }
+
+  void _onPageChanged(int nextIndex) {
+    if (nextIndex == _currentIndex ||
+        nextIndex < 0 ||
+        nextIndex >= _slots.length) {
+      return;
+    }
+    _syncToLibrary(onlyIfModified: true);
+    setState(() => _currentIndex = nextIndex);
+    _loadSlotAt(nextIndex);
+  }
+
+  void _animateToPage(int target) {
+    if (target < 0 || target >= _slots.length || target == _currentIndex) {
+      return;
+    }
+    _pageController.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _runAutoLight() {
@@ -202,14 +456,16 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     final history = ref.watch(editHistoryProvider);
     final historyCtrl = ref.read(editHistoryProvider.notifier);
     final library = ref.watch(photoLibraryProvider);
-    final photo = library.photoById(widget.photoId);
-    if (photo == null) {
+    final currentSlot = _currentSlot;
+    final photo = _resolveSlotPhoto(currentSlot, library);
+
+    if (photo == null && !_loadingPhoto && currentSlot.deviceEntity == null) {
       return Scaffold(
         appBar: AppBar(title: const FremLogo(height: 18)),
         body: Center(
           child: FilledButton(
             onPressed: () => context.go('/home'),
-            child: const Text('Kembali ke Beranda'),
+            child: Text(l10n.trBackHome),
           ),
         ),
       );
@@ -230,18 +486,23 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       _lastHistConfig = history.current;
     }
 
-    final brushPaintingActive =
-        _activeTab == EditorToolTab.masking && _showBackgroundRemoval && _brushModeActive;
+    final brushPaintingActive = _activeTab == EditorToolTab.masking &&
+        _showBackgroundRemoval &&
+        _brushModeActive;
+    final canSwipePhotos = _slots.length > 1 &&
+        _activeTab != EditorToolTab.crop &&
+        !brushPaintingActive &&
+        !_draggingHorizon;
 
     return PopScope(
-      onPopInvokedWithResult: (_, _) => _syncToLibrary(),
+      onPopInvokedWithResult: (_, _) => _syncToLibrary(onlyIfModified: true),
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.arrow_back_rounded, size: 20),
             onPressed: () {
-              _syncToLibrary();
+              _syncToLibrary(onlyIfModified: true);
               context.pop();
             },
           ),
@@ -250,7 +511,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const FremLogo(height: 18),
-              if (photo.isRaw) ...[
+              if (photo?.isRaw == true) ...[
                 const SizedBox(width: 6),
                 Container(
                   padding:
@@ -289,7 +550,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
               onPressed: history.canRedo ? historyCtrl.redo : null,
             ),
             IconButton(
-              tooltip: 'Live Histogram',
+              tooltip: 'Histogram',
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
@@ -312,22 +573,24 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
               onPressed: () => setState(() => _showHistogram = !_showHistogram),
             ),
             IconButton(
-              tooltip: 'Bagikan',
+              tooltip: l10n.trShare,
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               icon: const Icon(Icons.share_outlined, size: 18),
-              onPressed: () {
-                _syncToLibrary();
+              onPressed: () async {
+                final ready = await _ensureActivePhotoInStudio();
+                if (ready == null || !context.mounted) return;
                 FremShareService.showPhotoShareSheet(
                   context: context,
-                  photo: photo,
-                  config: history.current,
+                  photo: ready,
+                  config: ref.read(editHistoryProvider).current,
                 );
               },
             ),
             Padding(
-              padding: const EdgeInsets.only(left: 4, right: FremSpacing.gutterSm),
+              padding:
+                  const EdgeInsets.only(left: 4, right: FremSpacing.gutterSm),
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
@@ -337,9 +600,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                   minimumSize: const Size(0, 32),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                onPressed: () {
-                  _syncToLibrary();
-                  context.push('/export/${photo.id}');
+                onPressed: () async {
+                  final ready = await _ensureActivePhotoInStudio();
+                  if (ready == null || !context.mounted) return;
+                  context.push('/export/${ready.id}');
                 },
                 icon: const Icon(Icons.upload_rounded, size: 14),
                 label: Text(l10n.exportAction),
@@ -356,45 +620,68 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    FremGpuPhotoView(
-                      image: _proxy?.previewImage,
-                      subjectMaskImage: _subjectMaskImage,
-                      config: history.current,
-                      borderRadius: FremRadius.lg,
-                      applyCrop: _activeTab != EditorToolTab.crop,
-                      gridMode: _gridMode,
-                      showHorizonGrid: _draggingHorizon,
-                      brushActive: brushPaintingActive,
-                      brushSizeNormalized: _brushSize,
-                      onBrushStroke: _handleBrushStroke,
-                      overlay: _activeTab == EditorToolTab.crop &&
-                              _proxy?.previewImage != null
-                          ? CropOverlay(
-                              crop: history.current.crop,
-                              imageAspect: (() {
-                                final img = _proxy!.previewImage;
-                                final odd =
-                                    (history.current.crop.quarterTurns % 2) ==
-                                        1;
-                                final w = odd ? img.height : img.width;
-                                final h = odd ? img.width : img.height;
-                                return w / (h > 0 ? h : 1);
-                              })(),
-                              onDragStart: () =>
-                                  _cropDragStart = history.current,
-                              onDragEnd: () {
-                                if (_cropDragStart != null) {
-                                  historyCtrl
-                                      .pushUndoSnapshot(_cropDragStart!);
-                                  _cropDragStart = null;
-                                }
-                              },
-                              onChanged: (nextCrop) => historyCtrl.preview(
-                                history.current.copyWith(crop: nextCrop),
-                              ),
-                            )
-                          : null,
+                    PageView.builder(
+                      controller: _pageController,
+                      physics: canSwipePhotos
+                          ? const BouncingScrollPhysics()
+                          : const NeverScrollableScrollPhysics(),
+                      itemCount: _slots.length,
+                      onPageChanged: _onPageChanged,
+                      itemBuilder: (context, index) {
+                        final slot = _slots[index];
+                        final isActive = index == _currentIndex;
+
+                        if (isActive && _proxy?.previewImage != null) {
+                          return FremGpuPhotoView(
+                            image: _proxy!.previewImage,
+                            subjectMaskImage: _subjectMaskImage,
+                            config: history.current,
+                            borderRadius: FremRadius.lg,
+                            applyCrop: _activeTab != EditorToolTab.crop,
+                            gridMode: _gridMode,
+                            showHorizonGrid: _draggingHorizon,
+                            brushActive: brushPaintingActive,
+                            brushSizeNormalized: _brushSize,
+                            onBrushStroke: _handleBrushStroke,
+                            overlay: _activeTab == EditorToolTab.crop
+                                ? CropOverlay(
+                                    crop: history.current.crop,
+                                    imageAspect: (() {
+                                      final img = _proxy!.previewImage;
+                                      final odd =
+                                          (history.current.crop.quarterTurns %
+                                                  2) ==
+                                              1;
+                                      final w = odd ? img.height : img.width;
+                                      final h = odd ? img.width : img.height;
+                                      return w / (h > 0 ? h : 1);
+                                    })(),
+                                    onDragStart: () =>
+                                        _cropDragStart = history.current,
+                                    onDragEnd: () {
+                                      if (_cropDragStart != null) {
+                                        historyCtrl
+                                            .pushUndoSnapshot(_cropDragStart!);
+                                        _cropDragStart = null;
+                                      }
+                                    },
+                                    onChanged: (nextCrop) => historyCtrl.preview(
+                                      history.current.copyWith(crop: nextCrop),
+                                    ),
+                                  )
+                                : null,
+                          );
+                        }
+
+                        // Lightweight placeholder / neighbor slide preview during swipe
+                        return _SwipePlaceholderPhoto(
+                          slot: slot,
+                          library: library,
+                          isLoadingActive: isActive && _loadingPhoto,
+                        );
+                      },
                     ),
+
                     if (brushPaintingActive)
                       Positioned(
                         top: 8,
@@ -407,7 +694,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           decoration: BoxDecoration(
                             color: const Color(0xFF0C0E16)
                                 .withValues(alpha: 0.82),
-                            borderRadius: BorderRadius.circular(FremRadius.full),
+                            borderRadius:
+                                BorderRadius.circular(FremRadius.full),
                             border: Border.all(color: scheme.primary),
                           ),
                           child: Row(
@@ -434,7 +722,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           ),
                         ),
                       ),
-                    if (_showHistogram)
+                    if (_showHistogram && photo != null)
                       Positioned(
                         top: 8,
                         right: 8,
@@ -444,6 +732,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           aperture: photo.aperture,
                         ),
                       ),
+
+                    // Bottom-left: Composition Grid toggle
                     Positioned(
                       bottom: 8,
                       left: 8,
@@ -504,6 +794,83 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                         ),
                       ),
                     ),
+
+                    // Bottom-center: Swipe photo switcher pill (visible when > 1 photo)
+                    if (canSwipePhotos)
+                      Positioned(
+                        bottom: 8,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0C0E16)
+                                  .withValues(alpha: 0.78),
+                              borderRadius:
+                                  BorderRadius.circular(FremRadius.full),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.16),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                InkWell(
+                                  borderRadius:
+                                      BorderRadius.circular(FremRadius.full),
+                                  onTap: _currentIndex > 0
+                                      ? () => _animateToPage(_currentIndex - 1)
+                                      : null,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.chevron_left_rounded,
+                                      size: 16,
+                                      color: _currentIndex > 0
+                                          ? Colors.white
+                                          : Colors.white30,
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 4),
+                                  child: Text(
+                                    '${_currentIndex + 1} / ${_slots.length}',
+                                    style: FremTypography.mono(
+                                      fontSize: 10.5,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  borderRadius:
+                                      BorderRadius.circular(FremRadius.full),
+                                  onTap: _currentIndex < _slots.length - 1
+                                      ? () => _animateToPage(_currentIndex + 1)
+                                      : null,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 16,
+                                      color: _currentIndex < _slots.length - 1
+                                          ? Colors.white
+                                          : Colors.white30,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    // Bottom-right: Before / After toggle
                     Positioned(
                       bottom: 8,
                       right: 8,
@@ -527,7 +894,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           decoration: BoxDecoration(
                             color: const Color(0xFF0C0E16)
                                 .withValues(alpha: 0.80),
-                            borderRadius: BorderRadius.circular(FremRadius.full),
+                            borderRadius:
+                                BorderRadius.circular(FremRadius.full),
                             border: Border.all(
                               color: Colors.white.withValues(alpha: 0.16),
                             ),
@@ -583,7 +951,16 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 245),
                       child: SingleChildScrollView(
-                        child: _buildActivePanel(photo),
+                        child: photo != null
+                            ? _buildActivePanel(photo)
+                            : const SizedBox(
+                                height: 120,
+                                child: Center(
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                     const SizedBox(height: FremSpacing.gutterSm),
@@ -606,71 +983,55 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                               icon: Icons.wb_sunny_outlined,
                               label: l10n.tabLight,
                               selected: _activeTab == EditorToolTab.light,
-                              onTap: () => setState(() {
-                                _showBackgroundRemoval = false;
-                                _brushModeActive = false;
-                                _activeTab = EditorToolTab.light;
-                              }),
+                              onTap: () => _selectTab(EditorToolTab.light),
                             ),
                             _ToolTabButton(
                               icon: Icons.palette_outlined,
                               label: l10n.tabColor,
                               selected: _activeTab == EditorToolTab.color,
-                              onTap: () => setState(() {
-                                _showBackgroundRemoval = false;
-                                _brushModeActive = false;
-                                _activeTab = EditorToolTab.color;
-                              }),
+                              onTap: () => _selectTab(EditorToolTab.color),
+                            ),
+                            _ToolTabButton(
+                              icon: Icons.blur_on_rounded,
+                              label: l10n.trTabEffects,
+                              selected: _activeTab == EditorToolTab.effects,
+                              onTap: () => _selectTab(EditorToolTab.effects),
+                            ),
+                            _ToolTabButton(
+                              icon: Icons.details_rounded,
+                              label: l10n.trTabDetail,
+                              selected: _activeTab == EditorToolTab.detail,
+                              onTap: () => _selectTab(EditorToolTab.detail),
                             ),
                             _ToolTabButton(
                               icon: Icons.crop_rounded,
                               label: l10n.trTabCrop,
                               selected: _activeTab == EditorToolTab.crop,
-                              onTap: () => setState(() {
-                                _showBackgroundRemoval = false;
-                                _brushModeActive = false;
-                                _activeTab = EditorToolTab.crop;
-                              }),
+                              onTap: () => _selectTab(EditorToolTab.crop),
                             ),
                             _ToolTabButton(
                               icon: Icons.face_retouching_natural_outlined,
                               label: l10n.trTabRetouch,
                               selected: _activeTab == EditorToolTab.retouch,
-                              onTap: () => setState(() {
-                                _showBackgroundRemoval = false;
-                                _brushModeActive = false;
-                                _activeTab = EditorToolTab.retouch;
-                              }),
+                              onTap: () => _selectTab(EditorToolTab.retouch),
                             ),
                             _ToolTabButton(
                               icon: Icons.layers_outlined,
                               label: l10n.tabMasking,
                               selected: _activeTab == EditorToolTab.masking,
-                              onTap: () => setState(() {
-                                _showBackgroundRemoval = false;
-                                _brushModeActive = false;
-                                _activeTab = EditorToolTab.masking;
-                              }),
+                              onTap: () => _selectTab(EditorToolTab.masking),
                             ),
                             _ToolTabButton(
                               icon: Icons.camera_outlined,
                               label: l10n.tabLens,
                               selected: _activeTab == EditorToolTab.lens,
-                              onTap: () => setState(() {
-                                _showBackgroundRemoval = false;
-                                _brushModeActive = false;
-                                _activeTab = EditorToolTab.lens;
-                              }),
+                              onTap: () => _selectTab(EditorToolTab.lens),
                             ),
                             _ToolTabButton(
                               icon: Icons.style_outlined,
                               label: l10n.tabPreset,
                               selected: _activeTab == EditorToolTab.presets,
-                              onTap: () => setState(() {
-                                _showBackgroundRemoval = false;
-                                _brushModeActive = false;
-                                _activeTab = EditorToolTab.presets;
-                              }),
+                              onTap: () => _selectTab(EditorToolTab.presets),
                             ),
                           ],
                         ),
@@ -684,6 +1045,14 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         ),
       ),
     );
+  }
+
+  void _selectTab(EditorToolTab tab) {
+    setState(() {
+      _showBackgroundRemoval = false;
+      _brushModeActive = false;
+      _activeTab = tab;
+    });
   }
 
   Widget _buildActivePanel(PhotoAsset photo) {
@@ -707,6 +1076,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     return switch (_activeTab) {
       EditorToolTab.light => LightCurvePanel(onAutoLight: _runAutoLight),
       EditorToolTab.color => const ColorHslPanel(),
+      EditorToolTab.effects => const EffectsPanel(),
+      EditorToolTab.detail => const DetailPanel(),
       EditorToolTab.crop => CropPanel(
           photo: photo,
           imageWidth: _proxy?.previewImage.width ?? photo.width,
@@ -737,6 +1108,73 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         ),
       EditorToolTab.presets => PresetsPanel(photo: photo),
     };
+  }
+}
+
+class _SwipePlaceholderPhoto extends StatelessWidget {
+  const _SwipePlaceholderPhoto({
+    required this.slot,
+    required this.library,
+    required this.isLoadingActive,
+  });
+
+  final _EditorPhotoSlot slot;
+  final PhotoLibraryState library;
+  final bool isLoadingActive;
+
+  @override
+  Widget build(BuildContext context) {
+    final studioPhoto =
+        slot.studioPhotoId != null ? library.photoById(slot.studioPhotoId!) : null;
+
+    Widget preview;
+    if (studioPhoto != null) {
+      preview = ClipRRect(
+        borderRadius: BorderRadius.circular(FremRadius.lg),
+        child: FremPhotoThumb(
+          asset: studioPhoto,
+          config: library.configFor(studioPhoto.id),
+          cacheWidth: 720,
+          fit: BoxFit.contain,
+        ),
+      );
+    } else if (slot.deviceEntity != null) {
+      preview = ClipRRect(
+        borderRadius: BorderRadius.circular(FremRadius.lg),
+        child: DeviceAssetThumb(
+          entity: slot.deviceEntity!,
+          thumbSize: 640,
+          fit: BoxFit.contain,
+        ),
+      );
+    } else {
+      preview = const SizedBox.shrink();
+    }
+
+    return Center(
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          preview,
+          if (isLoadingActive)
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0C0E16).withValues(alpha: 0.65),
+                shape: BoxShape.circle,
+              ),
+              child: const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 

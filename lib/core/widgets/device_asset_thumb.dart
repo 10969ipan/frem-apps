@@ -13,6 +13,7 @@ class DeviceAssetThumb extends ConsumerStatefulWidget {
   const DeviceAssetThumb({
     required this.entity,
     this.thumbSize = 240,
+    this.fit = BoxFit.cover,
     this.showRawBadge = true,
     this.showDateLabel = false,
     super.key,
@@ -20,6 +21,7 @@ class DeviceAssetThumb extends ConsumerStatefulWidget {
 
   final AssetEntity entity;
   final int thumbSize;
+  final BoxFit fit;
   final bool showRawBadge;
   final bool showDateLabel;
 
@@ -77,7 +79,7 @@ class _DeviceAssetThumbState extends ConsumerState<DeviceAssetThumb> {
             if (bytes != null)
               Image.memory(
                 bytes,
-                fit: BoxFit.cover,
+                fit: widget.fit,
                 gaplessPlayback: true,
                 filterQuality: FilterQuality.low,
               )

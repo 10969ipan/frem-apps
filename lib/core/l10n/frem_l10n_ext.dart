@@ -24,6 +24,7 @@ extension FremL10nExt on AppLocalizations {
   // Common actions
   String get trImport => _t(id: 'Impor', en: 'Import', ja: 'インポート', zh: '导入', ko: '가져오기');
   String get trExport => _t(id: 'Ekspor', en: 'Export', ja: '書き出し', zh: '导出', ko: '내보내기');
+  String get trShare => _t(id: 'Bagikan', en: 'Share', ja: '共有', zh: '分享', ko: '공유');
   String get trSave => _t(id: 'Simpan', en: 'Save', ja: '保存', zh: '保存', ko: '저장');
   String get trDelete => _t(id: 'Hapus', en: 'Delete', ja: '削除', zh: '删除', ko: '삭제');
   String get trCancel => _t(id: 'Batal', en: 'Cancel', ja: 'キャンセル', zh: '取消', ko: '취소');
@@ -143,8 +144,37 @@ extension FremL10nExt on AppLocalizations {
       );
 
   // Editor & Presets
+  String get trTabEffects => _t(id: 'Efek', en: 'Effects', ja: '効果', zh: '效果', ko: '효과');
+  String get trTabDetail => _t(id: 'Detail', en: 'Detail', ja: 'ディテール', zh: '细节', ko: '세부');
   String get trTabCrop => _t(id: 'Crop', en: 'Crop', ja: '切り抜き', zh: '裁剪', ko: '자르기');
   String get trTabRetouch => _t(id: 'Poles', en: 'Retouch', ja: '美肌', zh: '润饰', ko: '보정');
+  String get trEffectsBasic => _t(id: 'Dasar', en: 'Basic', ja: '基本', zh: '基础', ko: '기본');
+  String get trEffectsAdvanced => _t(id: 'Kompleks', en: 'Advanced', ja: '高度', zh: '进阶', ko: '고급');
+  String get trProControlBadge => _t(id: 'Kontrol Pro', en: 'Pro Controls', ja: 'プロ設定', zh: '专业控制', ko: '프로 제어');
+  String get trTexture => _t(id: 'Tekstur', en: 'Texture', ja: 'テクスチャ', zh: '纹理', ko: '텍스처');
+  String get trClarity => _t(id: 'Kejernihan', en: 'Clarity', ja: '明瞭度', zh: '清晰度', ko: '명료도');
+  String get trDehaze => _t(id: 'Efek Kabut', en: 'Dehaze', ja: 'かすみの除去', zh: '去朦胧', ko: '디헤이즈');
+  String get trVignette => _t(id: 'Vignette', en: 'Vignette', ja: 'ビネット', zh: '暗角', ko: '비네트');
+  String get trGrain => _t(id: 'Grain', en: 'Grain', ja: '粒子', zh: '颗粒', ko: '그레인');
+  String get trGlow => _t(id: 'Sinar', en: 'Glow', ja: 'グロー', zh: '柔光', ko: '글로우');
+  String get trSharpen => _t(id: 'Menajamkan', en: 'Sharpen', ja: 'シャープ', zh: '锐化', ko: '선명하게');
+  String get trNoiseReduction => _t(id: 'Noise', en: 'Noise', ja: 'ノイズ軽減', zh: '减少杂色', ko: '노이즈 감소');
+  String get trColorNoiseReduction => _t(id: 'Noise Warna', en: 'Color Noise', ja: 'カラーノイズ', zh: '减少颜色杂色', ko: '색상 노이즈');
+  String get trSwipePhotosHint => _t(
+        id: 'Geser kiri/kanan untuk ganti foto',
+        en: 'Swipe left/right to switch photo',
+        ja: '左右スワイプで写真を切替',
+        zh: '左右滑动切换照片',
+        ko: '좌우 스와이프로 사진 전환',
+      );
+  String get trPrevPhoto => _t(id: 'Foto Sebelumnya', en: 'Previous Photo', ja: '前の写真', zh: '上一张照片', ko: '이전 사진');
+  String get trNextPhoto => _t(id: 'Foto Berikutnya', en: 'Next Photo', ja: '次の写真', zh: '下一张照片', ko: '다음 사진');
+  String get trBeforeShort => _t(id: 'Asli', en: 'Before', ja: '編集前', zh: '原图', ko: '전');
+  String get trAfterShort => _t(id: 'Hasil', en: 'After', ja: '編集後', zh: '效果', ko: '후');
+  String get trSkinSmooth => _t(id: 'Haluskan Kulit', en: 'Smooth Skin', ja: '美肌スムース', zh: '磨皮', ko: '피부 보정');
+  String get trFaceBrighten => _t(id: 'Cerahkan Wajah', en: 'Brighten Face', ja: '顔を明るく', zh: '面部提亮', ko: '얼굴 밝기');
+  String get trWarmGlow => _t(id: 'Rona Hangat', en: 'Warm Glow', ja: '温かみトーン', zh: '暖色光泽', ko: '따뜻한 윤기');
+  String get trSoftenShadows => _t(id: 'Haluskan Bayangan', en: 'Soften Shadows', ja: '影をやわらげる', zh: '柔化阴影', ko: '그림자 완화');
   String get trCategoryPortrait => _t(id: 'Potret', en: 'Portrait', ja: 'ポートレート', zh: '人像', ko: '인물');
   String get trCategoryCinema => _t(id: 'Sinema', en: 'Cinema', ja: 'シネマ', zh: '电影', ko: '시네마');
   String get trCustomPresets => _t(id: 'Preset Kustom', en: 'Custom Presets', ja: 'カスタムプリセット', zh: '自定义预设', ko: '사용자 프리셋');

@@ -336,6 +336,24 @@ class _FremShaderPainter extends CustomPainter {
     setFloat(config.retouch.warmGlow.clamp(0.0, 1.0));
     setFloat(config.retouch.softenShadows.clamp(0.0, 1.0));
 
+    // u_effects (Tekstur, Kejernihan, Efek Kabut, Vignette)
+    setFloat((config.effects.texture / 100.0).clamp(-1.0, 1.0));
+    setFloat((config.effects.clarity / 100.0).clamp(-1.0, 1.0));
+    setFloat((config.effects.dehaze / 100.0).clamp(-1.0, 1.0));
+    setFloat((config.effects.vignette / 100.0).clamp(-1.0, 1.0));
+
+    // u_effectsExtra (Grain, Sinar/Glow)
+    setFloat((config.effects.grain / 100.0).clamp(0.0, 1.0));
+    setFloat((config.effects.glow / 100.0).clamp(0.0, 1.0));
+    setFloat(0.0);
+    setFloat(0.0);
+
+    // u_detail (Menajamkan, Noise, Noise Warna)
+    setFloat((config.detail.sharpen / 100.0).clamp(0.0, 1.0));
+    setFloat((config.detail.noiseReduction / 100.0).clamp(0.0, 1.0));
+    setFloat((config.detail.colorNoiseReduction / 100.0).clamp(0.0, 1.0));
+    setFloat(0.0);
+
     // u_mask (Sky AI + Linear Gradient Bottom) & u_maskExtra (Radial + Subject Mask)
     double skyEv = 0.0;
     double skyOn = 0.0;

@@ -218,7 +218,75 @@ abstract final class PresetChangeSummary {
       ));
     }
 
-    // 4. Poles Wajah (Retouch)
+    // 4. Pro Effects (Efek) & Detail
+    final fx = config.effects;
+    if (fx.texture.abs() >= 0.5) {
+      items.add(PresetChangeItem(
+        category: 'Efek',
+        label: 'Tekstur',
+        value: signed(fx.texture),
+      ));
+    }
+    if (fx.clarity.abs() >= 0.5) {
+      items.add(PresetChangeItem(
+        category: 'Efek',
+        label: 'Kejernihan',
+        value: signed(fx.clarity),
+      ));
+    }
+    if (fx.dehaze.abs() >= 0.5) {
+      items.add(PresetChangeItem(
+        category: 'Efek',
+        label: 'Efek Kabut',
+        value: signed(fx.dehaze),
+      ));
+    }
+    if (fx.vignette.abs() >= 0.5) {
+      items.add(PresetChangeItem(
+        category: 'Efek',
+        label: 'Vignette',
+        value: signed(fx.vignette),
+      ));
+    }
+    if (fx.grain >= 0.5) {
+      items.add(PresetChangeItem(
+        category: 'Efek',
+        label: 'Grain',
+        value: '${fx.grain.round()}%',
+      ));
+    }
+    if (fx.glow >= 0.5) {
+      items.add(PresetChangeItem(
+        category: 'Efek',
+        label: 'Sinar',
+        value: '${fx.glow.round()}%',
+      ));
+    }
+
+    final det = config.detail;
+    if (det.sharpen >= 0.5) {
+      items.add(PresetChangeItem(
+        category: 'Detail',
+        label: 'Menajamkan',
+        value: '${det.sharpen.round()}',
+      ));
+    }
+    if (det.noiseReduction >= 0.5) {
+      items.add(PresetChangeItem(
+        category: 'Detail',
+        label: 'Noise',
+        value: '${det.noiseReduction.round()}',
+      ));
+    }
+    if (det.colorNoiseReduction >= 0.5) {
+      items.add(PresetChangeItem(
+        category: 'Detail',
+        label: 'Noise Warna',
+        value: '${det.colorNoiseReduction.round()}',
+      ));
+    }
+
+    // 5. Poles Wajah (Retouch)
     final r = config.retouch;
     if (r.skinSmooth > 0.01) {
       items.add(PresetChangeItem(

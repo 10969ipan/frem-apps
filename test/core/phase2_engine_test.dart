@@ -439,5 +439,108 @@ void main() {
         closeTo(14, 1e-4),
       );
     });
+
+    test('Pro Effects & Detail roundtrip in EditConfig, XMP, PresetChangeSummary, and CPU Export', () async {
+      const fx = EffectsAdjustment(
+        texture: 35,
+        clarity: 28,
+        dehaze: 24,
+        vignette: -45,
+        grain: 30,
+        glow: 40,
+      );
+      const det = DetailAdjustment(
+        sharpen: 42,
+        noiseReduction: 25,
+        colorNoiseReduction: 32,
+      );
+      const cfg = EditConfig(effects: fx, detail: det);
+
+      // JSON roundtrip
+      final restored = EditConfig.fromJson(cfg.toJson());
+      expect(restored.effects.texture, 35);
+      expect(restored.effects.clarity, 28);
+      expect(restored.effects.dehaze, 24);
+      expect(restored.effects.vignette, -45);
+      expect(restored.effects.grain, 30);
+      expect(restored.effects.glow, 40);
+      expect(restored.detail.sharpen, 42);
+      expect(restored.detail.noiseReduction, 25);
+      expect(restored.detail.colorNoiseReduction, 32);
+
+      // Summary inspection
+      final summaryLabels =
+          PresetChangeSummary.fromConfig(cfg).map((e) => e.label).toList();
+      expect(
+        summaryLabels,
+        containsAll([
+          'Tekstur',
+          'Kejernihan',
+          'Efek Kabut',
+          'Vignette',
+          'Grain',
+          'Sinar',
+          'Menajamkan',
+          'Noise',
+          'Noise Warna',
+        ]),
+      );
+
+      // Adobe Lightroom XMP roundtrip
+      const preset = StudioPreset(
+        id: 'pro-fx',
+        name: 'Pro Film Detail',
+        category: PresetCategory.custom,
+        shaderIndex: 0,
+        customConfig: cfg,
+      );
+      final xmp = LightroomXmpPresetCodec.exportPresetToXmp(preset);
+      expect(xmp, contains('crs:Texture="35"'));
+      expect(xmp, contains('crs:Clarity2012="28"'));
+      expect(xmp, contains('crs:Dehaze="24"'));
+      expect(xmp, contains('crs:PostCropVignetteAmount="-45"'));
+      expect(xmp, contains('crs:GrainAmount="30"'));
+      expect(xmp, contains('frem:Glow="40"'));
+      expect(xmp, contains('crs:Sharpness="42"'));
+      expect(xmp, contains('crs:LuminanceSmoothing="25"'));
+      expect(xmp, contains('crs:ColorNoiseReduction="32"'));
+
+      final parsed = LightroomXmpPresetCodec.parseXmpToPreset(xmp);
+      expect(parsed.customConfig!.effects.clarity, closeTo(28, 1e-4));
+      expect(parsed.customConfig!.effects.glow, closeTo(40, 1e-4));
+      expect(parsed.customConfig!.detail.sharpen, closeTo(42, 1e-4));
+      expect(parsed.customConfig!.detail.colorNoiseReduction, closeTo(32, 1e-4));
+
+      // CPU Export pipeline with all Pro Effects & Detail enabled
+      final tmpDir = await Directory.systemTemp.createTemp('frem_profx_test_');
+      addTearDown(() => tmpDir.delete(recursive: true));
+      final sample = img.Image(width: 96, height: 96);
+      img.fill(sample, color: img.ColorRgb8(150, 150, 150));
+      final srcFile = File('${tmpDir.path}${Platform.pathSeparator}pro.jpg');
+      await srcFile.writeAsBytes(img.encodeJpg(sample, quality: 92));
+
+      final asset = PhotoAsset(
+        id: 'pro-1',
+        title: 'pro',
+        fileName: 'pro.jpg',
+        filePath: srcFile.path,
+        updatedAt: DateTime.now(),
+        isAsset: false,
+        width: 96,
+        height: 96,
+      );
+      final out = await FremExportPipeline().export(
+        asset: asset,
+        config: cfg,
+        options: const ExportOptions(format: ExportFormat.pngTransparent),
+        saveToGallery: false,
+        onProgress: (_, _) {},
+      );
+      expect(out.width, 96);
+      expect(out.height, 96);
+      final decoded = img.decodePng(await File(out.outputPath).readAsBytes())!;
+      // Dark creative vignette (-45) makes corner noticeably darker than center
+      expect(decoded.getPixel(2, 2).r, lessThan(decoded.getPixel(48, 48).r));
+    });
   });
 }
