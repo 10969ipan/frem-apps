@@ -73,7 +73,9 @@ class HomeScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
-    final featured = library.photos.firstOrNull;
+    final recentPhotos = library.photos.take(10).toList();
+    final featured = recentPhotos.firstOrNull;
+    final hasMoreThan10 = library.photos.length > 10;
 
     final studioFeatures = [
       (
@@ -147,7 +149,7 @@ class HomeScreen extends ConsumerWidget {
           FremSpacing.gutterLg,
         ),
         children: [
-          // Section 1: Recent Edit Hero (empty default state)
+          // Section 1: Recent Edits (up to 10 photos with dates + "Lihat Selengkapnya" if > 10)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -155,9 +157,30 @@ class HomeScreen extends ConsumerWidget {
                 l10n.recentEdits,
                 style: Theme.of(context).textTheme.titleSmall,
               ),
-              if (featured != null)
+              if (hasMoreThan10)
+                GestureDetector(
+                  onTap: () => context.go('/gallery?tab=saved'),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Lihat Selengkapnya (${library.photos.length})',
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color: scheme.primary,
+                            ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: scheme.primary,
+                      ),
+                    ],
+                  ),
+                )
+              else if (featured != null)
                 Text(
-                  _formatDate(featured.updatedAt),
+                  '${recentPhotos.length} Foto · ${_formatDate(featured.updatedAt)}',
                   style: FremTypography.mono(
                     fontSize: 11,
                     color: scheme.onSurfaceVariant,
@@ -166,15 +189,137 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: FremSpacing.gutterSm),
-          if (featured != null)
+          if (featured != null) ...[
             _HeroRecentCard(
               photo: featured,
               config: library.configFor(featured.id),
               dateText: _formatDate(featured.updatedAt),
               editLabel: l10n.navEdit,
               onOpenEditor: () => context.push('/editor/${featured.id}'),
-            )
-          else
+            ),
+            if (recentPhotos.length > 1) ...[
+              const SizedBox(height: FremSpacing.gutterSm),
+              SizedBox(
+                height: 152,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount:
+                      (recentPhotos.length - 1) + (hasMoreThan10 ? 1 : 0),
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(width: FremSpacing.gutterXs),
+                  itemBuilder: (context, idx) {
+                    if (idx >= recentPhotos.length - 1) {
+                      return GestureDetector(
+                        onTap: () => context.go('/gallery?tab=saved'),
+                        child: Container(
+                          width: 112,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(FremRadius.md),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 22,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Lihat Selengkapnya',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelMedium
+                                    ?.copyWith(color: scheme.primary),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '+${library.photos.length - 10} lainnya',
+                                style: FremTypography.mono(
+                                  fontSize: 10,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    final item = recentPhotos[idx + 1];
+                    return GestureDetector(
+                      onTap: () => context.push('/editor/${item.id}'),
+                      child: Container(
+                        width: 112,
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(FremRadius.md),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: FremPhotoThumb(
+                                asset: item,
+                                cacheWidth: 240,
+                                config: library.configFor(item.id),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(7, 5, 7, 6),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.fileName
+                                        .replaceAll(RegExp(r'\.[^.]+$'), ''),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(fontSize: 11),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _formatDate(item.updatedAt),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: FremTypography.mono(
+                                      fontSize: 9.5,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+            if (hasMoreThan10) ...[
+              const SizedBox(height: FremSpacing.gutterXs),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => context.go('/gallery?tab=saved'),
+                  icon: const Icon(Icons.collections_outlined, size: 16),
+                  label: Text(
+                    'Lihat Selengkapnya (${library.photos.length} foto)',
+                  ),
+                ),
+              ),
+            ],
+          ] else
             _EmptyHeroCard(
               onPickPhoto: () async {
                 final imported = await ref

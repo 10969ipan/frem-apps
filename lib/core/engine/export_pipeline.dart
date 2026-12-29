@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -45,16 +46,21 @@ class ExportResult {
   }
 }
 
-/// Phase 1 background-Isolate full-resolution export pipeline.
+/// Real-time streaming background-Isolate full-resolution export pipeline.
 ///
-/// Mirrors the GPU shader math (Exposure, Contrast, Highlights/Shadows,
-/// Temperature/Tint, Master + R/G/B Curves, 8-band Selective HSL, Sky/Linear/Radial
-/// masks, Presets, and real Subject Mask Background Removal + Brush strokes)
-/// without freezing the UI thread on entry-level phones.
+/// Uses `Isolate.spawn` + `ReceivePort` to emit continuous scanline-level progress
+/// (`0% -> 100%`) while mirroring 100% of GPU edits (Crop/Flip/Rotate 90°, Lens Optics,
+/// Poles Wajah, Light/Curves, 8-band HSL, Masks, Presets, Background Removal + Custom Color,
+/// Display P3/sRGB ICC profile, EXIF, and XMP sidecars).
 class FremExportPipeline {
   bool _cancelled = false;
+  Isolate? _activeIsolate;
 
-  void cancel() => _cancelled = true;
+  void cancel() {
+    _cancelled = true;
+    _activeIsolate?.kill(priority: Isolate.immediate);
+    _activeIsolate = null;
+  }
 
   static double estimateFileSizeMb(PhotoAsset asset, ExportOptions options) {
     final scale = switch (options.resolution) {
@@ -76,7 +82,7 @@ class FremExportPipeline {
   static String extensionForFormat(ExportFormat format) => switch (format) {
         ExportFormat.pngTransparent => 'png',
         ExportFormat.jpeg => 'jpg',
-        ExportFormat.dngRaw => 'png', // Phase 2 upgrades to native TinyDNG/XMP writer
+        ExportFormat.dngRaw => 'png',
         ExportFormat.webp => 'jpg',
       };
 
@@ -96,7 +102,7 @@ class FremExportPipeline {
     bool saveToGallery = true,
   }) async {
     _cancelled = false;
-    onProgress(0.10, 'Memuat berkas resolusi penuh...');
+    onProgress(0.04, 'Memuat berkas resolusi penuh...');
 
     final rawSourceBytes = asset.isAsset
         ? (await rootBundle.load(asset.filePath)).buffer.asUint8List()
@@ -107,28 +113,28 @@ class FremExportPipeline {
         : null;
 
     if (_cancelled) throw StateError('Export cancelled');
-    onProgress(0.28, 'Menerapkan kurva cahaya, HSL, optika & masking...');
+    onProgress(0.08, 'Mendekode piksel sumber...');
 
-    final payload = _ExportWorkerPayload(
-      bytes: sourceBytes,
-      configJson: config.toJson(),
-      format: options.format,
-      resolution: options.resolution,
-      quality: options.compressionQuality,
-      keepTransparency: options.keepTransparency,
+    final encoded = await _runStreamingIsolate(
+      payload: _ExportWorkerPayload(
+        bytes: sourceBytes,
+        configJson: config.toJson(),
+        format: options.format,
+        resolution: options.resolution,
+        quality: options.compressionQuality,
+        keepTransparency: options.keepTransparency,
+      ),
+      onProgress: onProgress,
     );
-
-    final encoded = await Isolate.run(() => _runExportWorker(payload));
 
     if (_cancelled) throw StateError('Export cancelled');
     onProgress(
-      0.78,
+      0.88,
       options.colorSpace == ExportColorSpace.displayP3
           ? 'Menyematkan profil warna Display P3 & EXIF...'
           : 'Menyematkan profil warna sRGB & EXIF...',
     );
 
-    // Phase 2: Inject spec-compliant Display P3 / sRGB ICC profile + optional EXIF
     final Uint8List finalBytes = switch (options.format) {
       ExportFormat.pngTransparent || ExportFormat.dngRaw =>
         IccExifWriter.injectIntoPng(
@@ -145,7 +151,7 @@ class FremExportPipeline {
 
     final baseName = asset.fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
     final ext = extensionForFormat(options.format);
-    final uniqueStamp = DateTime.now().millisecondsSinceEpoch % 100000;
+    final uniqueStamp = DateTime.now().millisecondsSinceEpoch % 1000000;
     final fileName = '${baseName}_frem_$uniqueStamp.$ext';
 
     String outputPath;
@@ -159,7 +165,6 @@ class FremExportPipeline {
       outputPath = '${outDir.path}${Platform.pathSeparator}$fileName';
       await File(outputPath).writeAsBytes(finalBytes, flush: true);
 
-      // Write non-destructive XMP sidecar for DNG RAW exports
       if (options.format == ExportFormat.dngRaw || asset.isRaw) {
         final xmpPath =
             '${outDir.path}${Platform.pathSeparator}${baseName}_frem_$uniqueStamp.xmp';
@@ -175,7 +180,7 @@ class FremExportPipeline {
     var savedToDevice = false;
     String? galleryError;
     if (saveToGallery && outputPath != fileName) {
-      onProgress(0.90, 'Menyimpan ke Galeri...');
+      onProgress(0.94, 'Menyimpan ke Galeri...');
       try {
         var hasAccess = await Gal.hasAccess(toAlbum: true);
         if (!hasAccess) {
@@ -203,6 +208,50 @@ class FremExportPipeline {
       savedToDeviceGallery: savedToDevice,
       errorMessage: galleryError,
     );
+  }
+
+  Future<_ExportWorkerOutput> _runStreamingIsolate({
+    required _ExportWorkerPayload payload,
+    required void Function(double progress, String stage) onProgress,
+  }) async {
+    final receivePort = ReceivePort();
+    final errorPort = ReceivePort();
+    final completer = Completer<_ExportWorkerOutput>();
+
+    final isolate = await Isolate.spawn(
+      _exportIsolateEntry,
+      _IsolateEnvelope(payload: payload, sendPort: receivePort.sendPort),
+      onError: errorPort.sendPort,
+    );
+    _activeIsolate = isolate;
+
+    final errSub = errorPort.listen((err) {
+      if (!completer.isCompleted) {
+        completer.completeError(StateError('Export isolate error: $err'));
+      }
+    });
+
+    final sub = receivePort.listen((msg) {
+      if (msg is _WorkerProgressMsg) {
+        if (!_cancelled) {
+          onProgress(msg.progress, msg.stage);
+        }
+      } else if (msg is _ExportWorkerOutput) {
+        if (!completer.isCompleted) {
+          completer.complete(msg);
+        }
+      }
+    });
+
+    try {
+      return await completer.future;
+    } finally {
+      await sub.cancel();
+      await errSub.cancel();
+      receivePort.close();
+      errorPort.close();
+      _activeIsolate = null;
+    }
   }
 
   /// Exports multiple photos sequentially (1 at a time) to prevent OOM on entry-level phones.
@@ -241,6 +290,18 @@ class FremExportPipeline {
   }
 }
 
+class _IsolateEnvelope {
+  const _IsolateEnvelope({required this.payload, required this.sendPort});
+  final _ExportWorkerPayload payload;
+  final SendPort sendPort;
+}
+
+class _WorkerProgressMsg {
+  const _WorkerProgressMsg(this.progress, this.stage);
+  final double progress;
+  final String stage;
+}
+
 class _ExportWorkerPayload {
   const _ExportWorkerPayload({
     required this.bytes,
@@ -271,12 +332,21 @@ class _ExportWorkerOutput {
   final int height;
 }
 
-_ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
+void _exportIsolateEntry(_IsolateEnvelope env) {
+  final out = _runExportWorker(env.payload, env.sendPort);
+  env.sendPort.send(out);
+}
+
+_ExportWorkerOutput _runExportWorker(
+  _ExportWorkerPayload payload,
+  SendPort sendPort,
+) {
   final decoded = img.decodeImage(payload.bytes);
   if (decoded == null) {
     return _ExportWorkerOutput(bytes: payload.bytes, width: 0, height: 0);
   }
 
+  sendPort.send(const _WorkerProgressMsg(0.14, 'Menyesuaikan crop & geometri...'));
   final config = EditConfig.fromJson(payload.configJson);
 
   // 1. Resolution cap
@@ -296,7 +366,30 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
             height: maxEdge, interpolation: img.Interpolation.linear);
   }
 
-  // 2. Horizon rotation & Phase 2 Lens Optics (Distortion, CA, Vignette)
+  // 2. Crop, Quarter-turn Rotate, Flip
+  final crop = config.crop;
+  if (crop.quarterTurns % 4 != 0) {
+    working = img.copyRotate(working, angle: (crop.quarterTurns % 4) * 90.0);
+  }
+  if (crop.flipHorizontal) {
+    working = img.flipHorizontal(working);
+  }
+  if (crop.flipVertical) {
+    working = img.flipVertical(working);
+  }
+  if (crop.isCropped) {
+    final cx = (crop.left * working.width).round().clamp(0, working.width - 2);
+    final cy = (crop.top * working.height).round().clamp(0, working.height - 2);
+    final cw = (crop.widthFraction * working.width)
+        .round()
+        .clamp(2, working.width - cx);
+    final ch = (crop.heightFraction * working.height)
+        .round()
+        .clamp(2, working.height - cy);
+    working = img.copyCrop(working, x: cx, y: cy, width: cw, height: ch);
+  }
+
+  // 3. Horizon rotation & Phase 2 Lens Optics
   if (config.lens.horizonDegrees.abs() > 0.05) {
     working = img.copyRotate(working, angle: config.lens.horizonDegrees);
   }
@@ -304,12 +397,13 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
       ? (config.lens.distortionStrength / 100.0).clamp(-0.5, 0.5)
       : 0.0;
   final double caShift = config.lens.chromaticAberrationFix ? 0.0055 : 0.0;
-  final double vigGain = (config.lens.vignetteCorrection / 100.0).clamp(-1.0, 1.0);
+  final double vigGain =
+      (config.lens.vignetteCorrection / 100.0).clamp(-1.0, 1.0);
   if (distortionK1.abs() > 0.001 || caShift > 0.0001 || vigGain.abs() > 0.001) {
+    sendPort.send(const _WorkerProgressMsg(0.20, 'Menerapkan koreksi optika lensa...'));
     working = _applyOpticsInWorker(working, distortionK1, caShift, vigGain);
   }
 
-  // Ensure RGBA channels for PNG transparency
   if (payload.format == ExportFormat.pngTransparent &&
       working.numChannels < 4) {
     working = working.convert(numChannels: 4);
@@ -322,10 +416,10 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
   final bgB = (bgArgb & 0xFF) / 255.0;
   final retouch = config.retouch;
 
-  // Compute real subject matte on 192x192 edge-aware proxy if background removal is enabled
   Uint8List? subjectMatte;
   img.Image? blurredCopy;
   if (bgMode != BackgroundReplacementMode.none) {
+    sendPort.send(const _WorkerProgressMsg(0.26, 'Memproses segmentasi latar...'));
     final small = img.copyResize(
       working,
       width: SubjectMaskEngine.maskSize,
@@ -351,7 +445,6 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
     );
 
     if (bgMode == BackgroundReplacementMode.blur) {
-      // Entry-level fast bokeh: downsample -> blur -> upsample
       final down = img.copyResize(
         working,
         width: math.max(120, working.width ~/ 6),
@@ -367,7 +460,6 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
     }
   }
 
-  // 3. Pixel pipeline matching GPU shader 1:1
   final expMul = math.pow(2.0, config.light.exposureEv).toDouble();
   final tempNorm =
       ((config.color.temperatureK - 5400) / 3600.0).clamp(-1.0, 1.0);
@@ -398,7 +490,6 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
   final bgFeatherHalf = 0.08 + config.backgroundRemoval.edgeSmoothness * 0.20;
   final bgCenter = config.backgroundRemoval.edgeRefineEnabled ? 0.52 : 0.44;
 
-  // Fast skin smoothing blurred reference if Poles Wajah skinSmooth is active
   img.Image? skinBlurCopy;
   if (retouch.skinSmooth > 0.01) {
     final down = img.copyResize(
@@ -416,8 +507,22 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
 
   final w = working.width;
   final h = working.height;
+  final reportInterval = math.max(1, h ~/ 28); // ~28 smooth real-time updates across scanlines
 
   for (var y = 0; y < h; y++) {
+    if (y % reportInterval == 0) {
+      final frac = y / math.max(1, h);
+      final p = 0.28 + frac * 0.48; // 28% -> 76% real-time scanline render
+      sendPort.send(
+        _WorkerProgressMsg(
+          p,
+          frac < 0.5
+              ? 'Merender kurva cahaya & HSL...'
+              : 'Menerapkan preset & detail akhir...',
+        ),
+      );
+    }
+
     final vNorm = y / math.max(1, h - 1);
     for (var x = 0; x < w; x++) {
       final p = working.getPixel(x, y);
@@ -426,7 +531,6 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
       var b = p.bNormalized.toDouble();
       var a = p.aNormalized.toDouble();
 
-      // Poles Wajah (skin-tone YCbCr retouch)
       if (retouch.isActive) {
         final cb = -0.168736 * r - 0.331264 * g + 0.5 * b + 0.5;
         final cr = 0.5 * r - 0.418688 * g - 0.081312 * b + 0.5;
@@ -441,7 +545,9 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
             final sr = sp.rNormalized.toDouble();
             final sg = sp.gNormalized.toDouble();
             final sb = sp.bNormalized.toDouble();
-            final diff2 = (sr - r) * (sr - r) + (sg - g) * (sg - g) + (sb - b) * (sb - b);
+            final diff2 = (sr - r) * (sr - r) +
+                (sg - g) * (sg - g) +
+                (sb - b) * (sb - b);
             final edgePres = math.exp(-diff2 * 24.0);
             final mixAmt = skinW * retouch.skinSmooth * 0.80 * edgePres;
             r = r + (sr - r) * mixAmt;
@@ -452,19 +558,20 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
           g += g * (retouch.faceBrighten * 0.22 * skinW);
           b += b * (retouch.faceBrighten * 0.22 * skinW);
           final sLum = (0.2126 * r + 0.7152 * g + 0.0722 * b).clamp(0.0, 1.0);
-          final darkLift = math.pow(1.0 - sLum, 1.8).toDouble() * skinW * 0.16 * retouch.softenShadows;
+          final darkLift = math.pow(1.0 - sLum, 1.8).toDouble() *
+              skinW *
+              0.16 *
+              retouch.softenShadows;
           r = (r + darkLift + 0.06 * retouch.warmGlow * skinW).clamp(0.0, 1.0);
           g = (g + darkLift + 0.02 * retouch.warmGlow * skinW).clamp(0.0, 1.0);
           b = (b + darkLift).clamp(0.0, 1.0);
         }
       }
 
-      // Exposure + White balance + Tint
       r *= expMul * (1.0 + tempNorm * 0.18);
       g *= expMul * (1.0 - tintNorm * 0.10);
       b *= expMul * (1.0 - tempNorm * 0.18);
 
-      // Shadows & Highlights
       final cLum = (0.2126 * r + 0.7152 * g + 0.0722 * b).clamp(0.0, 1.0);
       final shW = (1.0 - cLum) * (1.0 - cLum);
       final hiW = cLum * cLum;
@@ -472,12 +579,10 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
       g += g * (shadows * 0.55 * shW) + (1.0 - g) * (highlights * 0.40 * hiW);
       b += b * (shadows * 0.55 * shW) + (1.0 - b) * (highlights * 0.40 * hiW);
 
-      // Contrast
       r = ((r - 0.5) * contrastFactor + 0.5).clamp(0.0, 1.0);
       g = ((g - 0.5) * contrastFactor + 0.5).clamp(0.0, 1.0);
       b = ((b - 0.5) * contrastFactor + 0.5).clamp(0.0, 1.0);
 
-      // Master + Per-channel RGB Curves
       r = (masterLut[(r * 255).round()] / 255.0 + _sampleBias(r, redBias))
           .clamp(0.0, 1.0);
       g = (masterLut[(g * 255).round()] / 255.0 + _sampleBias(g, greenBias))
@@ -485,7 +590,6 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
       b = (masterLut[(b * 255).round()] / 255.0 + _sampleBias(b, blueBias))
           .clamp(0.0, 1.0);
 
-      // Selective HSL
       if (hasHslEdits) {
         final hslOut = _applyHslBands(r, g, b, hslVecs);
         r = hslOut.$1;
@@ -493,7 +597,6 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
         b = hslOut.$3;
       }
 
-      // Saturation & Vibrance
       final lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       final maxC = math.max(r, math.max(g, b));
       final minC = math.min(r, math.min(g, b));
@@ -502,7 +605,6 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
       g = (lum + (g - lum) * satFactor).clamp(0.0, 1.0);
       b = (lum + (b - lum) * satFactor).clamp(0.0, 1.0);
 
-      // Selective masks
       final uNorm = x / math.max(1, w - 1);
       for (final m in config.masks) {
         if (!m.enabled) continue;
@@ -531,7 +633,6 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
         }
       }
 
-      // Preset Look
       if (presetIdx > 0 && presetInt > 0.0) {
         var pr = r;
         var pg = g;
@@ -559,7 +660,6 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
         b = (b + (pb.clamp(0.0, 1.0) - b) * presetInt).clamp(0.0, 1.0);
       }
 
-      // Real Subject Mask Background Replacement (smooth feathered cutout + custom BG color)
       if (subjectMatte != null) {
         final rawMask =
             SubjectMaskEngine.sampleBilinear(subjectMatte, uNorm, vNorm);
@@ -595,6 +695,7 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
     }
   }
 
+  sendPort.send(const _WorkerProgressMsg(0.80, 'Mengompresi berkas output...'));
   final Uint8List outBytes = switch (payload.format) {
     ExportFormat.pngTransparent || ExportFormat.dngRaw =>
       Uint8List.fromList(img.encodePng(working, level: 4)),
@@ -602,6 +703,7 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
       Uint8List.fromList(img.encodeJpg(working, quality: payload.quality)),
   };
 
+  sendPort.send(const _WorkerProgressMsg(0.86, 'Menyiapkan metadata & profil warna...'));
   return _ExportWorkerOutput(
     bytes: outBytes,
     width: working.width,

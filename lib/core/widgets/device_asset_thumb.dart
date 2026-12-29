@@ -14,12 +14,23 @@ class DeviceAssetThumb extends ConsumerStatefulWidget {
     required this.entity,
     this.thumbSize = 240,
     this.showRawBadge = true,
+    this.showDateLabel = false,
     super.key,
   });
 
   final AssetEntity entity;
   final int thumbSize;
   final bool showRawBadge;
+  final bool showDateLabel;
+
+  static String formatShortDate(DateTime dt) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    final yr = dt.year % 100;
+    return '${dt.day} ${months[dt.month - 1]} ${yr.toString().padLeft(2, '0')}';
+  }
 
   @override
   ConsumerState<DeviceAssetThumb> createState() => _DeviceAssetThumbState();
@@ -98,6 +109,37 @@ class _DeviceAssetThumbState extends ConsumerState<DeviceAssetThumb> {
                     style: FremTypography.mono(
                       fontSize: 9,
                       color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            if (widget.showDateLabel)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.76),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                  child: Text(
+                    DeviceAssetThumb.formatShortDate(
+                      widget.entity.createDateTime,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: FremTypography.mono(
+                      fontSize: 9,
+                      color: Colors.white.withValues(alpha: 0.92),
                     ),
                   ),
                 ),

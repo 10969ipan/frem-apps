@@ -36,10 +36,12 @@ class _BatchEntry {
   final AssetEntity? deviceEntity;
 }
 
-/// Multi-select Batch Edit gallery (`galeri_batch_edit`) operating over real
-/// studio edits AND real latest device photos with Phase 2 RAW Color Adaptation.
+/// Multi-select Batch Edit & Copy-Paste Preset gallery (`galeri_batch_edit`)
+/// supporting device Album selection, photo dates, and multi-photo preset pasting.
 class BatchEditScreen extends ConsumerStatefulWidget {
-  const BatchEditScreen({super.key});
+  const BatchEditScreen({this.pasteMode = false, super.key});
+
+  final bool pasteMode;
 
   @override
   ConsumerState<BatchEditScreen> createState() => _BatchEditScreenState();
@@ -131,8 +133,9 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
       };
     }).toList();
 
-    final sourcePresetLabel =
-        library.photos.firstOrNull?.presetLabel ?? 'Natural';
+    final sourcePresetLabel = library.copiedPresetName ??
+        library.photos.firstOrNull?.presetLabel ??
+        'Natural';
 
     return Scaffold(
       appBar: AppBar(
@@ -182,13 +185,128 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
       ),
       body: Column(
         children: [
+          if (library.hasCopiedPreset || widget.pasteMode)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                FremSpacing.pageMargin,
+                FremSpacing.gutterXs,
+                FremSpacing.pageMargin,
+                0,
+              ),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(FremRadius.md),
+                  border: Border.all(
+                    color: library.hasCopiedPreset
+                        ? scheme.primary
+                        : scheme.outlineVariant,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.content_paste_rounded,
+                      size: 16,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            library.hasCopiedPreset
+                                ? 'Preset Tersalin: ${library.copiedPresetName}'
+                                : 'Mode Tempel Preset Massal',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                          Text(
+                            'Pilih beberapa foto lalu tekan "Tempel" di bawah.',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (library.hasCopiedPreset)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(FremRadius.full),
+                        onTap: () => ref
+                            .read(photoLibraryProvider.notifier)
+                            .clearCopiedPreset(),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (deviceGallery.albums.isNotEmpty)
+            SizedBox(
+              height: 40,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: FremSpacing.pageMargin,
+                  vertical: 5,
+                ),
+                itemCount: deviceGallery.albums.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (context, idx) {
+                  final album = deviceGallery.albums[idx];
+                  final selected = album.id == deviceGallery.selectedAlbum?.id;
+                  return GestureDetector(
+                    onTap: () => ref
+                        .read(deviceGalleryProvider.notifier)
+                        .selectAlbum(album),
+                    child: AnimatedContainer(
+                      duration: FremMotion.stateChange,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? scheme.primaryContainer
+                            : scheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(FremRadius.full),
+                        border: Border.all(
+                          color: selected
+                              ? scheme.primaryContainer
+                              : scheme.outlineVariant,
+                        ),
+                      ),
+                      child: Text(
+                        '${album.name} (${album.count})',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: selected
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           SizedBox(
-            height: 44,
+            height: 42,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(
                 horizontal: FremSpacing.pageMargin,
-                vertical: 6,
+                vertical: 5,
               ),
               children: [
                 _FilterPill(
@@ -265,16 +383,54 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                             fit: StackFit.expand,
                             children: [
                               if (entry.studioPhoto != null)
-                                FremPhotoThumb(
-                                  asset: entry.studioPhoto!,
-                                  cacheWidth: 260,
-                                  config:
-                                      library.configFor(entry.studioPhoto!.id),
+                                Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    FremPhotoThumb(
+                                      asset: entry.studioPhoto!,
+                                      cacheWidth: 260,
+                                      config: library
+                                          .configFor(entry.studioPhoto!.id),
+                                    ),
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      bottom: 0,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.bottomCenter,
+                                            end: Alignment.topCenter,
+                                            colors: [
+                                              Colors.black
+                                                  .withValues(alpha: 0.76),
+                                              Colors.transparent,
+                                            ],
+                                          ),
+                                        ),
+                                        child: Text(
+                                          DeviceAssetThumb.formatShortDate(
+                                            entry.studioPhoto!.updatedAt,
+                                          ),
+                                          style: FremTypography.mono(
+                                            fontSize: 9,
+                                            color: Colors.white
+                                                .withValues(alpha: 0.92),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 )
                               else if (entry.deviceEntity != null)
                                 DeviceAssetThumb(
                                   entity: entry.deviceEntity!,
                                   thumbSize: 260,
+                                  showDateLabel: true,
                                 ),
                               if (isSelected)
                                 Positioned(
@@ -385,28 +541,71 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                       children: [
                         Expanded(
                           child: _BatchDeckButton(
+                            icon: Icons.copy_rounded,
+                            label: 'Salin',
+                            onTap: () {
+                              final firstStudio = allEntries
+                                  .where((e) =>
+                                      _selectedIds.contains(e.id) &&
+                                      e.studioPhoto != null)
+                                  .map((e) => e.studioPhoto!)
+                                  .firstOrNull;
+                              final targetPhoto =
+                                  firstStudio ?? library.photos.firstOrNull;
+                              if (targetPhoto == null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Pilih foto yang sudah diedit untuk menyalin presetnya.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+                              final cfg = library.configFor(targetPhoto.id);
+                              ref
+                                  .read(photoLibraryProvider.notifier)
+                                  .copyPresetToClipboard(
+                                    cfg,
+                                    label: targetPhoto.presetLabel,
+                                  );
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Preset "${targetPhoto.presetLabel}" disalin! Pilih foto lain lalu tekan Tempel.',
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _BatchDeckButton(
                             icon: Icons.content_paste_rounded,
-                            label: l10n.pasteAll,
+                            label: 'Tempel',
                             onTap: () async {
                               final ids =
                                   await _ensureSelectedRegistered(allEntries);
                               if (ids.isEmpty || !context.mounted) return;
                               final latestId = library.photos.firstOrNull?.id;
-                              final sourceConfig = latestId != null
-                                  ? library.configFor(latestId)
-                                  : const EditConfig();
+                              final sourceConfig = library.copiedPresetConfig ??
+                                  (latestId != null
+                                      ? library.configFor(latestId)
+                                      : const EditConfig());
                               ref
                                   .read(photoLibraryProvider.notifier)
                                   .batchApplyConfig(
                                     ids,
                                     sourceConfig,
                                     adaptRawTone: _autoRawColorAdaptation,
+                                    presetLabel: sourcePresetLabel,
                                   );
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      'Preset ditempel ke ${ids.length} foto',
+                                      'Preset "$sourcePresetLabel" ditempel ke ${ids.length} foto.',
                                     ),
                                   ),
                                 );
@@ -414,11 +613,11 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                             },
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Expanded(
                           child: _BatchDeckButton(
                             icon: Icons.content_cut_rounded,
-                            label: l10n.removeBackground,
+                            label: 'Hapus BG',
                             onTap: () async {
                               final ids =
                                   await _ensureSelectedRegistered(allEntries);
@@ -438,12 +637,11 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                             },
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Expanded(
                           child: _BatchDeckButton(
                             icon: Icons.upload_rounded,
-                            label:
-                                '${l10n.exportAction} (${_selectedIds.length})',
+                            label: 'Ekspor (${_selectedIds.length})',
                             primary: true,
                             onTap: () => _runBatchExport(context, allEntries),
                           ),

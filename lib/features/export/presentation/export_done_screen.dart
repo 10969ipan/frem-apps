@@ -10,7 +10,7 @@ import '../../../core/engine/export_pipeline.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/models/export_options.dart';
 import '../../../core/services/photo_library_provider.dart';
-import '../../../core/widgets/frem_photo_thumb.dart';
+import '../../../core/widgets/frem_live_edited_preview.dart';
 
 /// Export completion screen (`ekspor_selesai_frem`) displaying the actual
 /// exported image file, real gallery save status, and working Share action.
@@ -86,23 +86,27 @@ class ExportDoneScreen extends ConsumerWidget {
           child: Column(
             children: [
               const Spacer(),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(FremRadius.lg),
-                child: SizedBox(
-                  width: 196,
-                  height: 248,
-                  child: exportedFile != null
-                      ? Image.file(
-                          exportedFile,
-                          fit: BoxFit.cover,
-                          cacheWidth: 480,
-                        )
-                      : FremPhotoThumb(
-                          asset: photo,
-                          cacheWidth: 480,
-                          config: config,
+              SizedBox(
+                width: 236,
+                height: 268,
+                child: exportedFile != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(FremRadius.lg),
+                        child: Container(
+                          color: scheme.surfaceContainerLowest,
+                          child: Image.file(
+                            exportedFile,
+                            key: ValueKey(result!.outputPath),
+                            fit: BoxFit.contain,
+                            cacheWidth: 720,
+                          ),
                         ),
-                ),
+                      )
+                    : FremLiveEditedPreview(
+                        asset: photo,
+                        config: config,
+                        borderRadius: FremRadius.lg,
+                      ),
               ),
               const SizedBox(height: FremSpacing.gutterLg),
               Container(
@@ -128,7 +132,9 @@ class ExportDoneScreen extends ConsumerWidget {
               ),
               const SizedBox(height: FremSpacing.gutterXs),
               Text(
-                '$fileName · $sizeText · $colorSpaceText',
+                result != null && result.width > 0
+                    ? '$fileName · ${result.width}×${result.height} · $sizeText · $colorSpaceText'
+                    : '$fileName · $sizeText · $colorSpaceText',
                 textAlign: TextAlign.center,
                 style: FremTypography.mono(
                   fontSize: 11,

@@ -15,6 +15,10 @@ uniform vec4 u_color;
 uniform vec4 u_lens;
 // Optics extra: x=vignetteGain (-1..1), y=unused, z=unused, w=unused
 uniform vec4 u_optics;
+// Crop rect in rotated+flipped normalized coords: x=left, y=top, z=right, w=bottom
+uniform vec4 u_cropRect;
+// Crop transform: x=quarterTurns (0..3), y=flipH (0/1), z=flipV (0/1), w=applyCrop (0/1)
+uniform vec4 u_cropXform;
 // Preset & BG: x=presetIdx (0..4), y=presetIntensity (0..1), z=bgMode (0=none,1=transp,2=color,4=blur), w=edgeSmooth (0..1)
 uniform vec4 u_preset;
 // Custom BG solid color: rgb in 0..1, a unused
@@ -205,12 +209,34 @@ vec3 applyPresetLook(vec3 c, float idx) {
   return clamp(cobalt, 0.0, 1.0);
 }
 
+vec2 mapToSourceUv(vec2 outUv) {
+  vec2 p = outUv;
+  if (u_cropXform.w > 0.5) {
+    p = mix(u_cropRect.xy, u_cropRect.zw, p);
+  }
+  if (u_cropXform.y > 0.5) {
+    p.x = 1.0 - p.x;
+  }
+  if (u_cropXform.z > 0.5) {
+    p.y = 1.0 - p.y;
+  }
+  float q = u_cropXform.x;
+  if (q > 0.5 && q < 1.5) {
+    p = vec2(p.y, 1.0 - p.x);
+  } else if (q >= 1.5 && q < 2.5) {
+    p = vec2(1.0 - p.x, 1.0 - p.y);
+  } else if (q >= 2.5) {
+    p = vec2(1.0 - p.y, p.x);
+  }
+  return clamp(p, 0.0, 1.0);
+}
+
 void main() {
   vec2 uv = clamp(FlutterFragCoord().xy / max(u_size, vec2(1.0)), 0.0, 1.0);
 
-  // Before/After original bypass
+  // Before/After original bypass (keeps current crop & orientation so frame stays steady)
   if (u_lens.w > 0.5) {
-    fragColor = texture(u_image, uv);
+    fragColor = texture(u_image, mapToSourceUv(uv));
     return;
   }
 
@@ -234,15 +260,16 @@ void main() {
     centered *= (1.0 + u_lens.y * r2);
   }
 
-  vec2 finalUv = clamp(centered + 0.5, 0.0, 1.0);
+  vec2 displayUv = clamp(centered + 0.5, 0.0, 1.0);
+  vec2 finalUv = mapToSourceUv(displayUv);
   vec4 src = texture(u_image, finalUv);
   vec3 color = src.rgb;
 
   // Optics: Lateral Chromatic Aberration reduction
   if (u_lens.z > 0.0001) {
     vec2 caShift = centered * u_lens.z;
-    float rFix = texture(u_image, clamp(finalUv - caShift, 0.0, 1.0)).r;
-    float bFix = texture(u_image, clamp(finalUv + caShift, 0.0, 1.0)).b;
+    float rFix = texture(u_image, mapToSourceUv(clamp(displayUv - caShift, 0.0, 1.0))).r;
+    float bFix = texture(u_image, mapToSourceUv(clamp(displayUv + caShift, 0.0, 1.0))).b;
     color = vec3(rFix, color.g, bFix);
   }
 

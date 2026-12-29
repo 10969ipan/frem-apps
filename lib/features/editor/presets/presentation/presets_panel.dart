@@ -118,19 +118,27 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                     final selected = config.preset.presetId == preset.id;
                     return GestureDetector(
                       onTap: () {
+                        final EditConfig nextCfg;
                         if (preset.customConfig != null) {
-                          ctrl.update(preset.customConfig!);
+                          nextCfg = preset.customConfig!.copyWith(
+                            crop: config.crop,
+                          );
                         } else {
-                          ctrl.update(
-                            config.copyWith(
-                              preset: PresetAdjustment(
-                                presetId: preset.id,
-                                intensity: config.preset.intensity,
-                                shaderIndex: preset.shaderIndex,
-                              ),
+                          nextCfg = config.copyWith(
+                            preset: PresetAdjustment(
+                              presetId: preset.id,
+                              intensity: config.preset.intensity,
+                              shaderIndex: preset.shaderIndex,
                             ),
                           );
                         }
+                        ctrl.update(nextCfg);
+                        ref.read(photoLibraryProvider.notifier).recordPresetUsage(
+                              presetId: preset.id,
+                              name: preset.name,
+                              shaderIndex: preset.shaderIndex,
+                              config: nextCfg,
+                            );
                       },
                       child: AnimatedContainer(
                         duration: FremMotion.stateChange,
@@ -225,6 +233,12 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
         .saveCustomPreset(savedName, config);
     if (preset.customConfig != null) {
       ctrl.preview(preset.customConfig!);
+      ref.read(photoLibraryProvider.notifier).recordPresetUsage(
+            presetId: preset.id,
+            name: preset.name,
+            shaderIndex: preset.shaderIndex,
+            config: preset.customConfig!,
+          );
     }
     setState(() => _category = PresetCategory.custom);
     if (context.mounted) {

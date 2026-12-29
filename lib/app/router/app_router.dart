@@ -57,11 +57,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/gallery',
-                builder: (context, state) => const GalleryScreen(),
+                builder: (context, state) => GalleryScreen(
+                  initialTab: state.uri.queryParameters['tab'],
+                ),
                 routes: [
                   GoRoute(
                     path: 'batch',
-                    builder: (context, state) => const BatchEditScreen(),
+                    builder: (context, state) => BatchEditScreen(
+                      pasteMode: state.uri.queryParameters['pasteMode'] == '1',
+                    ),
                   ),
                 ],
               ),

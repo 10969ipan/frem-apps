@@ -5,11 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/engine/export_pipeline.dart';
+import '../../../core/engine/gpu_shader_renderer.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/models/export_options.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
-import '../../../core/widgets/frem_photo_thumb.dart';
+import '../../../core/widgets/frem_live_edited_preview.dart';
 
 /// Export progress screen (`proses_ekspor_frem`) running real Isolate export.
 class ExportProgressScreen extends ConsumerStatefulWidget {
@@ -24,7 +25,7 @@ class ExportProgressScreen extends ConsumerStatefulWidget {
 
 class _ExportProgressScreenState extends ConsumerState<ExportProgressScreen> {
   final _pipeline = FremExportPipeline();
-  double _progress = 0.08;
+  double _progress = 0.02;
   String _stage = 'Menyiapkan pipeline ekspor...';
 
   @override
@@ -94,7 +95,13 @@ class _ExportProgressScreenState extends ConsumerState<ExportProgressScreen> {
     if (photo == null) {
       return Scaffold(appBar: AppBar(title: Text(l10n.exportingTitle)));
     }
+    final config = library.configFor(photo.id);
     final options = library.activeExportOptions;
+    final (croppedW, croppedH) = FremGpuPhotoView.croppedDimensions(
+      photo.width,
+      photo.height,
+      config.crop,
+    );
     final outName =
         '${photo.fileName.replaceAll(RegExp(r'\.[^.]+$'), '')}.${FremExportPipeline.displayExtensionForFormat(options.format)}';
 
@@ -134,60 +141,74 @@ class _ExportProgressScreenState extends ConsumerState<ExportProgressScreen> {
             children: [
               const Spacer(),
               Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(FremRadius.lg),
-                  child: SizedBox(
-                    width: 196,
-                    height: 248,
-                    child: FremPhotoThumb(
-                      asset: photo,
-                      cacheWidth: 480,
-                      config: library.configFor(photo.id),
-                    ),
+                child: SizedBox(
+                  width: 224,
+                  height: 260,
+                  child: FremLiveEditedPreview(
+                    asset: photo,
+                    config: config,
+                    borderRadius: FremRadius.lg,
                   ),
                 ),
               ),
               const SizedBox(height: FremSpacing.gutterXl),
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0, end: _progress.clamp(0.0, 1.0)),
+                duration: const Duration(milliseconds: 140),
+                curve: Curves.easeOut,
+                builder: (context, animVal, _) {
+                  return Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _stage,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${(animVal * 100).round()}%',
+                            style: FremTypography.mono(color: scheme.primary),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: FremSpacing.gutterXs),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(FremRadius.full),
+                        child: LinearProgressIndicator(
+                          value: animVal,
+                          minHeight: 6,
+                          backgroundColor: scheme.surfaceContainerHigh,
+                          color: scheme.primaryContainer,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: FremSpacing.gutterXs),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Text(
-                      _stage,
+                      outName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall,
+                      style: FremTypography.mono(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
-                    '${(_progress * 100).round()}%',
-                    style: FremTypography.mono(color: scheme.primary),
-                  ),
-                ],
-              ),
-              const SizedBox(height: FremSpacing.gutterXs),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(FremRadius.full),
-                child: LinearProgressIndicator(
-                  value: _progress,
-                  minHeight: 5,
-                  backgroundColor: scheme.surfaceContainerHigh,
-                  color: scheme.primaryContainer,
-                ),
-              ),
-              const SizedBox(height: FremSpacing.gutterXs),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    outName,
-                    style: FremTypography.mono(
-                      fontSize: 11,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  Text(
-                    '${photo.width} × ${photo.height}',
+                    '$croppedW × $croppedH',
                     style: FremTypography.mono(
                       fontSize: 11,
                       color: scheme.onSurfaceVariant,

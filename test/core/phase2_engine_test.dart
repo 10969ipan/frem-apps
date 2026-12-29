@@ -1,11 +1,18 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frem/core/engine/dng_raw_decoder.dart';
+import 'package:frem/core/engine/export_pipeline.dart';
+import 'package:frem/core/engine/gpu_shader_renderer.dart';
 import 'package:frem/core/engine/icc_exif_writer.dart';
 import 'package:frem/core/models/edit_config.dart';
 import 'package:frem/core/models/export_options.dart';
+import 'package:frem/core/models/photo_asset.dart';
+import 'package:frem/core/services/photo_library_provider.dart';
+import 'package:frem/features/editor/crop/presentation/crop_overlay.dart';
 import 'package:image/image.dart' as img;
 
 void main() {
@@ -77,6 +84,107 @@ void main() {
       expect(ascii.decode(pngWithP3.sublist(37, 41)), 'iCCP');
       // Still decodes cleanly with standard PNG decoder
       expect(img.decodePng(pngWithP3)?.width, 4);
+    });
+  });
+
+  group('Crop, Recent Presets & Real-Time Export', () {
+    test('CropAdjustment JSON roundtrip & CropTemplate centered aspect math', () {
+      const crop = CropAdjustment(
+        left: 0.1,
+        top: 0.2,
+        right: 0.9,
+        bottom: 0.8,
+        aspectPresetId: 'ig_feed',
+        flipHorizontal: true,
+        quarterTurns: 1,
+      );
+      final parsed = CropAdjustment.fromJson(crop.toJson());
+      expect(parsed.left, closeTo(0.1, 1e-6));
+      expect(parsed.right, closeTo(0.9, 1e-6));
+      expect(parsed.aspectPresetId, 'ig_feed');
+      expect(parsed.flipHorizontal, isTrue);
+      expect(parsed.quarterTurns, 1);
+
+      // 16:9 image cropped to 1:1 square
+      final sq = CropTemplate.centeredForAspect(
+        const CropAdjustment(),
+        presetId: 'ig_square',
+        imageAspect: 16 / 9,
+        targetAspect: 1.0,
+      );
+      final (outW, outH) = FremGpuPhotoView.croppedDimensions(1600, 900, sq);
+      expect(outW, closeTo(outH, 2));
+    });
+
+    test('PhotoLibrary tracks recent presets & strips crop on copyPresetToClipboard', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final ctrl = container.read(photoLibraryProvider.notifier);
+      const source = EditConfig(
+        light: LightAdjustment(exposureEv: 0.6),
+        crop: CropAdjustment(left: 0.2, top: 0.2, right: 0.8, bottom: 0.8),
+        preset: PresetAdjustment(presetId: 'noir', intensity: 0.9, shaderIndex: 2),
+      );
+      ctrl.recordPresetUsage(
+        presetId: 'noir',
+        name: 'Noir',
+        shaderIndex: 2,
+        config: source,
+      );
+      ctrl.copyPresetToClipboard(source, label: 'Noir');
+
+      final st = container.read(photoLibraryProvider);
+      expect(st.recentPresets.length, 1);
+      expect(st.recentPresets.first.name, 'Noir');
+      expect(st.hasCopiedPreset, isTrue);
+      expect(st.copiedPresetName, 'Noir');
+      expect(st.copiedPresetConfig!.crop.isModified, isFalse);
+      expect(st.copiedPresetConfig!.light.exposureEv, closeTo(0.6, 1e-6));
+    });
+
+    test('FremExportPipeline streams real-time progress and applies crop & rotate', () async {
+      final tmpDir = await Directory.systemTemp.createTemp('frem_export_test_');
+      addTearDown(() => tmpDir.delete(recursive: true));
+
+      final sample = img.Image(width: 120, height: 80);
+      img.fill(sample, color: img.ColorRgb8(180, 120, 90));
+      final srcFile = File('${tmpDir.path}${Platform.pathSeparator}sample.jpg');
+      await srcFile.writeAsBytes(img.encodeJpg(sample, quality: 90));
+
+      final asset = PhotoAsset(
+        id: 'test-1',
+        title: 'sample',
+        fileName: 'sample.jpg',
+        filePath: srcFile.path,
+        updatedAt: DateTime.now(),
+        isAsset: false,
+        width: 120,
+        height: 80,
+      );
+      const cfg = EditConfig(
+        crop: CropAdjustment(
+          left: 0.0,
+          top: 0.0,
+          right: 0.5,
+          bottom: 1.0,
+          quarterTurns: 1, // 120x80 -> 80x120 -> 50% width crop -> 40x120
+        ),
+      );
+
+      final progressEvents = <double>[];
+      final result = await FremExportPipeline().export(
+        asset: asset,
+        config: cfg,
+        options: const ExportOptions(format: ExportFormat.jpeg),
+        saveToGallery: false,
+        onProgress: (p, _) => progressEvents.add(p),
+      );
+
+      expect(progressEvents.length, greaterThan(10));
+      expect(progressEvents.last, 1.0);
+      expect(result.width, 40);
+      expect(result.height, 120);
     });
   });
 }

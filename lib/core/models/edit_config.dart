@@ -7,6 +7,7 @@ class EditConfig {
     this.light = const LightAdjustment(),
     this.color = const ColorAdjustment(),
     this.lens = const LensAdjustment(),
+    this.crop = const CropAdjustment(),
     this.retouch = const RetouchAdjustment(),
     this.preset = const PresetAdjustment(),
     this.masks = const <MaskLayer>[
@@ -32,6 +33,7 @@ class EditConfig {
   final LightAdjustment light;
   final ColorAdjustment color;
   final LensAdjustment lens;
+  final CropAdjustment crop;
   final RetouchAdjustment retouch;
   final PresetAdjustment preset;
   final List<MaskLayer> masks;
@@ -42,6 +44,7 @@ class EditConfig {
     LightAdjustment? light,
     ColorAdjustment? color,
     LensAdjustment? lens,
+    CropAdjustment? crop,
     RetouchAdjustment? retouch,
     PresetAdjustment? preset,
     List<MaskLayer>? masks,
@@ -52,6 +55,7 @@ class EditConfig {
       light: light ?? this.light,
       color: color ?? this.color,
       lens: lens ?? this.lens,
+      crop: crop ?? this.crop,
       retouch: retouch ?? this.retouch,
       preset: preset ?? this.preset,
       masks: masks ?? this.masks,
@@ -64,6 +68,7 @@ class EditConfig {
         'light': light.toJson(),
         'color': color.toJson(),
         'lens': lens.toJson(),
+        'crop': crop.toJson(),
         'retouch': retouch.toJson(),
         'preset': preset.toJson(),
         'masks': masks.map((m) => m.toJson()).toList(),
@@ -82,6 +87,9 @@ class EditConfig {
       lens: json['lens'] is Map<String, dynamic>
           ? LensAdjustment.fromJson(json['lens'] as Map<String, dynamic>)
           : const LensAdjustment(),
+      crop: json['crop'] is Map<String, dynamic>
+          ? CropAdjustment.fromJson(json['crop'] as Map<String, dynamic>)
+          : const CropAdjustment(),
       retouch: json['retouch'] is Map<String, dynamic>
           ? RetouchAdjustment.fromJson(json['retouch'] as Map<String, dynamic>)
           : const RetouchAdjustment(),
@@ -567,6 +575,122 @@ class MaskLayer {
       enabled: json['enabled'] as bool? ?? true,
       localExposureEv: (json['localExposureEv'] as num?)?.toDouble() ?? 0.0,
       localContrast: (json['localContrast'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
+class CropAdjustment {
+  const CropAdjustment({
+    this.left = 0.0,
+    this.top = 0.0,
+    this.right = 1.0,
+    this.bottom = 1.0,
+    this.aspectPresetId = 'free',
+    this.flipHorizontal = false,
+    this.flipVertical = false,
+    this.quarterTurns = 0,
+  });
+
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+  final String aspectPresetId;
+  final bool flipHorizontal;
+  final bool flipVertical;
+
+  /// Clockwise 90-degree rotation count (`0..3`).
+  final int quarterTurns;
+
+  double get widthFraction => (right - left).clamp(0.08, 1.0);
+  double get heightFraction => (bottom - top).clamp(0.08, 1.0);
+
+  bool get isCropped =>
+      left > 0.002 || top > 0.002 || right < 0.998 || bottom < 0.998;
+
+  bool get isModified =>
+      isCropped || flipHorizontal || flipVertical || (quarterTurns % 4 != 0);
+
+  CropAdjustment copyWith({
+    double? left,
+    double? top,
+    double? right,
+    double? bottom,
+    String? aspectPresetId,
+    bool? flipHorizontal,
+    bool? flipVertical,
+    int? quarterTurns,
+  }) {
+    return CropAdjustment(
+      left: left ?? this.left,
+      top: top ?? this.top,
+      right: right ?? this.right,
+      bottom: bottom ?? this.bottom,
+      aspectPresetId: aspectPresetId ?? this.aspectPresetId,
+      flipHorizontal: flipHorizontal ?? this.flipHorizontal,
+      flipVertical: flipVertical ?? this.flipVertical,
+      quarterTurns: quarterTurns ?? this.quarterTurns,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'left': left,
+        'top': top,
+        'right': right,
+        'bottom': bottom,
+        'aspectPresetId': aspectPresetId,
+        'flipHorizontal': flipHorizontal,
+        'flipVertical': flipVertical,
+        'quarterTurns': quarterTurns,
+      };
+
+  factory CropAdjustment.fromJson(Map<String, dynamic> json) {
+    return CropAdjustment(
+      left: (json['left'] as num?)?.toDouble().clamp(0.0, 0.9) ?? 0.0,
+      top: (json['top'] as num?)?.toDouble().clamp(0.0, 0.9) ?? 0.0,
+      right: (json['right'] as num?)?.toDouble().clamp(0.1, 1.0) ?? 1.0,
+      bottom: (json['bottom'] as num?)?.toDouble().clamp(0.1, 1.0) ?? 1.0,
+      aspectPresetId: json['aspectPresetId'] as String? ?? 'free',
+      flipHorizontal: json['flipHorizontal'] as bool? ?? false,
+      flipVertical: json['flipVertical'] as bool? ?? false,
+      quarterTurns: ((json['quarterTurns'] as num?)?.toInt() ?? 0) % 4,
+    );
+  }
+}
+
+class RecentPresetUsage {
+  const RecentPresetUsage({
+    required this.presetId,
+    required this.name,
+    required this.shaderIndex,
+    required this.config,
+    required this.usedAt,
+  });
+
+  final String presetId;
+  final String name;
+  final int shaderIndex;
+  final EditConfig config;
+  final DateTime usedAt;
+
+  Map<String, dynamic> toJson() => {
+        'presetId': presetId,
+        'name': name,
+        'shaderIndex': shaderIndex,
+        'config': config.toJson(),
+        'usedAt': usedAt.toIso8601String(),
+      };
+
+  factory RecentPresetUsage.fromJson(Map<String, dynamic> json) {
+    return RecentPresetUsage(
+      presetId: json['presetId'] as String? ?? 'natural',
+      name: json['name'] as String? ?? 'Preset',
+      shaderIndex: (json['shaderIndex'] as num?)?.toInt() ?? 0,
+      config: json['config'] is Map<String, dynamic>
+          ? EditConfig.fromJson(json['config'] as Map<String, dynamic>)
+          : const EditConfig(),
+      usedAt: DateTime.tryParse(json['usedAt'] as String? ?? '') ??
+          DateTime.now(),
     );
   }
 }

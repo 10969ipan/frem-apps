@@ -32,16 +32,17 @@ abstract final class FremShaderCache {
 
 /// Real-time 60 fps GPU photo viewport powered by `assets/shaders/frem_editor.frag`.
 ///
-/// Renders the entire photograph at its natural aspect ratio (never cropped),
-/// supports an optional computed subject alpha mask texture ([subjectMaskImage])
-/// for Background Removal + manual `Pulihkan Area` brush strokes, and falls back
-/// safely to [RawImage] in headless tests.
+/// Supports full WYSIWYG crop, 90° rotation, flip, live tone/color/HSL/retouch/preset,
+/// subject alpha mask texture ([subjectMaskImage]), interactive `Pulihkan Area` brush,
+/// and an optional pixel-aligned [overlay] (e.g., interactive CropOverlay).
 class FremGpuPhotoView extends StatefulWidget {
   const FremGpuPhotoView({
     required this.image,
     required this.config,
     this.subjectMaskImage,
     this.borderRadius = 16,
+    this.applyCrop = true,
+    this.overlay,
     this.showHorizonGrid = false,
     this.brushActive = false,
     this.brushSizeNormalized = 0.06,
@@ -53,10 +54,66 @@ class FremGpuPhotoView extends StatefulWidget {
   final EditConfig config;
   final ui.Image? subjectMaskImage;
   final double borderRadius;
+
+  /// When `true` (default), displays the cropped sub-region at the cropped aspect ratio.
+  /// When `false` (during active Crop editing), displays the full rotated+flipped image
+  /// so the outer area remains visible under the crop scrim.
+  final bool applyCrop;
+
+  /// Optional widget stacked directly over the exact photo canvas bounds (e.g. CropOverlay).
+  final Widget? overlay;
+
   final bool showHorizonGrid;
   final bool brushActive;
   final double brushSizeNormalized;
   final void Function(Offset normalizedPos)? onBrushStroke;
+
+  /// Maps a normalized display-space coordinate `(u, v)` back to source image UV
+  /// accounting for current [CropAdjustment] (crop, flip, quarter-turns).
+  static Offset displayToSourceUv(
+    Offset outUv,
+    CropAdjustment crop, {
+    bool applyCrop = true,
+  }) {
+    var x = outUv.dx;
+    var y = outUv.dy;
+    if (applyCrop) {
+      x = crop.left + (crop.right - crop.left) * x;
+      y = crop.top + (crop.bottom - crop.top) * y;
+    }
+    if (crop.flipHorizontal) x = 1.0 - x;
+    if (crop.flipVertical) y = 1.0 - y;
+    final q = crop.quarterTurns % 4;
+    if (q == 1) {
+      final nx = y;
+      final ny = 1.0 - x;
+      x = nx;
+      y = ny;
+    } else if (q == 2) {
+      x = 1.0 - x;
+      y = 1.0 - y;
+    } else if (q == 3) {
+      final nx = 1.0 - y;
+      final ny = x;
+      x = nx;
+      y = ny;
+    }
+    return Offset(x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+  }
+
+  /// Computes the output pixel dimensions after rotation & crop.
+  static (int width, int height) croppedDimensions(
+    int origW,
+    int origH,
+    CropAdjustment crop,
+  ) {
+    final oddTurn = (crop.quarterTurns % 2) == 1;
+    final rotW = oddTurn ? origH : origW;
+    final rotH = oddTurn ? origW : origH;
+    final outW = (rotW * crop.widthFraction).round().clamp(1, rotW);
+    final outH = (rotH * crop.heightFraction).round().clamp(1, rotH);
+    return (outW, outH);
+  }
 
   @override
   State<FremGpuPhotoView> createState() => _FremGpuPhotoViewState();
@@ -89,7 +146,13 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
       );
     }
 
-    final aspect = image.width / math.max(1, image.height);
+    final crop = widget.config.crop;
+    final oddTurn = (crop.quarterTurns % 2) == 1;
+    final rotW = oddTurn ? image.height.toDouble() : image.width.toDouble();
+    final rotH = oddTurn ? image.width.toDouble() : image.height.toDouble();
+    final dispW = widget.applyCrop ? rotW * crop.widthFraction : rotW;
+    final dispH = widget.applyCrop ? rotH * crop.heightFraction : rotH;
+    final aspect = (dispW / math.max(1.0, dispH)).clamp(0.15, 6.0);
 
     return Center(
       child: AspectRatio(
@@ -109,6 +172,7 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
                         image: image,
                         subjectMaskImage: widget.subjectMaskImage,
                         config: widget.config,
+                        applyCrop: widget.applyCrop,
                       ),
                       size: Size.infinite,
                     )
@@ -131,6 +195,7 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
                         ),
                       ),
                     ),
+                  if (widget.overlay != null) widget.overlay!,
                 ],
               ),
             );
@@ -140,8 +205,13 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
                 if (size.width <= 0 || size.height <= 0) return;
                 final nx = (localPos.dx / size.width).clamp(0.0, 1.0);
                 final ny = (localPos.dy / size.height).clamp(0.0, 1.0);
+                final srcUv = FremGpuPhotoView.displayToSourceUv(
+                  Offset(nx, ny),
+                  widget.config.crop,
+                  applyCrop: widget.applyCrop,
+                );
                 setState(() => _brushCursor = localPos);
-                widget.onBrushStroke!(Offset(nx, ny));
+                widget.onBrushStroke!(srcUv);
               }
 
               content = GestureDetector(
@@ -168,12 +238,14 @@ class _FremShaderPainter extends CustomPainter {
     required this.image,
     required this.subjectMaskImage,
     required this.config,
+    required this.applyCrop,
   });
 
   final ui.FragmentProgram program;
   final ui.Image image;
   final ui.Image? subjectMaskImage;
   final EditConfig config;
+  final bool applyCrop;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -217,6 +289,18 @@ class _FremShaderPainter extends CustomPainter {
     setFloat(0.0);
     setFloat(0.0);
     setFloat(0.0);
+
+    // u_cropRect (left, top, right, bottom)
+    setFloat(config.crop.left.clamp(0.0, 0.95));
+    setFloat(config.crop.top.clamp(0.0, 0.95));
+    setFloat(config.crop.right.clamp(0.05, 1.0));
+    setFloat(config.crop.bottom.clamp(0.05, 1.0));
+
+    // u_cropXform (quarterTurns, flipH, flipV, applyCrop)
+    setFloat((config.crop.quarterTurns % 4).toDouble());
+    setFloat(config.crop.flipHorizontal ? 1.0 : 0.0);
+    setFloat(config.crop.flipVertical ? 1.0 : 0.0);
+    setFloat(applyCrop ? 1.0 : 0.0);
 
     // u_preset
     setFloat(config.preset.resolvedShaderIndex.toDouble());
@@ -307,7 +391,8 @@ class _FremShaderPainter extends CustomPainter {
   bool shouldRepaint(covariant _FremShaderPainter oldDelegate) {
     return oldDelegate.image != image ||
         oldDelegate.subjectMaskImage != subjectMaskImage ||
-        oldDelegate.config != config;
+        oldDelegate.config != config ||
+        oldDelegate.applyCrop != applyCrop;
   }
 }
 

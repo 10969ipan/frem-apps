@@ -21,6 +21,8 @@ import '../../../core/services/photo_library_provider.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 import '../background_removal/presentation/background_removal_panel.dart';
 import '../color_hsl/presentation/color_hsl_panel.dart';
+import '../crop/presentation/crop_overlay.dart';
+import '../crop/presentation/crop_panel.dart';
 import '../lens_raw/presentation/lens_raw_panel.dart';
 import '../light_curve/presentation/light_curve_panel.dart';
 import '../masking/presentation/masking_panel.dart';
@@ -28,7 +30,7 @@ import '../presets/presentation/presets_panel.dart';
 import '../retouch/presentation/retouch_panel.dart';
 import '../widgets/live_histogram_overlay.dart';
 
-enum EditorToolTab { light, color, retouch, masking, lens, presets }
+enum EditorToolTab { light, color, crop, retouch, masking, lens, presets }
 
 /// Focused Edge-to-Edge Studio Editor (`workspace_editor_utama` & `workspace_editor_mode_terang`).
 class EditorWorkspaceScreen extends ConsumerStatefulWidget {
@@ -63,6 +65,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   int _lastRenderedStrokeCount = -1;
 
   EditConfig? _lastHistConfig;
+  EditConfig? _cropDragStart;
   HistogramData _cachedHistogram = HistogramData.empty;
 
   @override
@@ -71,6 +74,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     _activeTab = switch (widget.initialTab) {
       'light' => EditorToolTab.light,
       'color' => EditorToolTab.color,
+      'crop' => EditorToolTab.crop,
       'retouch' => EditorToolTab.retouch,
       'masking' => EditorToolTab.masking,
       'lens' => EditorToolTab.lens,
@@ -338,10 +342,38 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                       subjectMaskImage: _subjectMaskImage,
                       config: history.current,
                       borderRadius: FremRadius.lg,
+                      applyCrop: _activeTab != EditorToolTab.crop,
                       showHorizonGrid: _draggingHorizon,
                       brushActive: brushPaintingActive,
                       brushSizeNormalized: _brushSize,
                       onBrushStroke: _handleBrushStroke,
+                      overlay: _activeTab == EditorToolTab.crop &&
+                              _proxy?.previewImage != null
+                          ? CropOverlay(
+                              crop: history.current.crop,
+                              imageAspect: (() {
+                                final img = _proxy!.previewImage;
+                                final odd =
+                                    (history.current.crop.quarterTurns % 2) ==
+                                        1;
+                                final w = odd ? img.height : img.width;
+                                final h = odd ? img.width : img.height;
+                                return w / (h > 0 ? h : 1);
+                              })(),
+                              onDragStart: () =>
+                                  _cropDragStart = history.current,
+                              onDragEnd: () {
+                                if (_cropDragStart != null) {
+                                  historyCtrl
+                                      .pushUndoSnapshot(_cropDragStart!);
+                                  _cropDragStart = null;
+                                }
+                              },
+                              onChanged: (nextCrop) => historyCtrl.preview(
+                                history.current.copyWith(crop: nextCrop),
+                              ),
+                            )
+                          : null,
                     ),
                     if (brushPaintingActive)
                       Positioned(
@@ -511,6 +543,16 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                               }),
                             ),
                             _ToolTabButton(
+                              icon: Icons.crop_rounded,
+                              label: 'Crop',
+                              selected: _activeTab == EditorToolTab.crop,
+                              onTap: () => setState(() {
+                                _showBackgroundRemoval = false;
+                                _brushModeActive = false;
+                                _activeTab = EditorToolTab.crop;
+                              }),
+                            ),
+                            _ToolTabButton(
                               icon: Icons.face_retouching_natural_outlined,
                               label: 'Poles',
                               selected: _activeTab == EditorToolTab.retouch,
@@ -585,6 +627,11 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     return switch (_activeTab) {
       EditorToolTab.light => LightCurvePanel(onAutoLight: _runAutoLight),
       EditorToolTab.color => const ColorHslPanel(),
+      EditorToolTab.crop => CropPanel(
+          photo: photo,
+          imageWidth: _proxy?.previewImage.width ?? photo.width,
+          imageHeight: _proxy?.previewImage.height ?? photo.height,
+        ),
       EditorToolTab.retouch => const RetouchPanel(),
       EditorToolTab.masking => MaskingPanel(
           onOpenBackgroundRemoval: () => setState(() {

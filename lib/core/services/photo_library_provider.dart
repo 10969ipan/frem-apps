@@ -19,6 +19,9 @@ class PhotoLibraryState {
     required this.photos,
     required this.configs,
     required this.customPresets,
+    this.recentPresets = const <RecentPresetUsage>[],
+    this.copiedPresetConfig,
+    this.copiedPresetName,
     this.lastExportResult,
     this.activeExportOptions = const ExportOptions(),
     this.shareAfterExport = false,
@@ -28,11 +31,20 @@ class PhotoLibraryState {
   final List<PhotoAsset> photos;
   final Map<String, EditConfig> configs;
   final List<StudioPreset> customPresets;
+
+  /// Only presets the user has actually applied/used recently (newest-first).
+  final List<RecentPresetUsage> recentPresets;
+
+  /// Clipboard preset/edit ready to paste onto multiple selected photos in Gallery.
+  final EditConfig? copiedPresetConfig;
+  final String? copiedPresetName;
+
   final ExportResult? lastExportResult;
   final ExportOptions activeExportOptions;
   final bool shareAfterExport;
 
   bool get hasPhotos => photos.isNotEmpty;
+  bool get hasCopiedPreset => copiedPresetConfig != null;
 
   PhotoAsset? photoById(String id) {
     for (final p in photos) {
@@ -56,6 +68,10 @@ class PhotoLibraryState {
     List<PhotoAsset>? photos,
     Map<String, EditConfig>? configs,
     List<StudioPreset>? customPresets,
+    List<RecentPresetUsage>? recentPresets,
+    EditConfig? copiedPresetConfig,
+    String? copiedPresetName,
+    bool clearCopiedPreset = false,
     ExportResult? lastExportResult,
     ExportOptions? activeExportOptions,
     bool? shareAfterExport,
@@ -64,6 +80,13 @@ class PhotoLibraryState {
       photos: photos ?? this.photos,
       configs: configs ?? this.configs,
       customPresets: customPresets ?? this.customPresets,
+      recentPresets: recentPresets ?? this.recentPresets,
+      copiedPresetConfig: clearCopiedPreset
+          ? null
+          : (copiedPresetConfig ?? this.copiedPresetConfig),
+      copiedPresetName: clearCopiedPreset
+          ? null
+          : (copiedPresetName ?? this.copiedPresetName),
       lastExportResult: lastExportResult ?? this.lastExportResult,
       activeExportOptions: activeExportOptions ?? this.activeExportOptions,
       shareAfterExport: shareAfterExport ?? this.shareAfterExport,
@@ -89,6 +112,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       final prefs = await SharedPreferences.getInstance();
       final rawConfigs = prefs.getString('frem_saved_configs');
       final rawPresets = prefs.getString('frem_custom_presets');
+      final rawRecentPresets = prefs.getString('frem_recent_presets');
       final rawImported = prefs.getString('frem_imported_photos');
 
       final nextPhotos = <PhotoAsset>[];
@@ -144,10 +168,20 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
             .toList();
       }
 
+      var nextRecentPresets = const <RecentPresetUsage>[];
+      if (rawRecentPresets != null) {
+        final list = jsonDecode(rawRecentPresets) as List<dynamic>;
+        nextRecentPresets = list
+            .whereType<Map<String, dynamic>>()
+            .map(RecentPresetUsage.fromJson)
+            .toList();
+      }
+
       state = state.copyWith(
         photos: nextPhotos,
         configs: nextConfigs,
         customPresets: nextPresets,
+        recentPresets: nextRecentPresets,
       );
     } catch (_) {}
   }
@@ -165,6 +199,14 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       final prefs = await SharedPreferences.getInstance();
       final serialized = state.customPresets.map((p) => p.toJson()).toList();
       await prefs.setString('frem_custom_presets', jsonEncode(serialized));
+    } catch (_) {}
+  }
+
+  Future<void> _persistRecentPresets() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final serialized = state.recentPresets.map((r) => r.toJson()).toList();
+      await prefs.setString('frem_recent_presets', jsonEncode(serialized));
     } catch (_) {}
   }
 
@@ -305,13 +347,64 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
         hasTransparentBackground:
             config.backgroundRemoval.mode == BackgroundReplacementMode.transparent,
       );
-    }).toList();
+    }).toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
     state = state.copyWith(photos: nextPhotos, configs: nextConfigs);
+    if (presetName != null && config.preset.presetId != 'natural') {
+      recordPresetUsage(
+        presetId: config.preset.presetId,
+        name: presetName,
+        shaderIndex: config.preset.resolvedShaderIndex,
+        config: config,
+      );
+    }
     if (persist) {
       _persistConfigs();
       _persistPhotos();
     }
+  }
+
+  /// Tracks a recently-used preset (newest-first, max 10 entries) for the Edit Hub.
+  void recordPresetUsage({
+    required String presetId,
+    required String name,
+    required int shaderIndex,
+    required EditConfig config,
+  }) {
+    final entry = RecentPresetUsage(
+      presetId: presetId,
+      name: name,
+      shaderIndex: shaderIndex,
+      config: config,
+      usedAt: DateTime.now(),
+    );
+    final deduped = [
+      entry,
+      ...state.recentPresets.where((r) => r.presetId != presetId),
+    ].take(10).toList();
+    state = state.copyWith(recentPresets: deduped);
+    _persistRecentPresets();
+  }
+
+  /// Copies an [EditConfig] (strip photo-specific crop/brush strokes so paste is clean!)
+  /// into the global preset clipboard for multi-photo pasting in Gallery/Batch Edit.
+  void copyPresetToClipboard(EditConfig source, {required String label}) {
+    final portable = source.copyWith(
+      crop: const CropAdjustment(),
+      showOriginal: false,
+      backgroundRemoval: source.backgroundRemoval.copyWith(
+        brushStrokes: const <MaskBrushStroke>[],
+      ),
+    );
+    state = state.copyWith(
+      copiedPresetConfig: portable,
+      copiedPresetName: label,
+    );
+  }
+
+  void clearCopiedPreset() {
+    state = state.copyWith(clearCopiedPreset: true);
   }
 
   StudioPreset saveCustomPreset(String name, EditConfig config) {
@@ -364,11 +457,19 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     Set<String> photoIds,
     EditConfig sourceConfig, {
     bool adaptRawTone = false,
+    String? presetLabel,
   }) {
+    final resolvedLabel = presetLabel ??
+        state.allPresets
+            .where((p) => p.id == sourceConfig.preset.presetId)
+            .map((p) => p.name)
+            .firstOrNull;
     final nextConfigs = Map<String, EditConfig>.from(state.configs);
     for (final id in photoIds) {
       final photo = state.photoById(id);
-      var applied = sourceConfig;
+      var applied = sourceConfig.copyWith(
+        crop: nextConfigs[id]?.crop ?? const CropAdjustment(),
+      );
       if (adaptRawTone && photo != null && photo.isRaw) {
         // Phase 2 RAW profile adaptation: protect highlight headroom & align tone
         applied = applied.copyWith(
@@ -382,8 +483,13 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     }
     final nextPhotos = state.photos.map((p) {
       if (!photoIds.contains(p.id)) return p;
-      return p.copyWith(isEdited: true, updatedAt: DateTime.now());
-    }).toList();
+      return p.copyWith(
+        isEdited: true,
+        presetLabel: resolvedLabel ?? p.presetLabel,
+        updatedAt: DateTime.now(),
+      );
+    }).toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     state = state.copyWith(photos: nextPhotos, configs: nextConfigs);
     _persistConfigs();
     _persistPhotos();

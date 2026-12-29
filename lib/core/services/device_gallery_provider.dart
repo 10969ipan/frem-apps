@@ -9,44 +9,76 @@ import '../models/photo_asset.dart';
 
 enum GalleryAccessStatus { loading, authorized, denied, unavailable }
 
+class DeviceAlbumInfo {
+  const DeviceAlbumInfo({
+    required this.entity,
+    required this.name,
+    required this.count,
+  });
+
+  final AssetPathEntity entity;
+  final String name;
+  final int count;
+
+  String get id => entity.id;
+}
+
 class DeviceGalleryState {
   const DeviceGalleryState({
     this.status = GalleryAccessStatus.loading,
+    this.albums = const <DeviceAlbumInfo>[],
+    this.selectedAlbumId,
     this.assets = const <AssetEntity>[],
     this.hasMore = false,
     this.isLoadingMore = false,
+    this.isSwitchingAlbum = false,
   });
 
   final GalleryAccessStatus status;
+  final List<DeviceAlbumInfo> albums;
+  final String? selectedAlbumId;
   final List<AssetEntity> assets;
   final bool hasMore;
   final bool isLoadingMore;
+  final bool isSwitchingAlbum;
+
+  DeviceAlbumInfo? get selectedAlbum {
+    for (final a in albums) {
+      if (a.id == selectedAlbumId) return a;
+    }
+    return albums.firstOrNull;
+  }
 
   DeviceGalleryState copyWith({
     GalleryAccessStatus? status,
+    List<DeviceAlbumInfo>? albums,
+    String? selectedAlbumId,
     List<AssetEntity>? assets,
     bool? hasMore,
     bool? isLoadingMore,
+    bool? isSwitchingAlbum,
   }) {
     return DeviceGalleryState(
       status: status ?? this.status,
+      albums: albums ?? this.albums,
+      selectedAlbumId: selectedAlbumId ?? this.selectedAlbumId,
       assets: assets ?? this.assets,
       hasMore: hasMore ?? this.hasMore,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      isSwitchingAlbum: isSwitchingAlbum ?? this.isSwitchingAlbum,
     );
   }
 }
 
-/// Real Android MediaStore / iOS PhotoKit gallery feed sorted newest-first.
-///
-/// Paginates 30 items per page and uses OS hardware-cached thumbnails so scrolling
-/// stays 60 fps with minimal RAM usage on entry-level phones.
+/// Real Android MediaStore / iOS PhotoKit gallery feed supporting ALL device
+/// albums (Recent/All, Camera, Screenshots, WhatsApp, Frem, etc.) sorted newest-first.
 class DeviceGalleryController extends Notifier<DeviceGalleryState> {
   static const int _pageSize = 30;
-  AssetPathEntity? _recentAlbum;
+  AssetPathEntity? _activeAlbum;
+  int _activeAlbumTotal = 0;
   int _currentPage = 0;
 
-  // Bounded in-memory thumbnail cache (evicted above 60 entries ~1.5 MB total)
+  // Bounded in-memory thumbnail cache (evicted above 80 entries ~2 MB total)
   final Map<String, Uint8List> _thumbCache = {};
 
   @override
@@ -59,26 +91,29 @@ class DeviceGalleryController extends Notifier<DeviceGalleryState> {
     if (!Platform.isAndroid && !Platform.isIOS) {
       state = const DeviceGalleryState(
         status: GalleryAccessStatus.unavailable,
+        albums: <DeviceAlbumInfo>[],
         assets: <AssetEntity>[],
         hasMore: false,
       );
       return;
     }
+
     state = state.copyWith(status: GalleryAccessStatus.loading);
     try {
       final perm = await PhotoManager.requestPermissionExtend();
       if (!perm.isAuth && !perm.hasAccess) {
         state = state.copyWith(
           status: GalleryAccessStatus.denied,
+          albums: const <DeviceAlbumInfo>[],
           assets: const <AssetEntity>[],
           hasMore: false,
         );
         return;
       }
 
-      final albums = await PhotoManager.getAssetPathList(
+      final paths = await PhotoManager.getAssetPathList(
         type: RequestType.image,
-        onlyAll: true,
+        onlyAll: false,
         filterOption: FilterOptionGroup(
           orders: [
             const OrderOption(
@@ -89,53 +124,97 @@ class DeviceGalleryController extends Notifier<DeviceGalleryState> {
         ),
       );
 
-      if (albums.isEmpty) {
+      final albumInfos = <DeviceAlbumInfo>[];
+      for (final path in paths) {
+        final cnt = await path.assetCountAsync;
+        if (cnt <= 0) continue;
+        final displayName = path.isAll ? 'Semua Foto' : path.name;
+        albumInfos.add(
+          DeviceAlbumInfo(entity: path, name: displayName, count: cnt),
+        );
+      }
+
+      if (albumInfos.isEmpty) {
         state = const DeviceGalleryState(
           status: GalleryAccessStatus.authorized,
+          albums: <DeviceAlbumInfo>[],
           assets: <AssetEntity>[],
           hasMore: false,
         );
         return;
       }
 
-      _recentAlbum = albums.first;
+      // Preserve currently selected album if refreshing, otherwise use All/Recent
+      final chosen = albumInfos.firstWhere(
+        (a) => a.id == state.selectedAlbumId,
+        orElse: () => albumInfos.first,
+      );
+
+      _activeAlbum = chosen.entity;
+      _activeAlbumTotal = chosen.count;
       _currentPage = 0;
-      final items = await _recentAlbum!.getAssetListPaged(
+
+      final items = await _activeAlbum!.getAssetListPaged(
         page: 0,
         size: _pageSize,
       );
-      final total = await _recentAlbum!.assetCountAsync;
 
       state = DeviceGalleryState(
         status: GalleryAccessStatus.authorized,
+        albums: albumInfos,
+        selectedAlbumId: chosen.id,
         assets: items,
-        hasMore: items.length < total,
+        hasMore: items.length < _activeAlbumTotal,
       );
     } catch (_) {
-      // Safe fallback in headless tests / desktop where PhotoManager isn't available
       state = const DeviceGalleryState(
         status: GalleryAccessStatus.unavailable,
+        albums: <DeviceAlbumInfo>[],
         assets: <AssetEntity>[],
         hasMore: false,
       );
     }
   }
 
+  /// Switches the active gallery album and loads its latest photos.
+  Future<void> selectAlbum(DeviceAlbumInfo album) async {
+    if (state.selectedAlbumId == album.id && state.assets.isNotEmpty) return;
+    state = state.copyWith(
+      selectedAlbumId: album.id,
+      isSwitchingAlbum: true,
+    );
+    try {
+      _activeAlbum = album.entity;
+      _activeAlbumTotal = album.count;
+      _currentPage = 0;
+      final items = await album.entity.getAssetListPaged(
+        page: 0,
+        size: _pageSize,
+      );
+      state = state.copyWith(
+        assets: items,
+        hasMore: items.length < _activeAlbumTotal,
+        isSwitchingAlbum: false,
+      );
+    } catch (_) {
+      state = state.copyWith(isSwitchingAlbum: false);
+    }
+  }
+
   Future<void> loadMore() async {
-    if (_recentAlbum == null || !state.hasMore || state.isLoadingMore) return;
+    if (_activeAlbum == null || !state.hasMore || state.isLoadingMore) return;
     state = state.copyWith(isLoadingMore: true);
     try {
       final nextPage = _currentPage + 1;
-      final more = await _recentAlbum!.getAssetListPaged(
+      final more = await _activeAlbum!.getAssetListPaged(
         page: nextPage,
         size: _pageSize,
       );
       _currentPage = nextPage;
-      final total = await _recentAlbum!.assetCountAsync;
       final combined = [...state.assets, ...more];
       state = state.copyWith(
         assets: combined,
-        hasMore: combined.length < total && more.isNotEmpty,
+        hasMore: combined.length < _activeAlbumTotal && more.isNotEmpty,
         isLoadingMore: false,
       );
     } catch (_) {
@@ -159,7 +238,7 @@ class DeviceGalleryController extends Notifier<DeviceGalleryState> {
         quality: 75,
       );
       if (data != null) {
-        if (_thumbCache.length >= 60) {
+        if (_thumbCache.length >= 80) {
           _thumbCache.remove(_thumbCache.keys.first);
         }
         _thumbCache[key] = data;

@@ -12,10 +12,18 @@ import '../../../core/services/photo_library_provider.dart';
 import '../../../core/widgets/device_asset_thumb.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 
-/// Edit tab hub (`edit_frem`) — starts cleanly empty when no edits exist and
-/// offers 1-tap access to recent device photos.
+/// Edit tab hub (`edit_frem`) — displays ONLY recently-used presets (never all
+/// unvisited presets) plus 1-tap Copy Preset -> Paste to multiple gallery photos.
 class EditHubScreen extends ConsumerWidget {
   const EditHubScreen({super.key});
+
+  String _formatDate(DateTime dt) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+  }
 
   Future<void> _openDeviceAsset(
     BuildContext context,
@@ -32,6 +40,26 @@ class EditHubScreen extends ConsumerWidget {
     }
   }
 
+  void _copyAndOpenBatchPaste(
+    BuildContext context,
+    WidgetRef ref,
+    EditConfig config,
+    String presetName,
+  ) {
+    ref.read(photoLibraryProvider.notifier).copyPresetToClipboard(
+          config,
+          label: presetName,
+        );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Preset "$presetName" disalin. Pilih foto untuk menempel.',
+        ),
+      ),
+    );
+    context.push('/gallery/batch?pasteMode=1');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -39,7 +67,7 @@ class EditHubScreen extends ConsumerWidget {
     final library = ref.watch(photoLibraryProvider);
     final deviceGallery = ref.watch(deviceGalleryProvider);
     final latest = library.photos.firstOrNull;
-    final recommended = StudioPreset.builtIn.skip(1).toList();
+    final recentPresets = library.recentPresets;
 
     return Scaffold(
       appBar: AppBar(
@@ -49,6 +77,12 @@ class EditHubScreen extends ConsumerWidget {
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         actions: [
+          if (library.hasCopiedPreset)
+            TextButton.icon(
+              onPressed: () => context.push('/gallery/batch?pasteMode=1'),
+              icon: const Icon(Icons.content_paste_rounded, size: 16),
+              label: const Text('Tempel'),
+            ),
           IconButton(
             tooltip: 'Import Foto',
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 22),
@@ -123,7 +157,9 @@ class EditHubScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${latest.width} × ${latest.height} · ISO ${latest.iso} · ${latest.aperture}',
+                                  'Preset ${latest.presetLabel} · ${_formatDate(latest.updatedAt)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: FremTypography.mono(
                                     fontSize: 11,
                                     color: scheme.onSurfaceVariant,
@@ -132,7 +168,29 @@ class EditHubScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          Icon(Icons.tune_rounded, color: scheme.primary),
+                          const SizedBox(width: 8),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              minimumSize: const Size(0, 32),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(FremRadius.full),
+                              ),
+                            ),
+                            onPressed: () => _copyAndOpenBatchPaste(
+                              context,
+                              ref,
+                              library.configFor(latest.id),
+                              latest.presetLabel,
+                            ),
+                            icon: const Icon(Icons.copy_rounded, size: 14),
+                            label: const Text('Salin Preset'),
+                          ),
                         ],
                       ),
                     ),
@@ -141,95 +199,6 @@ class EditHubScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: FremSpacing.gutterLg),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  l10n.recommendedPresets,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                Text(
-                  '${recommended.length} Preset',
-                  style: FremTypography.mono(
-                    fontSize: 11,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: FremSpacing.gutterSm),
-            SizedBox(
-              height: 112,
-              child: Row(
-                children: [
-                  for (var i = 0; i < recommended.length; i++) ...[
-                    if (i > 0) const SizedBox(width: FremSpacing.gutterXs),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          final preset = recommended[i];
-                          final current = library.configFor(latest.id);
-                          ref
-                              .read(photoLibraryProvider.notifier)
-                              .savePhotoConfig(
-                                latest.id,
-                                current.copyWith(
-                                  preset: PresetAdjustment(
-                                    presetId: preset.id,
-                                    intensity: current.preset.intensity,
-                                    shaderIndex: preset.shaderIndex,
-                                  ),
-                                ),
-                              );
-                          context.push('/editor/${latest.id}');
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(FremRadius.md),
-                            border: Border.all(
-                              color: latest.presetLabel.toLowerCase() ==
-                                      recommended[i].id
-                                  ? scheme.primary
-                                  : scheme.outlineVariant,
-                            ),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: FremPhotoThumb(
-                                  asset: latest,
-                                  cacheWidth: 200,
-                                  presetId: recommended[i].id,
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 5),
-                                child: Text(
-                                  recommended[i].name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelSmall
-                                      ?.copyWith(
-                                        color: latest.presetLabel.toLowerCase() ==
-                                                recommended[i].id
-                                            ? scheme.primary
-                                            : scheme.onSurface,
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
           ] else ...[
             // Clean empty state when user has not edited any photo yet
             Container(
@@ -249,7 +218,7 @@ class EditHubScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Pilih foto dari galeri perangkat Anda untuk mulai mengedit cahaya, kurva RGB, HSL, optika lensa, dan RAW.',
+                    'Pilih foto dari galeri perangkat Anda untuk mulai mengedit cahaya, kurva RGB, HSL, crop, optika lensa, dan RAW.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -269,34 +238,254 @@ class EditHubScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            if (deviceGallery.assets.isNotEmpty) ...[
-              const SizedBox(height: FremSpacing.gutterLg),
+            const SizedBox(height: FremSpacing.gutterLg),
+          ],
+
+          // Section: ONLY Recently Used Presets + Copy-Paste to Multiple Photos
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
               Text(
-                'Foto Terbaru di Perangkat',
+                'Preset Terakhir Digunakan',
                 style: Theme.of(context).textTheme.titleSmall,
               ),
-              const SizedBox(height: FremSpacing.gutterSm),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: FremSpacing.gutterXs,
-                  crossAxisSpacing: FremSpacing.gutterXs,
+              Text(
+                '${recentPresets.length} Digunakan',
+                style: FremTypography.mono(
+                  fontSize: 11,
+                  color: scheme.onSurfaceVariant,
                 ),
-                itemCount: deviceGallery.assets.take(9).length,
-                itemBuilder: (context, index) {
-                  final entity = deviceGallery.assets[index];
-                  return GestureDetector(
-                    onTap: () => _openDeviceAsset(context, ref, entity),
-                    child: ClipRRect(
+              ),
+            ],
+          ),
+          const SizedBox(height: FremSpacing.gutterSm),
+          if (recentPresets.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(FremSpacing.gutterMd),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(FremRadius.lg),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.history_rounded,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: FremSpacing.gutterSm),
+                  Expanded(
+                    child: Text(
+                      'Belum ada preset yang baru digunakan. Terapkan preset di Editor agar muncul di sini dan siap disalin ke banyak foto.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            SizedBox(
+              height: 152,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: recentPresets.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: FremSpacing.gutterXs),
+                itemBuilder: (context, i) {
+                  final recent = recentPresets[i];
+                  final isCopied = library.copiedPresetName == recent.name;
+                  return Container(
+                    width: 124,
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(FremRadius.md),
-                      child: DeviceAssetThumb(entity: entity, thumbSize: 220),
+                      border: Border.all(
+                        color:
+                            isCopied ? scheme.primary : scheme.outlineVariant,
+                        width: isCopied ? 1.5 : 1.0,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              if (latest != null) {
+                                ref
+                                    .read(photoLibraryProvider.notifier)
+                                    .savePhotoConfig(
+                                      latest.id,
+                                      recent.config.copyWith(
+                                        crop: library.configFor(latest.id).crop,
+                                      ),
+                                    );
+                                context.push('/editor/${latest.id}');
+                              } else {
+                                _copyAndOpenBatchPaste(
+                                  context,
+                                  ref,
+                                  recent.config,
+                                  recent.name,
+                                );
+                              }
+                            },
+                            child: latest != null
+                                ? FremPhotoThumb(
+                                    asset: latest,
+                                    cacheWidth: 220,
+                                    config: recent.config,
+                                  )
+                                : Container(
+                                    color: scheme.surfaceContainer,
+                                    alignment: Alignment.center,
+                                    child: Icon(
+                                      Icons.style_outlined,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(7, 5, 7, 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                recent.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(fontSize: 11),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _formatDate(recent.usedAt),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: FremTypography.mono(
+                                  fontSize: 9,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              InkWell(
+                                borderRadius:
+                                    BorderRadius.circular(FremRadius.full),
+                                onTap: () => _copyAndOpenBatchPaste(
+                                  context,
+                                  ref,
+                                  recent.config,
+                                  recent.name,
+                                ),
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: scheme.surfaceContainer,
+                                    borderRadius:
+                                        BorderRadius.circular(FremRadius.full),
+                                    border: Border.all(
+                                      color: isCopied
+                                          ? scheme.primary
+                                          : scheme.outlineVariant,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.copy_rounded,
+                                        size: 11,
+                                        color: scheme.primary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Salin & Tempel',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall
+                                            ?.copyWith(
+                                              fontSize: 10,
+                                              color: scheme.primary,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 },
               ),
-            ],
+            ),
+            const SizedBox(height: FremSpacing.gutterSm),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(FremRadius.full),
+                ),
+              ),
+              onPressed: () {
+                final pick = recentPresets.first;
+                _copyAndOpenBatchPaste(
+                  context,
+                  ref,
+                  pick.config,
+                  pick.name,
+                );
+              },
+              icon: const Icon(Icons.content_paste_go_rounded, size: 17),
+              label: Text(
+                'Salin "${recentPresets.first.name}" & Tempel ke Banyak Foto',
+              ),
+            ),
+          ],
+
+          if (latest == null && deviceGallery.assets.isNotEmpty) ...[
+            const SizedBox(height: FremSpacing.gutterLg),
+            Text(
+              'Foto Terbaru di Perangkat',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: FremSpacing.gutterSm),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: FremSpacing.gutterXs,
+                crossAxisSpacing: FremSpacing.gutterXs,
+              ),
+              itemCount: deviceGallery.assets.take(9).length,
+              itemBuilder: (context, index) {
+                final entity = deviceGallery.assets[index];
+                return GestureDetector(
+                  onTap: () => _openDeviceAsset(context, ref, entity),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(FremRadius.md),
+                    child: DeviceAssetThumb(
+                      entity: entity,
+                      thumbSize: 220,
+                      showDateLabel: true,
+                    ),
+                  ),
+                );
+              },
+            ),
           ],
         ],
       ),

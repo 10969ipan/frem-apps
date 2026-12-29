@@ -5,11 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/engine/export_pipeline.dart';
+import '../../../core/engine/gpu_shader_renderer.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/models/export_options.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
-import '../../../core/widgets/frem_photo_thumb.dart';
+import '../../../core/widgets/frem_live_edited_preview.dart';
 import '../../../core/widgets/frem_slider.dart';
 
 /// Export options screen (`ekspor_foto`).
@@ -61,7 +62,15 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
       );
     }
     final config = library.configFor(photo.id);
-    final estMb = FremExportPipeline.estimateFileSizeMb(photo, _options);
+    final (croppedW, croppedH) = FremGpuPhotoView.croppedDimensions(
+      photo.width,
+      photo.height,
+      config.crop,
+    );
+    final estMb = FremExportPipeline.estimateFileSizeMb(
+      photo.copyWith(width: croppedW, height: croppedH),
+      _options,
+    );
     final colorSpaceText = _options.colorSpace == ExportColorSpace.displayP3
         ? 'Display P3'
         : 'sRGB';
@@ -101,7 +110,7 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
             child: ListView(
               padding: const EdgeInsets.all(FremSpacing.pageMargin),
               children: [
-                // Photo info header card
+                // Live WYSIWYG Edited Preview & File Metadata Card
                 Container(
                   padding: const EdgeInsets.all(FremSpacing.gutterSm),
                   decoration: BoxDecoration(
@@ -109,50 +118,40 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                     borderRadius: BorderRadius.circular(FremRadius.lg),
                     border: Border.all(color: scheme.outlineVariant),
                   ),
-                  child: Row(
+                  child: Column(
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(FremRadius.md),
-                        child: SizedBox(
-                          width: 60,
-                          height: 74,
-                          child: FremPhotoThumb(
-                            asset: photo,
-                            cacheWidth: 180,
-                            config: config,
-                          ),
+                      Container(
+                        height: 200,
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(FremRadius.md),
+                        ),
+                        child: FremLiveEditedPreview(
+                          asset: photo,
+                          config: config,
+                          borderRadius: FremRadius.sm,
                         ),
                       ),
-                      const SizedBox(width: FremSpacing.gutterSm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              photo.fileName
-                                  .replaceAll(RegExp(r'\.[^.]+$'), ''),
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${photo.width} × ${photo.height} px · ${photo.dpi} DPI',
-                              style: FremTypography.mono(
-                                fontSize: 11,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
+                      const SizedBox(height: FremSpacing.gutterSm),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '~${estMb.toStringAsFixed(1)} MB',
-                                  style: FremTypography.mono(
-                                    fontSize: 11,
-                                    color: scheme.primary,
-                                  ),
+                                  photo.fileName
+                                      .replaceAll(RegExp(r'\.[^.]+$'), ''),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium,
                                 ),
+                                const SizedBox(height: 3),
                                 Text(
-                                  ' · $colorSpaceText',
+                                  '$croppedW × $croppedH px · ${photo.dpi} DPI',
                                   style: FremTypography.mono(
                                     fontSize: 11,
                                     color: scheme.onSurfaceVariant,
@@ -160,8 +159,28 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                                 ),
                               ],
                             ),
-                          ],
-                        ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                '~${estMb.toStringAsFixed(1)} MB',
+                                style: FremTypography.mono(
+                                  fontSize: 12,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                colorSpaceText,
+                                style: FremTypography.mono(
+                                  fontSize: 11,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ],
                   ),
