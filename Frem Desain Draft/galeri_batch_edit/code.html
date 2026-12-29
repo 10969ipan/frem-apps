@@ -1,0 +1,455 @@
+<!DOCTYPE html><html lang="id" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Galeri &amp; Batch Edit — Frem</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#52525B',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E4E4E7',
+        'light-on-secondary-container': '#18181B',
+        'light-tertiary': '#2563EB',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#DBEAFE',
+        'light-on-tertiary-container': '#1E3A8A',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#FFFFFF',
+        'light-on-background': '#0A0A0A',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#F4F4F5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FAFAFA',
+        'light-surface-container': '#F4F4F5',
+        'light-surface-container-high': '#E4E4E7',
+        'light-surface-container-highest': '#D4D4D8',
+        'light-on-surface': '#0A0A0A',
+        'light-surface-variant': '#E4E4E7',
+        'light-on-surface-variant': '#52525B',
+        'light-outline': '#71717A',
+        'light-outline-variant': '#E4E4E7',
+        'light-inverse-surface': '#18181B',
+        'light-inverse-on-surface': '#FAFAFA',
+        'light-inverse-primary': '#60A5FA',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#60A5FA',
+        'dark-on-primary': '#09090B',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#E4E4E7',
+        'dark-on-secondary': '#09090B',
+        'dark-secondary-container': '#27272A',
+        'dark-on-secondary-container': '#E4E4E7',
+        'dark-tertiary': '#93C5FD',
+        'dark-on-tertiary': '#09090B',
+        'dark-tertiary-container': '#1E3A8A',
+        'dark-on-tertiary-container': '#DBEAFE',
+        'dark-error': '#F87171',
+        'dark-on-error': '#09090B',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0A0A0A',
+        'dark-on-background': '#FAFAFA',
+        'dark-surface': '#0A0A0A',
+        'dark-surface-dim': '#0A0A0A',
+        'dark-surface-bright': '#27272A',
+        'dark-surface-container-lowest': '#08080A',
+        'dark-surface-container-low': '#121214',
+        'dark-surface-container': '#18181B',
+        'dark-surface-container-high': '#222226',
+        'dark-surface-container-highest': '#2C2C32',
+        'dark-on-surface': '#FAFAFA',
+        'dark-surface-variant': '#27272A',
+        'dark-on-surface-variant': '#A1A1AA',
+        'dark-outline': '#71717A',
+        'dark-outline-variant': '#27272A',
+        'dark-inverse-surface': '#FAFAFA',
+        'dark-inverse-on-surface': '#18181B',
+        'dark-inverse-primary': '#2563EB',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-2xs': '4px',
+        'gutter-xs': '8px',
+        'gutter-sm': '12px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '12px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('frem-theme');
+        var root = document.documentElement;
+        if (saved === 'light') {
+          root.classList.remove('dark');
+        } else if (saved === 'system') {
+          if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+        } else {
+          root.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col justify-between bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Gallery Header -->
+    <header class="sticky top-0 flex items-center justify-between px-page-margin py-gutter-xs min-h-[48px] backdrop-blur-md bg-light-surface/85 dark:bg-dark-surface/85 border-b border-light-outline-variant dark:border-dark-outline-variant z-20">
+      <div class="flex items-center gap-gutter-xs">
+        <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface tracking-tight">Frem</span>
+        <span class="inline-flex items-center px-gutter-xs py-gutter-2xs rounded-full bg-light-surface-container dark:bg-dark-surface-container font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span data-design-text-token="mono-sm">6 Foto</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <button id="btn-select-all" type="button" class="px-gutter-sm py-gutter-2xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-label-md">
+          <span data-design-text-token="label-md">Pilih Semua</span>
+        </button>
+        <button data-component-id="button-icon-ghost" data-component-type="button" data-component-variant="icon" type="button" aria-label="Impor foto baru" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant transition-colors duration-state-change hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface">
+          <span class="material-symbols-outlined text-title-md">add_photo_alternate</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Gallery Area -->
+    <main class="flex-1 px-page-margin py-gutter-sm flex flex-col gap-gutter-sm">
+      <!-- Category Filter Chips -->
+      <div class="flex items-center gap-gutter-2xs" role="group" aria-label="Filter galeri">
+        <button type="button" data-gal-cat="all" aria-pressed="true" class="gal-cat-btn px-gutter-sm py-gutter-2xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-body text-label-md transition-colors duration-state-change">
+          <span data-design-text-token="label-md">Semua</span>
+        </button>
+        <button type="button" data-gal-cat="raw" aria-pressed="false" class="gal-cat-btn px-gutter-sm py-gutter-2xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-body text-label-md transition-colors duration-state-change">
+          <span data-design-text-token="label-md">RAW</span>
+        </button>
+        <button type="button" data-gal-cat="edited" aria-pressed="false" class="gal-cat-btn px-gutter-sm py-gutter-2xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-body text-label-md transition-colors duration-state-change">
+          <span data-design-text-token="label-md">Diedit</span>
+        </button>
+        <button type="button" data-gal-cat="cutout" aria-pressed="false" class="gal-cat-btn px-gutter-sm py-gutter-2xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-body text-label-md transition-colors duration-state-change">
+          <span data-design-text-token="label-md">Tanpa Latar</span>
+        </button>
+      </div>
+
+      <!-- 3-Column Photo Grid -->
+      <div class="grid grid-cols-3 gap-gutter-xs" role="group" aria-label="Daftar foto untuk batch edit">
+        <!-- Item 1 (Selected) -->
+        <button type="button" data-selected="true" data-cat="raw edited" class="photo-tile relative aspect-[3/4] rounded-md overflow-hidden border-2 border-light-primary dark:border-dark-primary bg-light-surface-container dark:bg-dark-surface-container">
+          <img src="images/image_1.png" alt="Foto lanskap gunung 1" class="w-full h-full object-cover">
+          <span class="tile-check absolute top-gutter-2xs right-gutter-2xs inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">check</span>
+          </span>
+        </button>
+
+        <!-- Item 2 (Selected) -->
+        <button type="button" data-selected="true" data-cat="cutout edited" class="photo-tile relative aspect-[3/4] rounded-md overflow-hidden border-2 border-light-primary dark:border-dark-primary bg-light-surface-container dark:bg-dark-surface-container">
+          <img src="images/image_2.png" alt="Potret studio subjek 1" class="w-full h-full object-cover">
+          <span class="tile-check absolute top-gutter-2xs right-gutter-2xs inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">check</span>
+          </span>
+        </button>
+
+        <!-- Item 3 (Selected) -->
+        <button type="button" data-selected="true" data-cat="raw" class="photo-tile relative aspect-[3/4] rounded-md overflow-hidden border-2 border-light-primary dark:border-dark-primary bg-light-surface-container dark:bg-dark-surface-container">
+          <img src="images/image_1.png" alt="Foto lanskap gunung 2" class="w-full h-full object-cover contrast-125 sepia-[.25]">
+          <span class="tile-check absolute top-gutter-2xs right-gutter-2xs inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">check</span>
+          </span>
+        </button>
+
+        <!-- Item 4 -->
+        <button type="button" data-selected="false" data-cat="edited" class="photo-tile relative aspect-[3/4] rounded-md overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container">
+          <img src="images/image_1.png" alt="Foto lanskap monokrom" class="w-full h-full object-cover grayscale contrast-150">
+          <span class="tile-check hidden absolute top-gutter-2xs right-gutter-2xs inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">check</span>
+          </span>
+        </button>
+
+        <!-- Item 5 -->
+        <button type="button" data-selected="false" data-cat="cutout" class="photo-tile relative aspect-[3/4] rounded-md overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container">
+          <img src="images/image_2.png" alt="Potret studio subjek 2" class="w-full h-full object-cover grayscale">
+          <span class="tile-check hidden absolute top-gutter-2xs right-gutter-2xs inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">check</span>
+          </span>
+        </button>
+
+        <!-- Item 6 -->
+        <button type="button" data-selected="false" data-cat="raw" class="photo-tile relative aspect-[3/4] rounded-md overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container">
+          <img src="images/image_1.png" alt="Foto lanskap nordic" class="w-full h-full object-cover saturate-75 brightness-105">
+          <span class="tile-check hidden absolute top-gutter-2xs right-gutter-2xs inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">check</span>
+          </span>
+        </button>
+      </div>
+    </main>
+
+    <!-- Bottom Batch Edit Control Deck -->
+    <section aria-label="Aksi batch edit" class="sticky bottom-0 backdrop-blur-md bg-light-surface-container-low/90 dark:bg-dark-surface-container-low/90 border-t border-light-outline-variant dark:border-dark-outline-variant rounded-t-xl flex flex-col">
+      <div class="px-page-margin pt-gutter-sm pb-gutter-xs flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-gutter-xs">
+            <span id="batch-count-label" data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface dark:text-dark-on-surface">3 foto dipilih</span>
+            <span id="preset-sync-status" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">Preset: Filmic</span>
+          </div>
+          <button id="btn-clear-selection" type="button" class="px-gutter-xs py-gutter-2xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-body text-label-md">
+            <span data-design-text-token="label-md">Batal</span>
+          </button>
+        </div>
+
+        <!-- Adaptive RAW Color Match Toggle -->
+        <label class="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface dark:text-dark-on-surface">Adaptasi Warna RAW Otomatis</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Samakan tone meski profil RAW berbeda</span>
+          </div>
+          <span class="relative inline-flex items-center shrink-0">
+            <input id="toggle-adaptive-raw" type="checkbox" checked class="sr-only peer">
+            <span class="w-10 h-6 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest peer-checked:bg-light-primary-container dark:peer-checked:bg-dark-primary-container transition-colors duration-state-change"></span>
+            <span class="absolute left-0.5 w-5 h-5 rounded-full bg-light-surface dark:bg-dark-on-primary-container shadow-sm transition-transform duration-state-change peer-checked:translate-x-4"></span>
+          </span>
+        </label>
+
+        <div class="grid grid-cols-3 gap-gutter-xs">
+          <button id="btn-paste-preset" type="button" class="flex flex-col items-center justify-center gap-gutter-2xs px-gutter-xs py-gutter-xs rounded-lg bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary dark:hover:border-dark-primary text-light-on-surface dark:text-dark-on-surface font-body text-label-sm transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">content_paste</span>
+            <span data-design-text-token="label-sm">Tempel Semua</span>
+          </button>
+          <button type="button" class="flex flex-col items-center justify-center gap-gutter-2xs px-gutter-xs py-gutter-xs rounded-lg bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-label-sm transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">content_cut</span>
+            <span data-design-text-token="label-sm">Hapus Latar</span>
+          </button>
+          <a href="../editor-ekspor/EksporFoto.html" id="btn-batch-export" class="flex flex-col items-center justify-center gap-gutter-2xs px-gutter-xs py-gutter-xs rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-body text-label-sm transition-colors duration-state-change hover:opacity-90">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">ios_share</span>
+            <span id="batch-export-label" data-design-text-token="label-sm">Ekspor (3)</span>
+          </a>
+        </div>
+      </div>
+      <div class="flex justify-center pt-gutter-2xs pb-gutter-xs">
+        <div class="w-[134px] h-[4px] rounded-full bg-light-on-surface/20 dark:bg-dark-on-surface/20"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    (function () {
+      const tiles = document.querySelectorAll('.photo-tile');
+      const countLabel = document.getElementById('batch-count-label');
+      const exportLabel = document.getElementById('batch-export-label');
+      const selectAllBtn = document.getElementById('btn-select-all');
+      const clearBtn = document.getElementById('btn-clear-selection');
+      const pasteBtn = document.getElementById('btn-paste-preset');
+      const syncStatus = document.getElementById('preset-sync-status');
+      const adaptiveRawToggle = document.getElementById('toggle-adaptive-raw');
+      const catBtns = document.querySelectorAll('.gal-cat-btn');
+
+      const i18n = {
+        id: { photos: '6 Foto', selectAll: 'Pilih Semua', cats: ['Semua', 'RAW', 'Diedit', 'Tanpa Latar'], sel: 'foto dipilih', cancel: 'Batal', adaptTitle: 'Adaptasi Warna RAW Otomatis', adaptSub: 'Samakan tone meski profil RAW berbeda', paste: 'Tempel Semua', cutout: 'Hapus Latar', exp: 'Ekspor' },
+        en: { photos: '6 Photos', selectAll: 'Select All', cats: ['All', 'RAW', 'Edited', 'No BG'], sel: 'photos selected', cancel: 'Cancel', adaptTitle: 'Auto RAW Color Match', adaptSub: 'Unify tone across different RAW profiles', paste: 'Paste All', cutout: 'Remove BG', exp: 'Export' },
+        ja: { photos: '6 枚', selectAll: 'すべて選択', cats: ['すべて', 'RAW', '編集済', '切り抜き'], sel: '枚選択中', cancel: 'キャンセル', adaptTitle: 'RAWカラー自動適応', adaptSub: '異なるRAWプロファイルでもトーンを統一', paste: 'すべてに貼付', cutout: '背景削除', exp: '書き出し' },
+        zh: { photos: '6 张照片', selectAll: '全选', cats: ['全部', 'RAW', '已编辑', '无背景'], sel: '张已选', cancel: '取消', adaptTitle: '自动 RAW 色彩适配', adaptSub: '不同 RAW 配置文件自动统一色调', paste: '全部粘贴', cutout: '去除背景', exp: '导出' },
+        ko: { photos: '6장', selectAll: '전체 선택', cats: ['전체', 'RAW', '편집됨', '배경 제거'], sel: '장 선택됨', cancel: '취소', adaptTitle: '자동 RAW 색상 맞춤', adaptSub: '다른 RAW 프로필에도 톤 자동 통일', paste: '모두 붙여넣기', cutout: '배경 제거', exp: '내보내기' }
+      };
+      let activeLang = 'id';
+      try {
+        const savedLang = localStorage.getItem('frem-lang');
+        if (savedLang && i18n[savedLang]) activeLang = savedLang;
+      } catch (e) {}
+      const t = i18n[activeLang];
+
+      function updateBatchCount() {
+        const selectedCount = document.querySelectorAll('.photo-tile[data-selected="true"]').length;
+        countLabel.textContent = activeLang === 'ja' || activeLang === 'zh' || activeLang === 'ko'
+          ? `${selectedCount}${t.sel}`
+          : `${selectedCount} ${t.sel}`;
+        exportLabel.textContent = `${t.exp} (${selectedCount})`;
+      }
+
+      if (activeLang !== 'id') {
+        document.documentElement.setAttribute('lang', activeLang);
+        const photoBadge = document.querySelector('header span[data-design-text-token="mono-sm"]');
+        if (photoBadge) photoBadge.textContent = t.photos;
+        const selAllSpan = selectAllBtn.querySelector('span');
+        if (selAllSpan) selAllSpan.textContent = t.selectAll;
+        catBtns.forEach((btn, idx) => {
+          const s = btn.querySelector('span');
+          if (s && t.cats[idx]) s.textContent = t.cats[idx];
+        });
+        const cancelSpan = clearBtn.querySelector('span');
+        if (cancelSpan) cancelSpan.textContent = t.cancel;
+        const adaptBox = adaptiveRawToggle && adaptiveRawToggle.closest('label');
+        if (adaptBox) {
+          const lbl = adaptBox.querySelector('span[data-design-text-token="label-md"]');
+          const sub = adaptBox.querySelector('span[data-design-text-token="mono-sm"]');
+          if (lbl) lbl.textContent = t.adaptTitle;
+          if (sub) sub.textContent = t.adaptSub;
+        }
+        const pasteSpan = pasteBtn.querySelector('span[data-design-text-token="label-sm"]');
+        if (pasteSpan) pasteSpan.textContent = t.paste;
+        const cutBtn = pasteBtn.nextElementSibling;
+        const cutSpan = cutBtn && cutBtn.querySelector('span[data-design-text-token="label-sm"]');
+        if (cutSpan) cutSpan.textContent = t.cutout;
+        updateBatchCount();
+      }
+
+      function setTileSelected(tile, selected) {
+        tile.setAttribute('data-selected', String(selected));
+        const check = tile.querySelector('.tile-check');
+        if (selected) {
+          tile.classList.add('border-2', 'border-light-primary', 'dark:border-dark-primary');
+          tile.classList.remove('border', 'border-light-outline-variant', 'dark:border-dark-outline-variant');
+          check.classList.remove('hidden');
+        } else {
+          tile.classList.remove('border-2', 'border-light-primary', 'dark:border-dark-primary');
+          tile.classList.add('border', 'border-light-outline-variant', 'dark:border-dark-outline-variant');
+          check.classList.add('hidden');
+        }
+      }
+
+      tiles.forEach((tile) => {
+        tile.addEventListener('click', () => {
+          const isSelected = tile.getAttribute('data-selected') === 'true';
+          setTileSelected(tile, !isSelected);
+          updateBatchCount();
+        });
+      });
+
+      selectAllBtn.addEventListener('click', () => {
+        tiles.forEach((t) => setTileSelected(t, true));
+        updateBatchCount();
+      });
+
+      clearBtn.addEventListener('click', () => {
+        tiles.forEach((t) => setTileSelected(t, false));
+        updateBatchCount();
+      });
+
+      pasteBtn.addEventListener('click', () => {
+        const selectedTiles = document.querySelectorAll('.photo-tile[data-selected="true"]');
+        const isAdaptive = adaptiveRawToggle && adaptiveRawToggle.checked;
+        selectedTiles.forEach((tile) => {
+          const img = tile.querySelector('img');
+          if (img) {
+            img.classList.remove('grayscale', 'contrast-150', 'saturate-75', 'brightness-105');
+            img.classList.add('contrast-125', 'sepia-[.25]');
+          }
+        });
+        syncStatus.textContent = isAdaptive ? 'Filmic · Adaptif RAW' : 'Filmic Diterapkan';
+      });
+
+      catBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cat = btn.getAttribute('data-gal-cat');
+          catBtns.forEach((c) => {
+            c.setAttribute('aria-pressed', 'false');
+            c.classList.remove('bg-light-primary-container', 'dark:bg-dark-primary-container', 'text-light-on-primary-container', 'dark:text-dark-on-primary-container');
+            c.classList.add('bg-light-surface-container-high', 'dark:bg-dark-surface-container-high', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          });
+          btn.setAttribute('aria-pressed', 'true');
+          btn.classList.add('bg-light-primary-container', 'dark:bg-dark-primary-container', 'text-light-on-primary-container', 'dark:text-dark-on-primary-container');
+          btn.classList.remove('bg-light-surface-container-high', 'dark:bg-dark-surface-container-high', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+
+          tiles.forEach((t) => {
+            const tCat = t.getAttribute('data-cat') || '';
+            if (cat === 'all' || tCat.includes(cat)) {
+              t.classList.remove('opacity-35');
+            } else {
+              t.classList.add('opacity-35');
+            }
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

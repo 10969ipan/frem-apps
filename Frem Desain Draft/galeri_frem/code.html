@@ -1,0 +1,312 @@
+<!DOCTYPE html><html lang="id" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Galeri — Frem</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#52525B',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E4E4E7',
+        'light-on-secondary-container': '#18181B',
+        'light-tertiary': '#2563EB',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#DBEAFE',
+        'light-on-tertiary-container': '#1E3A8A',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#FFFFFF',
+        'light-on-background': '#0A0A0A',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#F4F4F5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FAFAFA',
+        'light-surface-container': '#F4F4F5',
+        'light-surface-container-high': '#E4E4E7',
+        'light-surface-container-highest': '#D4D4D8',
+        'light-on-surface': '#0A0A0A',
+        'light-surface-variant': '#E4E4E7',
+        'light-on-surface-variant': '#52525B',
+        'light-outline': '#71717A',
+        'light-outline-variant': '#E4E4E7',
+        'light-inverse-surface': '#18181B',
+        'light-inverse-on-surface': '#FAFAFA',
+        'light-inverse-primary': '#60A5FA',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#60A5FA',
+        'dark-on-primary': '#09090B',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#E4E4E7',
+        'dark-on-secondary': '#09090B',
+        'dark-secondary-container': '#27272A',
+        'dark-on-secondary-container': '#E4E4E7',
+        'dark-tertiary': '#93C5FD',
+        'dark-on-tertiary': '#09090B',
+        'dark-tertiary-container': '#1E3A8A',
+        'dark-on-tertiary-container': '#DBEAFE',
+        'dark-error': '#F87171',
+        'dark-on-error': '#09090B',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0A0A0A',
+        'dark-on-background': '#FAFAFA',
+        'dark-surface': '#0A0A0A',
+        'dark-surface-dim': '#0A0A0A',
+        'dark-surface-bright': '#27272A',
+        'dark-surface-container-lowest': '#08080A',
+        'dark-surface-container-low': '#121214',
+        'dark-surface-container': '#18181B',
+        'dark-surface-container-high': '#222226',
+        'dark-surface-container-highest': '#2C2C32',
+        'dark-on-surface': '#FAFAFA',
+        'dark-surface-variant': '#27272A',
+        'dark-on-surface-variant': '#A1A1AA',
+        'dark-outline': '#71717A',
+        'dark-outline-variant': '#27272A',
+        'dark-inverse-surface': '#FAFAFA',
+        'dark-inverse-on-surface': '#18181B',
+        'dark-inverse-primary': '#2563EB',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-2xs': '4px',
+        'gutter-xs': '8px',
+        'gutter-sm': '12px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '12px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <script>
+    try {
+      const m = localStorage.getItem('frem-theme');
+      if (m === 'light' || (m === 'auto' && !window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.remove('dark');
+      } else if (m === 'dark' || (m === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      }
+    } catch (e) {}
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col justify-between bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Header (iOS Frosted Bar) -->
+    <header class="sticky top-0 z-10 flex items-center justify-between px-page-margin py-gutter-xs min-h-[48px] backdrop-blur-md bg-light-surface/85 dark:bg-dark-surface/85 border-b border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="flex items-center gap-gutter-xs">
+        <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tracking-tight">Galeri</span>
+        <span class="inline-flex items-center px-gutter-xs py-gutter-2xs rounded-full bg-light-surface-container dark:bg-dark-surface-container font-mono text-mono-sm text-light-primary dark:text-dark-primary">
+          <span data-design-text-token="mono-sm">Siap Ekspor</span>
+        </span>
+      </div>
+
+      <button data-component-id="button-icon-ghost" data-component-type="button" data-component-variant="icon" type="button" aria-label="Pilih beberapa foto" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface">
+        <span class="material-symbols-outlined text-title-md">checklist</span>
+      </button>
+    </header>
+
+    <!-- Main Gallery Ready-to-Export List -->
+    <main class="flex-1 px-page-margin py-gutter-md flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between px-gutter-2xs">
+        <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface dark:text-dark-on-surface">Hasil Edit Tersimpan</span>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">4 Berkas</span>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <!-- Item 1 -->
+        <article class="flex items-center gap-gutter-sm p-gutter-xs rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+          <img src="images/image_1.png" alt="FREM_2026_0042" class="w-16 h-20 rounded-md object-cover shrink-0 contrast-125 sepia-[.25]">
+          <div class="flex flex-col gap-gutter-2xs min-w-0 flex-1">
+            <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface">FREM_2026_0042</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">DNG RAW · Siap Ekspor</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">Update 29 Des 2026</span>
+          </div>
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" aria-label="Ekspor FREM_2026_0042" class="inline-flex items-center justify-center gap-gutter-2xs px-gutter-sm py-gutter-2xs min-h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-body text-label-md shrink-0">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">ios_share</span>
+            <span data-design-text-token="label-md">Ekspor</span>
+          </button>
+        </article>
+
+        <!-- Item 2 -->
+        <article class="flex items-center gap-gutter-sm p-gutter-xs rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+          <img src="images/image_2.png" alt="FREM_2026_0041" class="w-16 h-20 rounded-md object-cover shrink-0">
+          <div class="flex flex-col gap-gutter-2xs min-w-0 flex-1">
+            <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface">FREM_2026_0041</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PNG Transparan · Siap Ekspor</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Update 29 Des 2026</span>
+          </div>
+          <button type="button" aria-label="Ekspor FREM_2026_0041" class="inline-flex items-center justify-center gap-gutter-2xs px-gutter-sm py-gutter-2xs min-h-8 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-label-md shrink-0">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">ios_share</span>
+            <span data-design-text-token="label-md">Ekspor</span>
+          </button>
+        </article>
+
+        <!-- Item 3 -->
+        <article class="flex items-center gap-gutter-sm p-gutter-xs rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+          <img src="images/image_1.png" alt="FREM_2026_0039" class="w-16 h-20 rounded-md object-cover shrink-0 grayscale contrast-150">
+          <div class="flex flex-col gap-gutter-2xs min-w-0 flex-1">
+            <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface">FREM_2026_0039</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">JPEG · Siap Ekspor</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Update 28 Des 2026</span>
+          </div>
+          <button type="button" aria-label="Ekspor FREM_2026_0039" class="inline-flex items-center justify-center gap-gutter-2xs px-gutter-sm py-gutter-2xs min-h-8 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-label-md shrink-0">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">ios_share</span>
+            <span data-design-text-token="label-md">Ekspor</span>
+          </button>
+        </article>
+
+        <!-- Item 4 -->
+        <article class="flex items-center gap-gutter-sm p-gutter-xs rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+          <img src="images/image_2.png" alt="FREM_2026_0038" class="w-16 h-20 rounded-md object-cover shrink-0 grayscale">
+          <div class="flex flex-col gap-gutter-2xs min-w-0 flex-1">
+            <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface">FREM_2026_0038</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">WebP · Siap Ekspor</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Update 27 Des 2026</span>
+          </div>
+          <button type="button" aria-label="Ekspor FREM_2026_0038" class="inline-flex items-center justify-center gap-gutter-2xs px-gutter-sm py-gutter-2xs min-h-8 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-label-md shrink-0">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">ios_share</span>
+            <span data-design-text-token="label-md">Ekspor</span>
+          </button>
+        </article>
+      </div>
+    </main>
+
+    <!-- Primary 4-Menu Bottom Navigation (Floating Glass Capsule) -->
+    <nav data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon" aria-label="Navigasi utama Frem" class="sticky bottom-0 z-20 px-page-margin pt-gutter-xs pb-gutter-xs pointer-events-none">
+      <div role="tablist" class="pointer-events-auto grid grid-cols-4 items-center px-gutter-xs py-gutter-2xs rounded-full backdrop-blur-xl bg-light-surface-container-low/65 dark:bg-dark-surface-container/65 border border-light-outline-variant/60 dark:border-dark-outline-variant/60 shadow-lg transition-opacity duration-state-change">
+        <button role="tab" aria-selected="false" tabindex="-1" class="flex flex-col items-center gap-gutter-2xs py-gutter-2xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-body text-label-sm transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">home</span>
+          <span data-design-text-token="label-sm">Home</span>
+        </button>
+
+        <button role="tab" aria-selected="false" tabindex="-1" class="flex flex-col items-center gap-gutter-2xs py-gutter-2xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-body text-label-sm transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
+          <span data-design-text-token="label-sm">Edit</span>
+        </button>
+
+        <button role="tab" aria-selected="true" tabindex="0" class="flex flex-col items-center gap-gutter-2xs py-gutter-2xs rounded-full text-light-primary dark:text-dark-primary font-body text-label-sm transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">photo_library</span>
+          <span data-design-text-token="label-sm">Galeri</span>
+        </button>
+
+        <button role="tab" aria-selected="false" tabindex="-1" class="flex flex-col items-center gap-gutter-2xs py-gutter-2xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-body text-label-sm transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">settings</span>
+          <span data-design-text-token="label-sm">Pengaturan</span>
+        </button>
+      </div>
+      <div class="flex justify-center pt-gutter-xs" aria-hidden="true">
+        <span class="w-[134px] h-[4px] rounded-full bg-light-on-surface/20 dark:bg-dark-on-surface/20"></span>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      const i18n = {
+        id: { title: 'Galeri', badge: 'Siap Ekspor', saved: 'Hasil Edit Tersimpan', nav: ['Home', 'Edit', 'Galeri', 'Pengaturan'] },
+        en: { title: 'Gallery', badge: 'Ready to Export', saved: 'Saved Edits', nav: ['Home', 'Edit', 'Gallery', 'Settings'] },
+        ja: { title: 'ギャラリー', badge: '書き出し可能', saved: '保存済み編集', nav: ['ホーム', '編集', 'ギャラリー', '設定'] },
+        zh: { title: '相册', badge: '可导出', saved: '已保存编辑', nav: ['首页', '编辑', '相册', '设置'] },
+        ko: { title: '갤러리', badge: '내보내기 준비', saved: '저장된 편집', nav: ['홈', '편집', '갤러리', '설정'] }
+      };
+      try {
+        const lang = localStorage.getItem('frem-lang');
+        if (!lang || !i18n[lang]) return;
+        const t = i18n[lang];
+        document.documentElement.setAttribute('lang', lang);
+        const headerTitle = document.querySelector('header span[data-design-text-token="headline-md"]');
+        if (headerTitle) headerTitle.textContent = t.title;
+        const badge = document.querySelector('header span[data-design-text-token="mono-sm"]');
+        if (badge) badge.textContent = t.badge;
+        const tabs = document.querySelectorAll('nav [role="tab"] span[data-design-text-token]');
+        tabs.forEach((el, idx) => { if (t.nav[idx]) el.textContent = t.nav[idx]; });
+      } catch (e) {}
+    })();
+  </script>
+
+
+</body></html>
