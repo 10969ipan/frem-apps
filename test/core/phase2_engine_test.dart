@@ -898,6 +898,55 @@ void main() {
       expect(decBlend.getPixel(40, 30).g, greaterThan(150));
       expect(decBlend.getPixel(4, 4).b, greaterThan(150));
       expect(decBlend.getPixel(4, 4).g, lessThan(80));
+
+      // 8. Cloudflare Workers AI 512x512 square context patch prep & seamless merge back
+      final wideImg = img.Image(width: 320, height: 200);
+      img.fill(wideImg, color: img.ColorRgb8(25, 45, 190)); // Blue base
+      final wideBytes = Uint8List.fromList(img.encodeJpg(wideImg, quality: 95));
+      final patch = await FremCloudStudioAiService.prepareSquareInpaintPatch(
+        originalBytes: wideBytes,
+        strokes: const [
+          [0.72, 0.50, 0.14],
+        ],
+      );
+      final decPatchImg = img.decodeImage(patch.patchImageBytes)!;
+      final decPatchMask = img.decodePng(patch.patchMaskBytes)!;
+      expect(decPatchImg.width, 512);
+      expect(decPatchImg.height, 512);
+      expect(decPatchMask.width, 512);
+      expect(decPatchMask.height, 512);
+
+      // Simulate Cloudflare AI returning a 512x512 green inpainted patch
+      final fakeCfOut = img.Image(width: 512, height: 512);
+      img.fill(fakeCfOut, color: img.ColorRgb8(35, 200, 65));
+      final cfMergedBytes =
+          await FremCloudStudioAiService.compositeSquarePatchBack(
+        originalBytes: wideBytes,
+        inpaintedPatchBytes: Uint8List.fromList(img.encodePng(fakeCfOut)),
+        cropX: patch.cropX,
+        cropY: patch.cropY,
+        cropSize: patch.cropSize,
+        strokes: const [
+          [0.72, 0.50, 0.14],
+        ],
+      );
+      final decCfMerged = img.decodeImage(cfMergedBytes)!;
+      expect(decCfMerged.width, 320);
+      expect(decCfMerged.height, 200);
+      // Erased region at (230, 100) takes green AI fill; far left (15, 100) stays untouched blue!
+      expect(decCfMerged.getPixel(230, 100).g, greaterThan(150));
+      expect(decCfMerged.getPixel(15, 100).b, greaterThan(150));
+      expect(decCfMerged.getPixel(15, 100).g, lessThan(80));
+
+      pCtrl.setCloudflareWorkerUrl('https://frem-ai-worker.demo.workers.dev/');
+      expect(
+        prefsContainer.read(appPreferencesProvider).cloudflareWorkerUrl,
+        'https://frem-ai-worker.demo.workers.dev',
+      );
+      expect(
+        prefsContainer.read(appPreferencesProvider).hasCloudflareWorkerUrl,
+        isTrue,
+      );
     });
   });
 }

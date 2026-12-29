@@ -66,58 +66,113 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
   double _brushSize = 0.06;
   bool _processing = false;
   String _processingStatus = 'Menghapus objek...';
-  bool _useGeminiAi = true;
+  bool _preferCloudAi = true;
 
-  Future<void> _configureGeminiKey() async {
+  Future<void> _configureCloudAi() async {
     final prefs = ref.read(appPreferencesProvider);
-    final ctrl = TextEditingController(text: prefs.geminiApiKey);
-    final result = await showDialog<String>(
+    final urlCtrl = TextEditingController(text: prefs.cloudflareWorkerUrl);
+    final geminiCtrl = TextEditingController(text: prefs.geminiApiKey);
+    String? healthMsg;
+    bool checking = false;
+
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Gemini AI (Hapus Objek HD)'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Masukkan Gemini API Key dari aistudio.google.com agar Hapus Objek mampu merekonstruksi latar kompleks (dinding, mural, kursi, keramaian) secara fotorealistis. Kosongkan untuk tetap memakai AI Lokal offline.',
-              style: Theme.of(ctx).textTheme.bodySmall,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Hapus Objek AI Generatif'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '1. Cloudflare Workers AI (Gratis 10.000 Neurons/hari): tempel URL Worker dari folder cloudflare-worker/',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: urlCtrl,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'URL Cloudflare Worker (Gratis)',
+                    hintText: 'https://frem-ai-worker.xxx.workers.dev',
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: checking
+                          ? null
+                          : () async {
+                              setDlg(() {
+                                checking = true;
+                                healthMsg = null;
+                              });
+                              final res = await FremCloudStudioAiService
+                                  .checkCloudflareWorkerHealth(urlCtrl.text);
+                              setDlg(() {
+                                checking = false;
+                                healthMsg = res.message;
+                              });
+                            },
+                      icon: const Icon(Symbols.cloud_done_rounded, size: 15),
+                      label: Text(checking ? 'Mengecek...' : 'Tes Koneksi'),
+                    ),
+                    if (healthMsg != null)
+                      Expanded(
+                        child: Text(
+                          healthMsg!,
+                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                                fontSize: 11,
+                                color: Theme.of(ctx).colorScheme.primary,
+                              ),
+                        ),
+                      ),
+                  ],
+                ),
+                const Divider(height: 18),
+                Text(
+                  '2. Atau opsional Gemini API Key (jika memakai Google AI Studio)',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: geminiCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Gemini API Key (Opsional)',
+                    hintText: 'AIza...',
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              obscureText: true,
-              decoration: const InputDecoration(
-                hintText: 'AIza...',
-              ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Simpan'),
             ),
           ],
         ),
-        actions: [
-          if (prefs.hasGeminiApiKey)
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(''),
-              child: Text(
-                'Hapus',
-                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-              ),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            child: const Text('Simpan'),
-          ),
-        ],
       ),
     );
-    ctrl.dispose();
-    if (result != null) {
-      ref.read(appPreferencesProvider.notifier).setGeminiApiKey(result);
-      if (mounted && result.trim().isNotEmpty) {
-        setState(() => _useGeminiAi = true);
+    final nextUrl = urlCtrl.text;
+    final nextGemini = geminiCtrl.text;
+    urlCtrl.dispose();
+    geminiCtrl.dispose();
+
+    if (saved == true) {
+      final ctrl = ref.read(appPreferencesProvider.notifier);
+      ctrl.setCloudflareWorkerUrl(nextUrl);
+      ctrl.setGeminiApiKey(nextGemini);
+      if (mounted &&
+          (nextUrl.trim().isNotEmpty || nextGemini.trim().isNotEmpty)) {
+        setState(() => _preferCloudAi = true);
       }
     }
   }
@@ -179,12 +234,15 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
     if (bytes == null || _strokes.isEmpty) return;
 
     final prefs = ref.read(appPreferencesProvider);
-    final useGemini = _useGeminiAi && prefs.hasGeminiApiKey;
+    final useCf = _preferCloudAi && prefs.hasCloudflareWorkerUrl;
+    final useGemini = !useCf && _preferCloudAi && prefs.hasGeminiApiKey;
     setState(() {
       _processing = true;
-      _processingStatus = useGemini
-          ? 'Gemini AI merekonstruksi latar...'
-          : 'Memproses AI Lokal...';
+      _processingStatus = useCf
+          ? 'Cloudflare AI merekonstruksi latar...'
+          : (useGemini
+              ? 'Gemini AI merekonstruksi latar...'
+              : 'Memproses AI Lokal...');
     });
 
     try {
@@ -193,10 +251,23 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
           .toList(growable: false);
 
       Uint8List? result;
-      var usedGemini = false;
-      String? geminiError;
+      String? cloudUsedLabel;
+      String? cloudError;
 
-      if (useGemini) {
+      if (useCf) {
+        final cloud =
+            await FremCloudStudioAiService.removeObjectWithCloudflareWorker(
+          imageBytes: bytes,
+          strokes: strokeData,
+          workerUrl: prefs.cloudflareWorkerUrl,
+        );
+        if (cloud.bytes != null) {
+          result = cloud.bytes;
+          cloudUsedLabel = 'Cloudflare AI';
+        } else {
+          cloudError = cloud.errorMessage;
+        }
+      } else if (useGemini) {
         final cloud = await FremCloudStudioAiService.removeObjectWithGemini(
           imageBytes: bytes,
           strokes: strokeData,
@@ -204,14 +275,14 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
         );
         if (cloud.bytes != null) {
           result = cloud.bytes;
-          usedGemini = true;
+          cloudUsedLabel = 'Gemini AI';
         } else {
-          geminiError = cloud.errorMessage;
+          cloudError = cloud.errorMessage;
         }
       }
 
       if (result == null) {
-        if (geminiError != null && mounted) {
+        if (cloudError != null && mounted) {
           setState(() => _processingStatus = 'Beralih ke AI Lokal...');
         }
         result = await runFremObjectRemovalInpaint(bytes, strokeData);
@@ -224,22 +295,22 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
         _strokes.clear();
       });
 
-      if (usedGemini) {
+      if (cloudUsedLabel != null) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            const SnackBar(
-              duration: Duration(seconds: 2),
-              content: Text('Objek dihapus secara fotorealistis oleh Gemini AI.'),
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text('Objek dihapus secara generatif oleh $cloudUsedLabel.'),
             ),
           );
-      } else if (geminiError != null) {
+      } else if (cloudError != null) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
               duration: const Duration(seconds: 4),
-              content: Text('$geminiError (menggunakan AI Lokal)'),
+              content: Text('$cloudError (menggunakan AI Lokal)'),
             ),
           );
       }
@@ -311,7 +382,11 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final prefs = ref.watch(appPreferencesProvider);
-    final geminiActive = _useGeminiAi && prefs.hasGeminiApiKey;
+    final hasAnyCloud = prefs.hasCloudflareWorkerUrl || prefs.hasGeminiApiKey;
+    final cloudActive = _preferCloudAi && hasAnyCloud;
+    final cloudLabel = prefs.hasCloudflareWorkerUrl
+        ? 'Cloudflare AI'
+        : (prefs.hasGeminiApiKey ? 'Gemini AI' : 'AI Lokal · +Cloud');
     final imgAspect = (_imgWidth / math.max(1, _imgHeight)).clamp(0.2, 5.0);
 
     return Scaffold(
@@ -483,25 +558,25 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
                       InkWell(
                         borderRadius: BorderRadius.circular(FremRadius.full),
                         onTap: () {
-                          if (prefs.hasGeminiApiKey) {
-                            setState(() => _useGeminiAi = !_useGeminiAi);
+                          if (hasAnyCloud) {
+                            setState(() => _preferCloudAi = !_preferCloudAi);
                           } else {
-                            _configureGeminiKey();
+                            _configureCloudAi();
                           }
                         },
-                        onLongPress: _configureGeminiKey,
+                        onLongPress: _configureCloudAi,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: geminiActive
+                            color: cloudActive
                                 ? scheme.primaryContainer
                                 : scheme.surfaceContainer,
                             borderRadius: BorderRadius.circular(FremRadius.full),
                             border: Border.all(
-                              color: geminiActive
+                              color: cloudActive
                                   ? scheme.primary
                                   : scheme.outlineVariant,
                             ),
@@ -510,21 +585,23 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Symbols.auto_awesome_rounded,
+                                cloudActive
+                                    ? Symbols.cloud_done_rounded
+                                    : Symbols.auto_awesome_rounded,
                                 size: 12,
-                                color: geminiActive
+                                color: cloudActive
                                     ? scheme.onPrimaryContainer
                                     : scheme.primary,
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                geminiActive ? 'Gemini AI' : 'AI Lokal · +Gemini',
+                                cloudActive ? cloudLabel : 'AI Lokal · +Cloud',
                                 style: Theme.of(context)
                                     .textTheme
                                     .labelSmall
                                     ?.copyWith(
                                       fontSize: 10.5,
-                                      color: geminiActive
+                                      color: cloudActive
                                           ? scheme.onPrimaryContainer
                                           : scheme.onSurface,
                                     ),

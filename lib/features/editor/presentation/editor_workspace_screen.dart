@@ -628,6 +628,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       builder: (ctx) => _AiTextEditSheet(
         title: l10n.trAiTextEdit,
         currentConfig: current,
+        cloudflareWorkerUrl: prefs.cloudflareWorkerUrl,
         geminiApiKey: prefs.geminiApiKey,
       ),
     );
@@ -1937,11 +1938,13 @@ class _AiTextEditSheet extends StatefulWidget {
   const _AiTextEditSheet({
     required this.title,
     required this.currentConfig,
+    required this.cloudflareWorkerUrl,
     required this.geminiApiKey,
   });
 
   final String title;
   final EditConfig currentConfig;
+  final String cloudflareWorkerUrl;
   final String geminiApiKey;
 
   @override
@@ -1965,6 +1968,7 @@ class _AiTextEditSheetState extends State<_AiTextEditSheet> {
     final res = await FremAiTextEditService.applyPrompt(
       prompt: text,
       current: widget.currentConfig,
+      cloudflareWorkerUrl: widget.cloudflareWorkerUrl,
       geminiApiKey: widget.geminiApiKey,
     );
     if (!mounted) return;
@@ -2010,9 +2014,11 @@ class _AiTextEditSheetState extends State<_AiTextEditSheet> {
                       border: Border.all(color: scheme.outlineVariant),
                     ),
                     child: Text(
-                      widget.geminiApiKey.trim().isNotEmpty
-                          ? 'Gemini AI'
-                          : 'AI On-Device',
+                      widget.cloudflareWorkerUrl.trim().startsWith('http')
+                          ? 'Cloudflare AI'
+                          : (widget.geminiApiKey.trim().isNotEmpty
+                              ? 'Gemini AI'
+                              : 'AI On-Device'),
                       style: FremTypography.mono(
                         fontSize: 10,
                         color: scheme.primary,

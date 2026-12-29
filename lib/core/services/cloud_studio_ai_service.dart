@@ -21,6 +21,22 @@ class CloudCleanupResult {
   final String? errorMessage;
 }
 
+class SquareInpaintPatch {
+  const SquareInpaintPatch({
+    required this.patchImageBytes,
+    required this.patchMaskBytes,
+    required this.cropX,
+    required this.cropY,
+    required this.cropSize,
+  });
+
+  final Uint8List patchImageBytes;
+  final Uint8List patchMaskBytes;
+  final int cropX;
+  final int cropY;
+  final int cropSize;
+}
+
 class CloudBgMatteResult {
   const CloudBgMatteResult({
     required this.matte,
@@ -50,6 +66,132 @@ abstract final class FremCloudStudioAiService {
     'gemini-3.1-flash-image',
     'gemini-2.0-flash-exp-image-generation',
   ];
+
+  /// Checks `GET <workerUrl>/health` on the user's free Cloudflare Worker.
+  static Future<({bool ok, String message})> checkCloudflareWorkerHealth(
+    String workerUrl,
+  ) async {
+    final base = workerUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (!base.startsWith('http://') && !base.startsWith('https://')) {
+      return (ok: false, message: 'URL harus diawali https://');
+    }
+    try {
+      final resp = await http
+          .get(Uri.parse('$base/health'))
+          .timeout(const Duration(seconds: 10));
+      if (resp.statusCode == 200) {
+        return (ok: true, message: 'Terhubung ke Cloudflare Workers AI (Gratis)');
+      }
+      return (ok: false, message: 'Server merespons status ${resp.statusCode}');
+    } catch (_) {
+      return (ok: false, message: 'Tidak dapat menjangkau URL Worker.');
+    }
+  }
+
+  /// Crops a generous 2.2x square context window around [strokes] resized to
+  /// `512x512` (optimal native resolution for Stable Diffusion v1.5 Inpainting)
+  /// along with a pixel-aligned `512x512` white-on-black mask PNG.
+  static Future<SquareInpaintPatch> prepareSquareInpaintPatch({
+    required Uint8List originalBytes,
+    required List<List<double>> strokes,
+  }) {
+    final payload = _AnnotatePayload(bytes: originalBytes, strokes: strokes);
+    return Isolate.run(() => _prepareSquarePatchWorker(payload));
+  }
+
+  /// Composites a `512x512` inpainted patch returned by Cloudflare Workers AI
+  /// back onto the exact full-resolution original photo ONLY inside the
+  /// dilated & Gaussian-feathered stroke mask (preserving 100% original pixels outside).
+  static Future<Uint8List> compositeSquarePatchBack({
+    required Uint8List originalBytes,
+    required Uint8List inpaintedPatchBytes,
+    required int cropX,
+    required int cropY,
+    required int cropSize,
+    required List<List<double>> strokes,
+  }) {
+    final payload = _SquareCompositePayload(
+      originalBytes: originalBytes,
+      patchBytes: inpaintedPatchBytes,
+      cropX: cropX,
+      cropY: cropY,
+      cropSize: cropSize,
+      strokes: strokes,
+    );
+    return Isolate.run(() => _compositeSquarePatchWorker(payload));
+  }
+
+  /// Free Generative Object Removal via the developer's **Cloudflare Workers AI**
+  /// (`@cf/runwayml/stable-diffusion-v1-5-inpainting` — 10,000 free Neurons/day).
+  static Future<CloudCleanupResult> removeObjectWithCloudflareWorker({
+    required Uint8List imageBytes,
+    required List<List<double>> strokes,
+    required String workerUrl,
+  }) async {
+    final base = workerUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (!base.startsWith('http://') && !base.startsWith('https://')) {
+      return const CloudCleanupResult(
+        bytes: null,
+        usedCloudAi: false,
+        errorMessage: 'URL Cloudflare Worker belum diatur.',
+      );
+    }
+
+    try {
+      final patch = await prepareSquareInpaintPatch(
+        originalBytes: imageBytes,
+        strokes: strokes,
+      );
+
+      final uri = Uri.parse('$base/inpaint');
+      final req = http.MultipartRequest('POST', uri)
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            patch.patchImageBytes,
+            filename: 'patch.jpg',
+          ),
+        )
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'mask',
+            patch.patchMaskBytes,
+            filename: 'mask.png',
+          ),
+        );
+
+      final streamed = await req.send().timeout(const Duration(seconds: 45));
+      final bodyBytes = await streamed.stream.toBytes();
+      if (streamed.statusCode == 200 && bodyBytes.isNotEmpty) {
+        final merged = await compositeSquarePatchBack(
+          originalBytes: imageBytes,
+          inpaintedPatchBytes: bodyBytes,
+          cropX: patch.cropX,
+          cropY: patch.cropY,
+          cropSize: patch.cropSize,
+          strokes: strokes,
+        );
+        return CloudCleanupResult(bytes: merged, usedCloudAi: true);
+      }
+
+      String err = 'Cloudflare AI error (${streamed.statusCode}).';
+      try {
+        final parsed = jsonDecode(utf8.decode(bodyBytes)) as Map<String, dynamic>;
+        if (parsed['error'] != null) err = parsed['error'].toString();
+      } catch (_) {}
+      return CloudCleanupResult(
+        bytes: null,
+        usedCloudAi: false,
+        errorMessage: err,
+      );
+    } catch (_) {
+      return const CloudCleanupResult(
+        bytes: null,
+        usedCloudAi: false,
+        errorMessage: 'Gagal terhubung ke Cloudflare Worker (periksa URL & internet).',
+      );
+    }
+  }
 
   /// Creates an annotated JPEG highlighting the user's strokes in vivid magenta
   /// so Gemini Native Image Editing knows the exact object/person to remove.
@@ -649,6 +791,209 @@ Uint8List _compositeSeamlessFillWorker(_CompositePayload payload) {
         final gg = (op.g * (1.0 - alpha) + gp.g * alpha).round().clamp(0, 255);
         final bb = (op.b * (1.0 - alpha) + gp.b * alpha).round().clamp(0, 255);
         out.setPixelRgb(x, y, rr, gg, bb);
+      }
+    }
+  }
+
+  return Uint8List.fromList(img.encodeJpg(out, quality: 94));
+}
+
+SquareInpaintPatch _prepareSquarePatchWorker(_AnnotatePayload payload) {
+  final decoded = img.decodeImage(payload.bytes);
+  if (decoded == null) {
+    return SquareInpaintPatch(
+      patchImageBytes: payload.bytes,
+      patchMaskBytes: payload.bytes,
+      cropX: 0,
+      cropY: 0,
+      cropSize: 512,
+    );
+  }
+  final w = decoded.width;
+  final h = decoded.height;
+  final shortSide = math.min(w, h);
+
+  var minX = w;
+  var maxX = 0;
+  var minY = h;
+  var maxY = 0;
+  for (final s in payload.strokes) {
+    final cx = (s[0].clamp(0.0, 1.0) * (w - 1)).round();
+    final cy = (s[1].clamp(0.0, 1.0) * (h - 1)).round();
+    final r = math.max(8, (s[2] * shortSide * 1.15).round());
+    minX = math.min(minX, cx - r);
+    maxX = math.max(maxX, cx + r);
+    minY = math.min(minY, cy - r);
+    maxY = math.max(maxY, cy + r);
+  }
+
+  minX = minX.clamp(0, w - 1);
+  maxX = maxX.clamp(0, w - 1);
+  minY = minY.clamp(0, h - 1);
+  maxY = maxY.clamp(0, h - 1);
+
+  final objSpan = math.max(maxX - minX + 1, maxY - minY + 1);
+  // Generous 2.4x surrounding context square (capped at shortest side of image)
+  final cropSize = math
+      .min(shortSide, math.max(192, (objSpan * 2.4).round()))
+      .clamp(64, shortSide)
+      .toInt();
+  final centerX = ((minX + maxX) * 0.5).round();
+  final centerY = ((minY + maxY) * 0.5).round();
+  final cropX =
+      (centerX - cropSize ~/ 2).clamp(0, math.max(0, w - cropSize)).toInt();
+  final cropY =
+      (centerY - cropSize ~/ 2).clamp(0, math.max(0, h - cropSize)).toInt();
+
+  final cropped = img.copyCrop(
+    decoded,
+    x: cropX,
+    y: cropY,
+    width: cropSize,
+    height: cropSize,
+  );
+  final patchImg512 = img.copyResize(
+    cropped,
+    width: 512,
+    height: 512,
+    interpolation: img.Interpolation.cubic,
+  );
+
+  // Build pixel-aligned 512x512 binary mask (white = area to inpaint, black = keep)
+  final mask512 = img.Image(width: 512, height: 512, numChannels: 3);
+  img.fill(mask512, color: img.ColorRgb8(0, 0, 0));
+  final scale = 512.0 / math.max(1, cropSize);
+
+  for (final s in payload.strokes) {
+    final sx = s[0].clamp(0.0, 1.0) * (w - 1);
+    final sy = s[1].clamp(0.0, 1.0) * (h - 1);
+    final sr = math.max(8.0, s[2] * shortSide * 1.15);
+
+    final mx = ((sx - cropX) * scale).round();
+    final my = ((sy - cropY) * scale).round();
+    final mr = math.max(6, (sr * scale).round());
+    final mr2 = mr * mr;
+    final x0 = math.max(0, mx - mr);
+    final x1 = math.min(511, mx + mr);
+    final y0 = math.max(0, my - mr);
+    final y1 = math.min(511, my + mr);
+    for (var y = y0; y <= y1; y++) {
+      final dy = y - my;
+      final dy2 = dy * dy;
+      for (var x = x0; x <= x1; x++) {
+        final dx = x - mx;
+        if (dx * dx + dy2 <= mr2) {
+          mask512.setPixelRgb(x, y, 255, 255, 255);
+        }
+      }
+    }
+  }
+
+  return SquareInpaintPatch(
+    patchImageBytes: Uint8List.fromList(img.encodeJpg(patchImg512, quality: 92)),
+    patchMaskBytes: Uint8List.fromList(img.encodePng(mask512, level: 3)),
+    cropX: cropX,
+    cropY: cropY,
+    cropSize: cropSize,
+  );
+}
+
+class _SquareCompositePayload {
+  const _SquareCompositePayload({
+    required this.originalBytes,
+    required this.patchBytes,
+    required this.cropX,
+    required this.cropY,
+    required this.cropSize,
+    required this.strokes,
+  });
+
+  final Uint8List originalBytes;
+  final Uint8List patchBytes;
+  final int cropX;
+  final int cropY;
+  final int cropSize;
+  final List<List<double>> strokes;
+}
+
+Uint8List _compositeSquarePatchWorker(_SquareCompositePayload payload) {
+  final orig = img.decodeImage(payload.originalBytes);
+  final patchRaw = img.decodeImage(payload.patchBytes);
+  if (orig == null || patchRaw == null) return payload.originalBytes;
+
+  final w = orig.width;
+  final h = orig.height;
+  final shortSide = math.min(w, h);
+  final cs = payload.cropSize.clamp(16, math.min(w, h)).toInt();
+  final cx0 = payload.cropX.clamp(0, math.max(0, w - cs)).toInt();
+  final cy0 = payload.cropY.clamp(0, math.max(0, h - cs)).toInt();
+
+  final patchResized = (patchRaw.width == cs && patchRaw.height == cs)
+      ? patchRaw
+      : img.copyResize(
+          patchRaw,
+          width: cs,
+          height: cs,
+          interpolation: img.Interpolation.cubic,
+        );
+
+  // Build soft Gaussian-feathered mask in patch coordinates
+  const mSize = 256;
+  final maskImg = img.Image(width: mSize, height: mSize, numChannels: 1);
+  img.fill(maskImg, color: img.ColorRgb8(0, 0, 0));
+  final scale = mSize / math.max(1.0, cs.toDouble());
+
+  for (final s in payload.strokes) {
+    final sx = s[0].clamp(0.0, 1.0) * (w - 1);
+    final sy = s[1].clamp(0.0, 1.0) * (h - 1);
+    final sr = math.max(8.0, s[2] * shortSide * 1.18);
+    final mx = ((sx - cx0) * scale).round();
+    final my = ((sy - cy0) * scale).round();
+    final mr = math.max(4, (sr * scale).round());
+    final mr2 = mr * mr;
+    final x0 = math.max(0, mx - mr);
+    final x1 = math.min(mSize - 1, mx + mr);
+    final y0 = math.max(0, my - mr);
+    final y1 = math.min(mSize - 1, my + mr);
+    for (var y = y0; y <= y1; y++) {
+      final dy = y - my;
+      final dy2 = dy * dy;
+      for (var x = x0; x <= x1; x++) {
+        final dx = x - mx;
+        if (dx * dx + dy2 <= mr2) {
+          maskImg.setPixelR(x, y, 255);
+        }
+      }
+    }
+  }
+
+  final softMask = img.gaussianBlur(maskImg, radius: 5);
+  final out = orig.clone();
+  final invCs = (mSize - 1) / math.max(1, cs - 1);
+
+  for (var py = 0; py < cs; py++) {
+    final iy = cy0 + py;
+    if (iy < 0 || iy >= h) continue;
+    final my = (py * invCs).round().clamp(0, mSize - 1);
+    for (var px = 0; px < cs; px++) {
+      final ix = cx0 + px;
+      if (ix < 0 || ix >= w) continue;
+      final mx = (px * invCs).round().clamp(0, mSize - 1);
+      final alpha = (softMask.getPixel(mx, my).r / 255.0).clamp(0.0, 1.0);
+      if (alpha <= 0.004) continue;
+
+      final gp = patchResized.getPixel(px, py);
+      if (alpha >= 0.996) {
+        out.setPixelRgb(ix, iy, gp.r.toInt(), gp.g.toInt(), gp.b.toInt());
+      } else {
+        final op = orig.getPixel(ix, iy);
+        out.setPixelRgb(
+          ix,
+          iy,
+          (op.r * (1.0 - alpha) + gp.r * alpha).round().clamp(0, 255),
+          (op.g * (1.0 - alpha) + gp.g * alpha).round().clamp(0, 255),
+          (op.b * (1.0 - alpha) + gp.b * alpha).round().clamp(0, 255),
+        );
       }
     }
   }

@@ -35,6 +35,7 @@ abstract final class FremAiTextEditService {
   static Future<AiTextEditResult> applyPrompt({
     required String prompt,
     required EditConfig current,
+    String? cloudflareWorkerUrl,
     String? geminiApiKey,
   }) async {
     final trimmed = prompt.trim();
@@ -44,6 +45,17 @@ abstract final class FremAiTextEditService {
         summary: 'Masukkan deskripsi edit terlebih dahulu.',
         usedCloudAi: false,
       );
+    }
+
+    if (cloudflareWorkerUrl != null &&
+        (cloudflareWorkerUrl.trim().startsWith('http://') ||
+            cloudflareWorkerUrl.trim().startsWith('https://'))) {
+      final cf = await _tryCloudflareWorkerEdit(
+        prompt: trimmed,
+        current: current,
+        workerUrl: cloudflareWorkerUrl.trim().replaceAll(RegExp(r'/+$'), ''),
+      );
+      if (cf != null) return cf;
     }
 
     if (geminiApiKey != null && geminiApiKey.trim().isNotEmpty) {
@@ -56,6 +68,31 @@ abstract final class FremAiTextEditService {
     }
 
     return applyOfflinePrompt(prompt: trimmed, current: current);
+  }
+
+  static Future<AiTextEditResult?> _tryCloudflareWorkerEdit({
+    required String prompt,
+    required EditConfig current,
+    required String workerUrl,
+  }) async {
+    try {
+      final resp = await http
+          .post(
+            Uri.parse('$workerUrl/text-edit'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'prompt': prompt}),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (resp.statusCode != 200) return null;
+      final map = jsonDecode(resp.body) as Map<String, dynamic>;
+      return _applyJsonMapToConfig(
+        map,
+        current,
+        defaultSummary: 'Penyesuaian Cloudflare AI diterapkan.',
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<AiTextEditResult?> _tryGeminiCloudEdit({
@@ -131,64 +168,75 @@ User request: "$prompt"
           .replaceAll(RegExp(r'```$'), '')
           .trim();
       final map = jsonDecode(cleanJson) as Map<String, dynamic>;
-
-      double? d(String k) => (map[k] as num?)?.toDouble();
-      final presetId = map['presetId'] as String?;
-      final resolvedPreset = presetId != null &&
-              StudioPreset.builtIn.any((p) => p.id == presetId)
-          ? PresetAdjustment(
-              presetId: presetId,
-              intensity: 0.80,
-              shaderIndex: StudioPreset.shaderIndexForId(presetId),
-            )
-          : current.preset;
-
-      final next = current.copyWith(
-        light: current.light.copyWith(
-          exposureEv: d('exposureEv')?.clamp(-2.5, 2.5),
-          contrast: d('contrast')?.clamp(-100.0, 100.0),
-          highlights: d('highlights')?.clamp(-100.0, 100.0),
-          shadows: d('shadows')?.clamp(-100.0, 100.0),
-        ),
-        color: current.color.copyWith(
-          temperatureK: d('temperatureK')?.round().clamp(2500, 9500),
-          tint: d('tint')?.clamp(-100.0, 100.0),
-          saturation: d('saturation')?.clamp(-100.0, 100.0),
-          vibrance: d('vibrance')?.clamp(-100.0, 100.0),
-        ),
-        colorGrading: current.colorGrading.copyWith(
-          shadowHue: d('shadowHue')?.clamp(0.0, 360.0),
-          shadowSat: d('shadowSat')?.clamp(0.0, 100.0),
-          highlightHue: d('highlightHue')?.clamp(0.0, 360.0),
-          highlightSat: d('highlightSat')?.clamp(0.0, 100.0),
-        ),
-        effects: current.effects.copyWith(
-          texture: d('texture')?.clamp(-100.0, 100.0),
-          clarity: d('clarity')?.clamp(-100.0, 100.0),
-          dehaze: d('dehaze')?.clamp(-100.0, 100.0),
-          vignette: d('vignette')?.clamp(-100.0, 100.0),
-          grain: d('grain')?.clamp(0.0, 100.0),
-          glow: d('glow')?.clamp(0.0, 100.0),
-        ),
-        detail: current.detail.copyWith(
-          sharpen: d('sharpen')?.clamp(0.0, 100.0),
-        ),
-        lensBlur: d('lensBlur') != null
-            ? current.lensBlur.copyWith(amount: d('lensBlur')!.clamp(0.0, 100.0))
-            : current.lensBlur,
-        preset: resolvedPreset,
-      );
-
-      return AiTextEditResult(
-        config: next,
-        summary: (map['summary'] as String?)?.trim().isNotEmpty == true
-            ? (map['summary'] as String).trim()
-            : 'Penyesuaian Cloud AI Gemini diterapkan.',
-        usedCloudAi: true,
+      return _applyJsonMapToConfig(
+        map,
+        current,
+        defaultSummary: 'Penyesuaian Cloud AI Gemini diterapkan.',
       );
     } catch (_) {
       return null;
     }
+  }
+
+  static AiTextEditResult _applyJsonMapToConfig(
+    Map<String, dynamic> map,
+    EditConfig current, {
+    required String defaultSummary,
+  }) {
+    double? d(String k) => (map[k] as num?)?.toDouble();
+    final presetId = map['presetId'] as String?;
+    final resolvedPreset = presetId != null &&
+            StudioPreset.builtIn.any((p) => p.id == presetId)
+        ? PresetAdjustment(
+            presetId: presetId,
+            intensity: 0.80,
+            shaderIndex: StudioPreset.shaderIndexForId(presetId),
+          )
+        : current.preset;
+
+    final next = current.copyWith(
+      light: current.light.copyWith(
+        exposureEv: d('exposureEv')?.clamp(-2.5, 2.5),
+        contrast: d('contrast')?.clamp(-100.0, 100.0),
+        highlights: d('highlights')?.clamp(-100.0, 100.0),
+        shadows: d('shadows')?.clamp(-100.0, 100.0),
+      ),
+      color: current.color.copyWith(
+        temperatureK: d('temperatureK')?.round().clamp(2500, 9500),
+        tint: d('tint')?.clamp(-100.0, 100.0),
+        saturation: d('saturation')?.clamp(-100.0, 100.0),
+        vibrance: d('vibrance')?.clamp(-100.0, 100.0),
+      ),
+      colorGrading: current.colorGrading.copyWith(
+        shadowHue: d('shadowHue')?.clamp(0.0, 360.0),
+        shadowSat: d('shadowSat')?.clamp(0.0, 100.0),
+        highlightHue: d('highlightHue')?.clamp(0.0, 360.0),
+        highlightSat: d('highlightSat')?.clamp(0.0, 100.0),
+      ),
+      effects: current.effects.copyWith(
+        texture: d('texture')?.clamp(-100.0, 100.0),
+        clarity: d('clarity')?.clamp(-100.0, 100.0),
+        dehaze: d('dehaze')?.clamp(-100.0, 100.0),
+        vignette: d('vignette')?.clamp(-100.0, 100.0),
+        grain: d('grain')?.clamp(0.0, 100.0),
+        glow: d('glow')?.clamp(0.0, 100.0),
+      ),
+      detail: current.detail.copyWith(
+        sharpen: d('sharpen')?.clamp(0.0, 100.0),
+      ),
+      lensBlur: d('lensBlur') != null
+          ? current.lensBlur.copyWith(amount: d('lensBlur')!.clamp(0.0, 100.0))
+          : current.lensBlur,
+      preset: resolvedPreset,
+    );
+
+    return AiTextEditResult(
+      config: next,
+      summary: (map['summary'] as String?)?.trim().isNotEmpty == true
+          ? (map['summary'] as String).trim()
+          : defaultSummary,
+      usedCloudAi: true,
+    );
   }
 
   /// Fast deterministic offline NLP colorist supporting Indonesian & English prompts.

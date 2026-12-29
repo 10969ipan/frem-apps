@@ -103,9 +103,11 @@ class SettingsScreen extends ConsumerWidget {
               _SegmentMenuRow(
                 icon: Symbols.memory_rounded,
                 title: l10n.aiAndAutomation,
-                subtitle: prefs.hasGeminiApiKey
-                    ? '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit + Gemini AI'
-                    : '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit On-Device',
+                subtitle: prefs.hasCloudflareWorkerUrl
+                    ? '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit + Cloudflare AI'
+                    : (prefs.hasGeminiApiKey
+                        ? '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit + Gemini AI'
+                        : '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit On-Device'),
                 onTap: () => openSegment(_SettingsSegment.aiAndPerformance),
               ),
               const Divider(),
@@ -538,9 +540,18 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
           ),
           const Divider(),
           _NavRow(
+            label: 'Server AI Cloudflare (Gratis)',
+            subtitle:
+                'Hubungkan URL Cloudflare Workers AI gratis (10.000 Neurons/hari) untuk Hapus Objek Generatif & AI Edit Teks',
+            value: prefs.hasCloudflareWorkerUrl ? 'Aktif' : 'Belum Diatur',
+            highlightValue: prefs.hasCloudflareWorkerUrl,
+            onTap: () => _editCloudflareUrl(context, prefs, controller),
+          ),
+          const Divider(),
+          _NavRow(
             label: l10n.trGeminiKeyTitle,
             subtitle:
-                'Aktifkan Gemini AI untuk Hapus Objek fotorealistis & AI Edit Teks (kosongkan untuk 100% On-Device)',
+                'Opsional: API Key Google Gemini untuk Hapus Objek & AI Edit Teks',
             value: prefs.hasGeminiApiKey ? 'Aktif (••••)' : 'On-Device',
             highlightValue: prefs.hasGeminiApiKey,
             onTap: () => _editGeminiKey(context, l10n, prefs, controller),
@@ -1021,6 +1032,59 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _editCloudflareUrl(
+    BuildContext context,
+    AppPreferencesState prefs,
+    AppPreferencesController controller,
+  ) async {
+    final ctrl = TextEditingController(text: prefs.cloudflareWorkerUrl);
+    final url = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Server AI Cloudflare (Gratis)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Tempel URL hasil deploy folder cloudflare-worker/ (contoh: https://frem-ai-worker.namakamu.workers.dev). Gratis 10.000 Neurons/hari di Cloudflare.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                hintText: 'https://frem-ai-worker.xxx.workers.dev',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (prefs.hasCloudflareWorkerUrl)
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(''),
+              child: Text(
+                'Hapus',
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+              ),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (url != null) controller.setCloudflareWorkerUrl(url);
   }
 
   Future<void> _editGeminiKey(
