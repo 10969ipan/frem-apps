@@ -53,6 +53,7 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
+    final prefs = ref.watch(appPreferencesProvider);
     final photo = library.photoById(widget.photoId);
     if (photo == null) {
       return Scaffold(
@@ -155,7 +156,9 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  '$croppedW × $croppedH px · ${photo.dpi} DPI',
+                                  '$croppedW × $croppedH px · Album ${prefs.saveAlbumName}${prefs.watermarkEnabled ? ' · Watermark' : ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: FremTypography.mono(
                                     fontSize: 11,
                                     color: scheme.onSurfaceVariant,

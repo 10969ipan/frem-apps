@@ -100,6 +100,10 @@ class FremExportPipeline {
     required ExportOptions options,
     required void Function(double progress, String statusStage) onProgress,
     bool saveToGallery = true,
+    String saveAlbumName = 'Frem',
+    String? watermarkText,
+    int watermarkPositionIndex = 0,
+    double watermarkOpacity = 0.72,
   }) async {
     _cancelled = false;
     onProgress(0.04, 'Memuat berkas resolusi penuh...');
@@ -123,6 +127,9 @@ class FremExportPipeline {
         resolution: options.resolution,
         quality: options.compressionQuality,
         keepTransparency: options.keepTransparency,
+        watermarkText: watermarkText,
+        watermarkPositionIndex: watermarkPositionIndex,
+        watermarkOpacity: watermarkOpacity,
       ),
       onProgress: onProgress,
     );
@@ -184,7 +191,7 @@ class FremExportPipeline {
       final outcome = await FremGallerySaver.saveImageBytes(
         bytes: finalBytes,
         fileName: fileName,
-        album: 'Frem',
+        album: saveAlbumName.trim().isEmpty ? 'Frem' : saveAlbumName.trim(),
       );
       savedToDevice = outcome.saved;
       galleryError = outcome.errorMessage;
@@ -256,6 +263,10 @@ class FremExportPipeline {
     required ExportOptions options,
     required void Function(int currentIndex, int total, double itemProgress)
         onProgress,
+    String saveAlbumName = 'Frem',
+    String? watermarkText,
+    int watermarkPositionIndex = 0,
+    double watermarkOpacity = 0.72,
   }) async {
     _cancelled = false;
     final results = <ExportResult>[];
@@ -266,6 +277,10 @@ class FremExportPipeline {
         asset: item,
         config: configFor(item.id),
         options: options,
+        saveAlbumName: saveAlbumName,
+        watermarkText: watermarkText,
+        watermarkPositionIndex: watermarkPositionIndex,
+        watermarkOpacity: watermarkOpacity,
         onProgress: (p, _) => onProgress(i + 1, assets.length, p),
       );
       results.add(res);
@@ -305,6 +320,9 @@ class _ExportWorkerPayload {
     required this.resolution,
     required this.quality,
     required this.keepTransparency,
+    this.watermarkText,
+    this.watermarkPositionIndex = 0,
+    this.watermarkOpacity = 0.72,
   });
 
   final Uint8List bytes;
@@ -313,6 +331,9 @@ class _ExportWorkerPayload {
   final ExportResolution resolution;
   final int quality;
   final bool keepTransparency;
+  final String? watermarkText;
+  final int watermarkPositionIndex;
+  final double watermarkOpacity;
 }
 
 class _ExportWorkerOutput {
@@ -670,6 +691,16 @@ _ExportWorkerOutput _runExportWorker(
     }
   }
 
+  if (payload.watermarkText != null &&
+      payload.watermarkText!.trim().isNotEmpty) {
+    _drawWatermarkInWorker(
+      working,
+      text: payload.watermarkText!.trim(),
+      positionIndex: payload.watermarkPositionIndex,
+      opacity: payload.watermarkOpacity,
+    );
+  }
+
   sendPort.send(const _WorkerProgressMsg(0.80, 'Mengompresi berkas output...'));
   final Uint8List outBytes = switch (payload.format) {
     ExportFormat.pngTransparent || ExportFormat.dngRaw =>
@@ -683,6 +714,59 @@ _ExportWorkerOutput _runExportWorker(
     bytes: outBytes,
     width: working.width,
     height: working.height,
+  );
+}
+
+void _drawWatermarkInWorker(
+  img.Image target, {
+  required String text,
+  required int positionIndex,
+  required double opacity,
+}) {
+  final font = target.width >= 1400
+      ? img.arial48
+      : (target.width >= 680 ? img.arial24 : img.arial14);
+  final charW = font == img.arial48 ? 26 : (font == img.arial24 ? 13 : 8);
+  final textH = font == img.arial48 ? 48 : (font == img.arial24 ? 24 : 14);
+  final estW = text.length * charW;
+  final pad = math.max(14, (math.min(target.width, target.height) * 0.032).round());
+
+  int x;
+  int y;
+  switch (positionIndex) {
+    case 1: // bottomLeft
+      x = pad;
+      y = target.height - textH - pad;
+    case 2: // bottomCenter
+      x = (target.width - estW) ~/ 2;
+      y = target.height - textH - pad;
+    case 3: // topRight
+      x = target.width - estW - pad;
+      y = pad;
+    default: // bottomRight
+      x = target.width - estW - pad;
+      y = target.height - textH - pad;
+  }
+  x = x.clamp(8, math.max(8, target.width - 16));
+  y = y.clamp(8, math.max(8, target.height - textH - 4));
+
+  final alpha = (opacity.clamp(0.25, 1.0) * 255).round();
+  final shadowAlpha = (alpha * 0.55).round();
+  img.drawString(
+    target,
+    text,
+    font: font,
+    x: x + 2,
+    y: y + 2,
+    color: img.ColorRgba8(0, 0, 0, shadowAlpha),
+  );
+  img.drawString(
+    target,
+    text,
+    font: font,
+    x: x,
+    y: y,
+    color: img.ColorRgba8(255, 255, 255, alpha),
   );
 }
 

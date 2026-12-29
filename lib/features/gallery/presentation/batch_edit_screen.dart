@@ -740,6 +740,10 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
         assets: selectedAssets,
         configFor: library.configFor,
         options: options,
+        saveAlbumName: prefs.saveAlbumName,
+        watermarkText: prefs.watermarkEnabled ? prefs.watermarkText : null,
+        watermarkPositionIndex: prefs.watermarkPosition.index,
+        watermarkOpacity: prefs.watermarkOpacity,
         onProgress: (cur, total, p) => progressNotifier.value = (cur, total, p),
       );
       ref.read(appPreferencesProvider.notifier).refreshCacheSize();
@@ -751,7 +755,7 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
           SnackBar(
             content: Text(
               savedCount > 0
-                  ? '$savedCount foto berhasil disimpan ke Galeri (Album Frem).'
+                  ? '$savedCount foto berhasil disimpan ke Album "${prefs.saveAlbumName}".'
                   : 'Ekspor selesai, tetapi izin penyimpanan galeri belum aktif.',
             ),
           ),

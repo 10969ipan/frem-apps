@@ -43,12 +43,17 @@ class _ExportProgressScreenState extends ConsumerState<ExportProgressScreen> {
     }
     final config = library.configFor(photo.id);
     final options = library.activeExportOptions;
+    final prefs = ref.read(appPreferencesProvider);
 
     try {
       final result = await _pipeline.export(
         asset: photo,
         config: config,
         options: options,
+        saveAlbumName: prefs.saveAlbumName,
+        watermarkText: prefs.watermarkEnabled ? prefs.watermarkText : null,
+        watermarkPositionIndex: prefs.watermarkPosition.index,
+        watermarkOpacity: prefs.watermarkOpacity,
         onProgress: (p, stage) {
           if (mounted) {
             setState(() {

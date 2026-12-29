@@ -243,6 +243,51 @@ void main() {
       expect(st.defaultCompressionQuality, 85);
       expect(st.defaultIncludeExif, isFalse);
       expect(st.lowRamPreviewMode, isTrue);
+
+      // Recommended Studio Settings: Watermark, Save Album, Grid, Auto-clean
+      prefsCtrl.setWatermarkEnabled(true);
+      prefsCtrl.setWatermarkText('© Studio Frem');
+      prefsCtrl.setWatermarkPosition(WatermarkPosition.bottomCenter);
+      prefsCtrl.setWatermarkOpacity(0.8);
+      prefsCtrl.setSaveAlbumName('Frem Studio');
+      prefsCtrl.setDefaultGridMode(EditorGridMode.goldenRatio);
+      prefsCtrl.setAutoCleanHistory30Days(true);
+
+      final st2 = container.read(appPreferencesProvider);
+      expect(st2.watermarkEnabled, isTrue);
+      expect(st2.watermarkText, '© Studio Frem');
+      expect(st2.watermarkPosition, WatermarkPosition.bottomCenter);
+      expect(st2.saveAlbumName, 'Frem Studio');
+      expect(st2.defaultGridMode, EditorGridMode.goldenRatio);
+      expect(st2.autoCleanHistory30Days, isTrue);
+    });
+
+    test('Backup & Import custom presets JSON roundtrip works cleanly', () {
+      final sourceContainer = ProviderContainer();
+      addTearDown(sourceContainer.dispose);
+      final srcCtrl = sourceContainer.read(photoLibraryProvider.notifier);
+      srcCtrl.saveCustomPreset(
+        'Sunset Gold',
+        const EditConfig(
+          light: LightAdjustment(exposureEv: 0.35),
+          preset: PresetAdjustment(presetId: 'golden_hour', intensity: 0.9, shaderIndex: 8),
+        ),
+      );
+      final backupJson = srcCtrl.exportCustomPresetsJson();
+      expect(backupJson, contains('frem_presets_v1'));
+      expect(backupJson, contains('Sunset Gold'));
+
+      final targetContainer = ProviderContainer();
+      addTearDown(targetContainer.dispose);
+      final dstCtrl = targetContainer.read(photoLibraryProvider.notifier);
+      final imported = dstCtrl.importCustomPresetsJson(backupJson);
+      expect(imported, 1);
+      expect(
+        targetContainer.read(photoLibraryProvider).customPresets.first.name,
+        'Sunset Gold',
+      );
+      // Duplicate import is deduplicated cleanly
+      expect(dstCtrl.importCustomPresetsJson(backupJson), 0);
     });
   });
 }

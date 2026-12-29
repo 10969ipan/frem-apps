@@ -56,6 +56,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   bool _showBackgroundRemoval = false;
   bool _showHistogram = true;
   bool _draggingHorizon = false;
+  late EditorGridMode _gridMode;
   bool _brushModeActive = false;
   bool _brushRestoreMode = true;
   double _brushSize = 0.07;
@@ -72,6 +73,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   @override
   void initState() {
     super.initState();
+    _gridMode = ref.read(appPreferencesProvider).defaultGridMode;
     _activeTab = switch (widget.initialTab) {
       'light' => EditorToolTab.light,
       'color' => EditorToolTab.color,
@@ -359,6 +361,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                       config: history.current,
                       borderRadius: FremRadius.lg,
                       applyCrop: _activeTab != EditorToolTab.crop,
+                      gridMode: _gridMode,
                       showHorizonGrid: _draggingHorizon,
                       brushActive: brushPaintingActive,
                       brushSizeNormalized: _brushSize,
@@ -440,6 +443,66 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           aperture: photo.aperture,
                         ),
                       ),
+                    Positioned(
+                      bottom: 8,
+                      left: 8,
+                      child: GestureDetector(
+                        onTap: () {
+                          final values = EditorGridMode.values;
+                          setState(() {
+                            _gridMode =
+                                values[(_gridMode.index + 1) % values.length];
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0C0E16)
+                                .withValues(alpha: 0.78),
+                            borderRadius:
+                                BorderRadius.circular(FremRadius.full),
+                            border: Border.all(
+                              color: _gridMode == EditorGridMode.off
+                                  ? Colors.white.withValues(alpha: 0.16)
+                                  : scheme.primary,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _gridMode == EditorGridMode.off
+                                    ? Icons.grid_off_rounded
+                                    : Icons.grid_on_rounded,
+                                size: 13,
+                                color: _gridMode == EditorGridMode.off
+                                    ? Colors.white70
+                                    : scheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                switch (_gridMode) {
+                                  EditorGridMode.off => 'Grid',
+                                  EditorGridMode.ruleOfThirds => '3×3',
+                                  EditorGridMode.goldenRatio => 'Golden',
+                                  EditorGridMode.diagonal => 'Diag',
+                                },
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      fontSize: 10.5,
+                                      color: Colors.white,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                     Positioned(
                       bottom: 8,
                       right: 8,

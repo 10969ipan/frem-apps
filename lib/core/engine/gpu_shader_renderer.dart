@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../models/edit_config.dart';
+import '../services/app_preferences_provider.dart';
 import 'curve_lut.dart';
 
 /// Cached GPU FragmentProgram loader for `assets/shaders/frem_editor.frag`.
@@ -43,6 +44,7 @@ class FremGpuPhotoView extends StatefulWidget {
     this.borderRadius = 16,
     this.applyCrop = true,
     this.overlay,
+    this.gridMode = EditorGridMode.off,
     this.showHorizonGrid = false,
     this.brushActive = false,
     this.brushSizeNormalized = 0.06,
@@ -62,6 +64,9 @@ class FremGpuPhotoView extends StatefulWidget {
 
   /// Optional widget stacked directly over the exact photo canvas bounds (e.g. CropOverlay).
   final Widget? overlay;
+
+  /// Composition overlay guide (Rule of Thirds, Golden Ratio, Diagonal).
+  final EditorGridMode gridMode;
 
   final bool showHorizonGrid;
   final bool brushActive;
@@ -183,6 +188,16 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
                       child: CustomPaint(
                         painter: _HorizonGridPainter(
                           color: Colors.white.withValues(alpha: 0.35),
+                        ),
+                      ),
+                    )
+                  else if (widget.gridMode != EditorGridMode.off &&
+                      widget.overlay == null)
+                    IgnorePointer(
+                      child: CustomPaint(
+                        painter: _CompositionGridPainter(
+                          mode: widget.gridMode,
+                          color: Colors.white.withValues(alpha: 0.34),
                         ),
                       ),
                     ),
@@ -423,6 +438,56 @@ class _HorizonGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HorizonGridPainter oldDelegate) => false;
+}
+
+class _CompositionGridPainter extends CustomPainter {
+  _CompositionGridPainter({required this.mode, required this.color});
+
+  final EditorGridMode mode;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 0.9;
+
+    switch (mode) {
+      case EditorGridMode.off:
+        return;
+      case EditorGridMode.ruleOfThirds:
+        for (var i = 1; i <= 2; i++) {
+          final x = size.width * i / 3;
+          final y = size.height * i / 3;
+          canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+          canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+        }
+      case EditorGridMode.goldenRatio:
+        for (final t in [0.382, 0.618]) {
+          final x = size.width * t;
+          final y = size.height * t;
+          canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+          canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+        }
+      case EditorGridMode.diagonal:
+        canvas.drawLine(Offset.zero, Offset(size.width, size.height), paint);
+        canvas.drawLine(Offset(size.width, 0), Offset(0, size.height), paint);
+        canvas.drawLine(
+          Offset(size.width * 0.5, 0),
+          Offset(size.width * 0.5, size.height),
+          paint..color = color.withValues(alpha: 0.2),
+        );
+        canvas.drawLine(
+          Offset(0, size.height * 0.5),
+          Offset(size.width, size.height * 0.5),
+          paint,
+        );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CompositionGridPainter oldDelegate) =>
+      oldDelegate.mode != mode || oldDelegate.color != color;
 }
 
 class _BrushCursorPainter extends CustomPainter {

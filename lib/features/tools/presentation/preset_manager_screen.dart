@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -22,6 +23,76 @@ class PresetManagerScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Kelola Preset'),
+        actions: [
+          IconButton(
+            tooltip: 'Backup Preset (Salin JSON)',
+            icon: const Icon(Icons.upload_file_outlined, size: 20),
+            onPressed: () async {
+              if (custom.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Belum ada preset kustom untuk dibackup.'),
+                  ),
+                );
+                return;
+              }
+              final jsonStr = ref
+                  .read(photoLibraryProvider.notifier)
+                  .exportCustomPresetsJson();
+              await Clipboard.setData(ClipboardData(text: jsonStr));
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Backup ${custom.length} preset kustom disalin ke clipboard.',
+                    ),
+                  ),
+                );
+              }
+            },
+          ),
+          IconButton(
+            tooltip: 'Impor Preset dari Clipboard',
+            icon: const Icon(Icons.download_outlined, size: 20),
+            onPressed: () async {
+              final clip = await Clipboard.getData(Clipboard.kTextPlain);
+              if (clip?.text == null || clip!.text!.trim().isEmpty) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Clipboard kosong. Salin JSON backup dulu.'),
+                    ),
+                  );
+                }
+                return;
+              }
+              try {
+                final count = ref
+                    .read(photoLibraryProvider.notifier)
+                    .importCustomPresetsJson(clip.text!.trim());
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        count > 0
+                            ? '$count preset kustom berhasil diimpor!'
+                            : 'Semua preset pada cadangan sudah tersedia.',
+                      ),
+                    ),
+                  );
+                }
+              } catch (_) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Isi clipboard bukan JSON preset Frem.'),
+                    ),
+                  );
+                }
+              }
+            },
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(FremSpacing.pageMargin),

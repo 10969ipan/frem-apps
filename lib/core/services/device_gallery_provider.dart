@@ -14,11 +14,15 @@ class DeviceAlbumInfo {
     required this.entity,
     required this.name,
     required this.count,
+    this.coverAsset,
   });
 
   final AssetPathEntity entity;
   final String name;
   final int count;
+
+  /// Latest photo inside this album used as the album cover thumbnail.
+  final AssetEntity? coverAsset;
 
   String get id => entity.id;
 }
@@ -128,9 +132,21 @@ class DeviceGalleryController extends Notifier<DeviceGalleryState> {
       for (final path in paths) {
         final cnt = await path.assetCountAsync;
         if (cnt <= 0) continue;
-        final displayName = path.isAll ? 'Semua Foto' : path.name;
+        final displayName = path.isAll ? 'Foto di perangkat' : path.name;
+        AssetEntity? cover;
+        if (!path.isAll) {
+          try {
+            final top = await path.getAssetListPaged(page: 0, size: 1);
+            cover = top.firstOrNull;
+          } catch (_) {}
+        }
         albumInfos.add(
-          DeviceAlbumInfo(entity: path, name: displayName, count: cnt),
+          DeviceAlbumInfo(
+            entity: path,
+            name: displayName,
+            count: cnt,
+            coverAsset: cover,
+          ),
         );
       }
 

@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
+import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/gallery_saver_service.dart';
 import '../../../core/services/share_service.dart';
@@ -250,6 +251,42 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
           );
       }
 
+      // Optional Studio Watermark from Settings
+      final prefs = ref.read(appPreferencesProvider);
+      if (prefs.watermarkEnabled && prefs.watermarkText.trim().isNotEmpty) {
+        final tp = TextPainter(
+          text: TextSpan(
+            text: prefs.watermarkText.trim(),
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: prefs.watermarkOpacity),
+              fontSize: outW * 0.026,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
+              shadows: [
+                Shadow(
+                  color: Colors.black
+                      .withValues(alpha: prefs.watermarkOpacity * 0.6),
+                  blurRadius: 6,
+                  offset: const Offset(1.5, 1.5),
+                ),
+              ],
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final wmPad = outW * 0.032;
+        final offset = switch (prefs.watermarkPosition) {
+          WatermarkPosition.bottomLeft =>
+            Offset(wmPad, outH - tp.height - wmPad),
+          WatermarkPosition.bottomCenter =>
+            Offset((outW - tp.width) * 0.5, outH - tp.height - wmPad),
+          WatermarkPosition.topRight => Offset(outW - tp.width - wmPad, wmPad),
+          WatermarkPosition.bottomRight =>
+            Offset(outW - tp.width - wmPad, outH - tp.height - wmPad),
+        };
+        tp.paint(canvas, offset);
+      }
+
       final picture = recorder.endRecording();
       final rendered = await picture.toImage(_ratio.outW, _ratio.outH);
       picture.dispose();
@@ -279,12 +316,13 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
         return;
       }
 
+      final prefs = ref.read(appPreferencesProvider);
       final fileName =
           'frem_collage_${DateTime.now().millisecondsSinceEpoch}.png';
       final outcome = await FremGallerySaver.saveImageBytes(
         bytes: pngBytes,
         fileName: fileName,
-        album: 'Frem',
+        album: prefs.saveAlbumName,
       );
 
       if (mounted) {

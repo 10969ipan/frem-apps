@@ -51,9 +51,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mode Tampilan'), findsOneWidget);
 
-    // 5. Open Gallery tab
+    // 5. Open Gallery tab (Lightroom-style clean dropdown header)
     await tester.tap(find.text('Galeri'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Foto Perangkat'), findsOneWidget);
+    expect(find.text('Foto di perangkat'), findsOneWidget);
   });
 }

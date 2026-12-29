@@ -116,11 +116,18 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       final rawRecentPresets = prefs.getString('frem_recent_presets');
       final rawImported = prefs.getString('frem_imported_photos');
 
+      final autoClean30d = prefs.getBool('frem_auto_clean_30d') ?? false;
+      final cutoff = DateTime.now().subtract(const Duration(days: 30));
+
       final nextPhotos = <PhotoAsset>[];
       if (rawImported != null) {
         final list = jsonDecode(rawImported) as List<dynamic>;
         for (final item in list.whereType<Map<String, dynamic>>()) {
           final path = item['filePath'] as String? ?? '';
+          final updatedAt =
+              DateTime.tryParse(item['updatedAt'] as String? ?? '') ??
+                  DateTime.now();
+          if (autoClean30d && updatedAt.isBefore(cutoff)) continue;
           if (path.isNotEmpty && await File(path).exists()) {
             nextPhotos.add(
               PhotoAsset(
@@ -128,9 +135,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
                 title: item['title'] as String? ?? 'Foto',
                 fileName: item['fileName'] as String? ?? 'photo.jpg',
                 filePath: path,
-                updatedAt:
-                    DateTime.tryParse(item['updatedAt'] as String? ?? '') ??
-                        DateTime.now(),
+                updatedAt: updatedAt,
                 isAsset: false,
                 isRaw: item['isRaw'] as bool? ?? false,
                 isEdited: item['isEdited'] as bool? ?? false,
@@ -464,6 +469,90 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     );
     _persistCustomPresets();
     _persistRecentPresets();
+  }
+
+  /// Exports all custom presets as a portable JSON backup string (`.frempreset.json`).
+  String exportCustomPresetsJson() {
+    final payload = {
+      'format': 'frem_presets_v1',
+      'exportedAt': DateTime.now().toIso8601String(),
+      'presets': state.customPresets.map((p) => p.toJson()).toList(),
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  /// Imports custom presets from a JSON backup string, returning how many were added.
+  int importCustomPresetsJson(String rawJson) {
+    final decoded = jsonDecode(rawJson);
+    List<dynamic> rawList;
+    if (decoded is Map<String, dynamic> && decoded['presets'] is List) {
+      rawList = decoded['presets'] as List<dynamic>;
+    } else if (decoded is List) {
+      rawList = decoded;
+    } else {
+      throw const FormatException('Format JSON preset tidak valid.');
+    }
+
+    final existingIds = state.customPresets.map((p) => p.id).toSet();
+    final existingNames =
+        state.customPresets.map((p) => p.name.toLowerCase()).toSet();
+    final added = <StudioPreset>[];
+
+    for (final item in rawList.whereType<Map<String, dynamic>>()) {
+      final parsed = StudioPreset.fromJson(item);
+      if (existingIds.contains(parsed.id) ||
+          existingNames.contains(parsed.name.toLowerCase())) {
+        continue;
+      }
+      final normalized = StudioPreset(
+        id: parsed.id.startsWith('custom-')
+            ? parsed.id
+            : 'custom-${DateTime.now().millisecondsSinceEpoch}-${added.length}',
+        name: parsed.name,
+        category: PresetCategory.custom,
+        shaderIndex: parsed.shaderIndex,
+        customConfig: parsed.customConfig ??
+            EditConfig(
+              preset: PresetAdjustment(
+                presetId: parsed.id,
+                shaderIndex: parsed.shaderIndex,
+              ),
+            ),
+      );
+      added.add(normalized);
+      existingIds.add(normalized.id);
+      existingNames.add(normalized.name.toLowerCase());
+    }
+
+    if (added.isNotEmpty) {
+      state = state.copyWith(
+        customPresets: [...state.customPresets, ...added],
+      );
+      _persistCustomPresets();
+    }
+    return added.length;
+  }
+
+  /// Purges local edit history & configs older than [days] (or all when `days == 0`).
+  Future<int> purgeEditHistory({int olderThanDays = 0}) async {
+    final cutoff = olderThanDays > 0
+        ? DateTime.now().subtract(Duration(days: olderThanDays))
+        : null;
+    final kept = cutoff == null
+        ? <PhotoAsset>[]
+        : state.photos.where((p) => !p.updatedAt.isBefore(cutoff)).toList();
+    final removedCount = state.photos.length - kept.length;
+    final keptIds = kept.map((p) => p.id).toSet();
+    final nextConfigs = Map<String, EditConfig>.fromEntries(
+      state.configs.entries.where((e) => keptIds.contains(e.key)),
+    );
+    state = state.copyWith(
+      photos: kept,
+      configs: nextConfigs,
+    );
+    await _persistPhotos();
+    await _persistConfigs();
+    return removedCount;
   }
 
   void batchApplyConfig(

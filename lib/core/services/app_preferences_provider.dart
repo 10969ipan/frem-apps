@@ -5,6 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../cache/preview_cache_service.dart';
 import '../models/export_options.dart';
 
+enum WatermarkPosition { bottomRight, bottomLeft, bottomCenter, topRight }
+
+enum EditorGridMode { off, ruleOfThirds, goldenRatio, diagonal }
+
 class AppPreferencesState {
   const AppPreferencesState({
     this.themeMode = ThemeMode.dark,
@@ -18,6 +22,13 @@ class AppPreferencesState {
     this.saveRawCopy = true,
     this.autoDetectSubject = true,
     this.autoSaveEditHistory = true,
+    this.watermarkEnabled = false,
+    this.watermarkText = 'Shot with Frem',
+    this.watermarkPosition = WatermarkPosition.bottomRight,
+    this.watermarkOpacity = 0.72,
+    this.saveAlbumName = 'Frem',
+    this.defaultGridMode = EditorGridMode.off,
+    this.autoCleanHistory30Days = false,
     this.previewCacheBytes = 0,
   });
 
@@ -32,6 +43,16 @@ class AppPreferencesState {
   final bool saveRawCopy;
   final bool autoDetectSubject;
   final bool autoSaveEditHistory;
+
+  // Recommended Studio Settings (all wired live into Editor, Export & Collage)
+  final bool watermarkEnabled;
+  final String watermarkText;
+  final WatermarkPosition watermarkPosition;
+  final double watermarkOpacity;
+  final String saveAlbumName;
+  final EditorGridMode defaultGridMode;
+  final bool autoCleanHistory30Days;
+
   final int previewCacheBytes;
 
   String get formattedCacheSize {
@@ -55,6 +76,13 @@ class AppPreferencesState {
     bool? saveRawCopy,
     bool? autoDetectSubject,
     bool? autoSaveEditHistory,
+    bool? watermarkEnabled,
+    String? watermarkText,
+    WatermarkPosition? watermarkPosition,
+    double? watermarkOpacity,
+    String? saveAlbumName,
+    EditorGridMode? defaultGridMode,
+    bool? autoCleanHistory30Days,
     int? previewCacheBytes,
   }) {
     return AppPreferencesState(
@@ -71,6 +99,14 @@ class AppPreferencesState {
       saveRawCopy: saveRawCopy ?? this.saveRawCopy,
       autoDetectSubject: autoDetectSubject ?? this.autoDetectSubject,
       autoSaveEditHistory: autoSaveEditHistory ?? this.autoSaveEditHistory,
+      watermarkEnabled: watermarkEnabled ?? this.watermarkEnabled,
+      watermarkText: watermarkText ?? this.watermarkText,
+      watermarkPosition: watermarkPosition ?? this.watermarkPosition,
+      watermarkOpacity: watermarkOpacity ?? this.watermarkOpacity,
+      saveAlbumName: saveAlbumName ?? this.saveAlbumName,
+      defaultGridMode: defaultGridMode ?? this.defaultGridMode,
+      autoCleanHistory30Days:
+          autoCleanHistory30Days ?? this.autoCleanHistory30Days,
       previewCacheBytes: previewCacheBytes ?? this.previewCacheBytes,
     );
   }
@@ -94,6 +130,8 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
       final resIdx = prefs.getInt('frem_export_resolution');
       final quality = prefs.getInt('frem_export_quality');
       final csIdx = prefs.getInt('frem_color_space');
+      final wmPosIdx = prefs.getInt('frem_wm_pos');
+      final gridIdx = prefs.getInt('frem_grid_mode');
       final cacheBytes = await _cacheService.getUsedCacheBytes();
 
       state = state.copyWith(
@@ -109,8 +147,9 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
             resIdx != null && resIdx < ExportResolution.values.length
                 ? ExportResolution.values[resIdx]
                 : state.defaultExportResolution,
-        defaultCompressionQuality:
-            quality != null ? quality.clamp(50, 100) : state.defaultCompressionQuality,
+        defaultCompressionQuality: quality != null
+            ? quality.clamp(50, 100)
+            : state.defaultCompressionQuality,
         defaultColorSpace:
             csIdx != null && csIdx < ExportColorSpace.values.length
                 ? ExportColorSpace.values[csIdx]
@@ -124,6 +163,24 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
             prefs.getBool('frem_auto_subject') ?? state.autoDetectSubject,
         autoSaveEditHistory:
             prefs.getBool('frem_auto_history') ?? state.autoSaveEditHistory,
+        watermarkEnabled:
+            prefs.getBool('frem_wm_enabled') ?? state.watermarkEnabled,
+        watermarkText:
+            prefs.getString('frem_wm_text') ?? state.watermarkText,
+        watermarkPosition:
+            wmPosIdx != null && wmPosIdx < WatermarkPosition.values.length
+                ? WatermarkPosition.values[wmPosIdx]
+                : state.watermarkPosition,
+        watermarkOpacity:
+            prefs.getDouble('frem_wm_opacity') ?? state.watermarkOpacity,
+        saveAlbumName:
+            prefs.getString('frem_save_album') ?? state.saveAlbumName,
+        defaultGridMode:
+            gridIdx != null && gridIdx < EditorGridMode.values.length
+                ? EditorGridMode.values[gridIdx]
+                : state.defaultGridMode,
+        autoCleanHistory30Days: prefs.getBool('frem_auto_clean_30d') ??
+            state.autoCleanHistory30Days,
         previewCacheBytes: cacheBytes,
       );
     } catch (_) {}
@@ -167,6 +224,11 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
     _save((p) => p.setInt('frem_export_quality', q));
   }
 
+  void setDefaultColorSpace(ExportColorSpace colorSpace) {
+    state = state.copyWith(defaultColorSpace: colorSpace);
+    _save((p) => p.setInt('frem_color_space', colorSpace.index));
+  }
+
   void setDefaultIncludeExif(bool value) {
     state = state.copyWith(defaultIncludeExif: value);
     _save((p) => p.setBool('frem_include_exif', value));
@@ -175,28 +237,6 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
   void setLowRamPreviewMode(bool value) {
     state = state.copyWith(lowRamPreviewMode: value);
     _save((p) => p.setBool('frem_low_ram_mode', value));
-  }
-
-  Future<void> resetDefaults() async {
-    final cacheBytes = state.previewCacheBytes;
-    state = AppPreferencesState(previewCacheBytes: cacheBytes);
-    await _save((p) async {
-      await p.remove('frem_theme_mode');
-      await p.remove('frem_export_format');
-      await p.remove('frem_export_resolution');
-      await p.remove('frem_export_quality');
-      await p.remove('frem_color_space');
-      await p.remove('frem_include_exif');
-      await p.remove('frem_low_ram_mode');
-      await p.remove('frem_save_raw');
-      await p.remove('frem_auto_subject');
-      await p.remove('frem_auto_history');
-    });
-  }
-
-  void setDefaultColorSpace(ExportColorSpace colorSpace) {
-    state = state.copyWith(defaultColorSpace: colorSpace);
-    _save((p) => p.setInt('frem_color_space', colorSpace.index));
   }
 
   void setSaveRawCopy(bool value) {
@@ -214,9 +254,75 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
     _save((p) => p.setBool('frem_auto_history', value));
   }
 
+  void setWatermarkEnabled(bool value) {
+    state = state.copyWith(watermarkEnabled: value);
+    _save((p) => p.setBool('frem_wm_enabled', value));
+  }
+
+  void setWatermarkText(String text) {
+    final clean = text.trim().isEmpty ? 'Shot with Frem' : text.trim();
+    state = state.copyWith(watermarkText: clean);
+    _save((p) => p.setString('frem_wm_text', clean));
+  }
+
+  void setWatermarkPosition(WatermarkPosition pos) {
+    state = state.copyWith(watermarkPosition: pos);
+    _save((p) => p.setInt('frem_wm_pos', pos.index));
+  }
+
+  void setWatermarkOpacity(double value) {
+    final clamped = value.clamp(0.25, 1.0);
+    state = state.copyWith(watermarkOpacity: clamped);
+    _save((p) => p.setDouble('frem_wm_opacity', clamped));
+  }
+
+  void setSaveAlbumName(String name) {
+    final clean = name.trim().isEmpty ? 'Frem' : name.trim();
+    state = state.copyWith(saveAlbumName: clean);
+    _save((p) => p.setString('frem_save_album', clean));
+  }
+
+  void setDefaultGridMode(EditorGridMode mode) {
+    state = state.copyWith(defaultGridMode: mode);
+    _save((p) => p.setInt('frem_grid_mode', mode.index));
+  }
+
+  void setAutoCleanHistory30Days(bool value) {
+    state = state.copyWith(autoCleanHistory30Days: value);
+    _save((p) => p.setBool('frem_auto_clean_30d', value));
+  }
+
   Future<void> clearPreviewCache() async {
     await _cacheService.clearCache();
     state = state.copyWith(previewCacheBytes: 0);
+  }
+
+  Future<void> resetDefaults() async {
+    final cacheBytes = state.previewCacheBytes;
+    state = AppPreferencesState(previewCacheBytes: cacheBytes);
+    await _save((p) async {
+      for (final key in [
+        'frem_theme_mode',
+        'frem_export_format',
+        'frem_export_resolution',
+        'frem_export_quality',
+        'frem_color_space',
+        'frem_include_exif',
+        'frem_low_ram_mode',
+        'frem_save_raw',
+        'frem_auto_subject',
+        'frem_auto_history',
+        'frem_wm_enabled',
+        'frem_wm_text',
+        'frem_wm_pos',
+        'frem_wm_opacity',
+        'frem_save_album',
+        'frem_grid_mode',
+        'frem_auto_clean_30d',
+      ]) {
+        await p.remove(key);
+      }
+    });
   }
 }
 
