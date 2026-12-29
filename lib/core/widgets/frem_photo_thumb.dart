@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../models/edit_config.dart';
 import '../models/photo_asset.dart';
+import '../services/edited_thumb_cache.dart';
 
 /// Monochrome Frem brand logo image that adapts crisply to Dark and Light themes.
 class FremLogo extends StatelessWidget {
@@ -41,8 +42,11 @@ class FremWordmark extends StatelessWidget {
 /// Memory-efficient thumbnail widget using `cacheWidth` so gallery grids never
 /// decode full-resolution bitmaps on entry-level phones.
 ///
-/// Reflects either an explicit [presetId] preview or the photo's saved [config].
-class FremPhotoThumb extends StatelessWidget {
+/// Reflects either an explicit [presetId] preview OR the photo's exact saved
+/// after-edit [config] (preferring the pixel-accurate GPU-rendered thumbnail
+/// from [FremEditedThumbCache] when available, so background replacement, bokeh,
+/// crop, horizon rotation, perspective, and 3-way grading show accurately).
+class FremPhotoThumb extends StatefulWidget {
   const FremPhotoThumb({
     required this.asset,
     this.cacheWidth = 420,
@@ -59,29 +63,106 @@ class FremPhotoThumb extends StatelessWidget {
   final EditConfig? config;
 
   @override
+  State<FremPhotoThumb> createState() => _FremPhotoThumbState();
+}
+
+class _FremPhotoThumbState extends State<FremPhotoThumb> {
+  @override
+  void initState() {
+    super.initState();
+    _maybeWarmCache();
+  }
+
+  @override
+  void didUpdateWidget(covariant FremPhotoThumb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.asset.id != widget.asset.id ||
+        oldWidget.config != widget.config ||
+        oldWidget.presetId != widget.presetId) {
+      _maybeWarmCache();
+    }
+  }
+
+  void _maybeWarmCache() {
+    final cfg = widget.config;
+    if (widget.presetId != null || cfg == null) return;
+    if (FremEditedThumbCache.getCachedBytes(widget.asset.id, cfg) != null) {
+      return;
+    }
+    FremEditedThumbCache.ensureLoadedOrRendered(
+      asset: widget.asset,
+      config: cfg,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final Widget img = asset.isAsset
+    final cfg = widget.config;
+    if (widget.presetId == null && cfg != null) {
+      return ValueListenableBuilder<int>(
+        valueListenable: FremEditedThumbCache.revision,
+        builder: (context, _, _) {
+          final cached = FremEditedThumbCache.getCachedBytes(
+            widget.asset.id,
+            cfg,
+          );
+          if (cached != null) {
+            return Image.memory(
+              cached,
+              fit: widget.fit,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
+            );
+          }
+          return _buildFallbackPreview(cfg);
+        },
+      );
+    }
+    return _buildFallbackPreview(cfg);
+  }
+
+  Widget _buildFallbackPreview(EditConfig? cfg) {
+    Widget img = widget.asset.isAsset
         ? Image.asset(
-            asset.filePath,
-            fit: fit,
-            cacheWidth: cacheWidth,
+            widget.asset.filePath,
+            fit: widget.fit,
+            cacheWidth: widget.cacheWidth,
             filterQuality: FilterQuality.medium,
           )
         : Image.file(
-            File(asset.filePath),
-            fit: fit,
-            cacheWidth: cacheWidth,
+            File(widget.asset.filePath),
+            fit: widget.fit,
+            cacheWidth: widget.cacheWidth,
             filterQuality: FilterQuality.medium,
           );
 
-    final filter = config != null
-        ? _configPreviewFilter(config!)
-        : _presetPreviewFilter(presetId ?? asset.presetLabel.toLowerCase());
+    // Apply approximate crop/flip/quarter-turns even before cached GPU thumb arrives
+    if (cfg != null && widget.presetId == null) {
+      final crop = cfg.crop;
+      if (crop.quarterTurns % 4 != 0) {
+        img = RotatedBox(quarterTurns: crop.quarterTurns % 4, child: img);
+      }
+      if (crop.flipHorizontal || crop.flipVertical) {
+        img = Transform.scale(
+          scaleX: crop.flipHorizontal ? -1.0 : 1.0,
+          scaleY: crop.flipVertical ? -1.0 : 1.0,
+          child: img,
+        );
+      }
+    }
+
+    final filter = cfg != null
+        ? _FremPhotoThumbFilters.configPreviewFilter(cfg)
+        : _FremPhotoThumbFilters.presetPreviewFilter(
+            widget.presetId ?? widget.asset.presetLabel.toLowerCase(),
+          );
     if (filter == null) return img;
     return ColorFiltered(colorFilter: filter, child: img);
   }
+}
 
-  static ColorFilter _configPreviewFilter(EditConfig c) {
+abstract final class _FremPhotoThumbFilters {
+  static ColorFilter configPreviewFilter(EditConfig c) {
     final exp = math.pow(2.0, c.light.exposureEv * 0.65).toDouble();
     final contrast = 1.0 + (c.light.contrast / 100.0) * 0.45;
     final temp = ((c.color.temperatureK - 5400) / 3600.0).clamp(-1.0, 1.0);
@@ -153,7 +234,7 @@ class FremPhotoThumb extends StatelessWidget {
     ]);
   }
 
-  static ColorFilter? _presetPreviewFilter(String id) {
+  static ColorFilter? presetPreviewFilter(String id) {
     return switch (id) {
       'noir' => const ColorFilter.matrix(<double>[
           0.35, 0.58, 0.12, 0, -18,

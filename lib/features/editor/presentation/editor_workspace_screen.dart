@@ -26,6 +26,7 @@ import '../../../core/models/preset_change_summary.dart';
 import '../../../core/services/ai_text_edit_service.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/device_gallery_provider.dart';
+import '../../../core/services/edited_thumb_cache.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/services/share_service.dart';
 import '../../../core/widgets/device_asset_thumb.dart';
@@ -451,14 +452,25 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     final prefs = ref.read(appPreferencesProvider);
     final history = ref.read(editHistoryProvider);
     final modified = _isCurrentConfigModified();
+    final previewImg = _proxy?.previewImage;
+    final maskImg = _subjectMaskImage;
 
     if (slot.studioPhotoId != null) {
       if (onlyIfModified && !modified) return;
+      final pid = slot.studioPhotoId!;
       ref.read(photoLibraryProvider.notifier).savePhotoConfig(
-            slot.studioPhotoId!,
+            pid,
             history.current,
             persist: prefs.autoSaveEditHistory,
           );
+      if (previewImg != null) {
+        FremEditedThumbCache.renderAndCacheFromGpu(
+          photoId: pid,
+          config: history.current,
+          previewImage: previewImg,
+          subjectMaskImage: maskImg,
+        );
+      }
       _loadedConfigJson = jsonEncode(history.current.toJson());
       return;
     }
@@ -471,6 +483,14 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           .importDevicePhotoAsStudioCopy(transient, initialConfig: cfgSnapshot)
           .then((studioCopy) {
         slot.studioPhotoId = studioCopy.id;
+        if (previewImg != null) {
+          FremEditedThumbCache.renderAndCacheFromGpu(
+            photoId: studioCopy.id,
+            config: cfgSnapshot,
+            previewImage: previewImg,
+            subjectMaskImage: maskImg,
+          );
+        }
       });
       _loadedConfigJson = jsonEncode(cfgSnapshot.toJson());
     }
@@ -481,15 +501,26 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     final library = ref.read(photoLibraryProvider);
     final history = ref.read(editHistoryProvider);
     final prefs = ref.read(appPreferencesProvider);
+    final previewImg = _proxy?.previewImage;
+    final maskImg = _subjectMaskImage;
 
     if (slot.studioPhotoId != null) {
+      final pid = slot.studioPhotoId!;
       ref.read(photoLibraryProvider.notifier).savePhotoConfig(
-            slot.studioPhotoId!,
+            pid,
             history.current,
             persist: prefs.autoSaveEditHistory,
           );
+      if (previewImg != null) {
+        await FremEditedThumbCache.renderAndCacheFromGpu(
+          photoId: pid,
+          config: history.current,
+          previewImage: previewImg,
+          subjectMaskImage: maskImg,
+        );
+      }
       _loadedConfigJson = jsonEncode(history.current.toJson());
-      return ref.read(photoLibraryProvider).photoById(slot.studioPhotoId!);
+      return ref.read(photoLibraryProvider).photoById(pid);
     }
 
     PhotoAsset? source = slot.resolvedTransientPhoto;
@@ -508,6 +539,14 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           initialConfig: history.current,
         );
     slot.studioPhotoId = studioCopy.id;
+    if (previewImg != null) {
+      await FremEditedThumbCache.renderAndCacheFromGpu(
+        photoId: studioCopy.id,
+        config: history.current,
+        previewImage: previewImg,
+        subjectMaskImage: maskImg,
+      );
+    }
     _loadedConfigJson = jsonEncode(history.current.toJson());
     return studioCopy;
   }

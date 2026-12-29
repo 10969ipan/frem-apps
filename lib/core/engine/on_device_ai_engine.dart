@@ -109,7 +109,11 @@ abstract final class FremOnDeviceAiEngine {
           out[y * dstSize + x] = (c * 255).round();
         }
       }
-      return (matte: out, usedMlKit: true);
+      final refined = SubjectMaskEngine.refineMlKitMatte(
+        out,
+        fallbackMaskRgba192,
+      );
+      return (matte: refined, usedMlKit: true);
     } catch (_) {
       return (matte: fallback, usedMlKit: false);
     } finally {

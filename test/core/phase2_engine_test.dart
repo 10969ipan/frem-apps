@@ -12,15 +12,18 @@ import 'package:frem/core/engine/gpu_shader_renderer.dart';
 import 'package:frem/core/engine/icc_exif_writer.dart';
 import 'package:frem/core/engine/lightroom_xmp_codec.dart';
 import 'package:frem/core/engine/on_device_ai_engine.dart';
+import 'package:frem/core/engine/subject_mask_engine.dart';
 import 'package:frem/core/models/edit_config.dart';
 import 'package:frem/core/models/export_options.dart';
 import 'package:frem/core/models/photo_asset.dart';
 import 'package:frem/core/models/preset_change_summary.dart';
 import 'package:frem/core/services/ai_text_edit_service.dart';
 import 'package:frem/core/services/app_preferences_provider.dart';
+import 'package:frem/core/services/edited_thumb_cache.dart';
 import 'package:frem/core/services/photo_library_provider.dart';
 import 'package:frem/core/services/share_service.dart';
 import 'package:frem/features/editor/crop/presentation/crop_overlay.dart';
+import 'package:frem/features/tools/presentation/object_removal_screen.dart';
 import 'package:image/image.dart' as img;
 
 void main() {
@@ -715,6 +718,101 @@ void main() {
       expect(enhanced.enhancedWidth, 120);
       expect(enhanced.enhancedHeight, 80);
       expect(File(enhanced.outputPath).existsSync(), isTrue);
+    });
+
+    test('Object Removal top-level Isolate inpaint, Aspect-Preserving Rotation, ML Kit Defringe & EditedThumbCache', () async {
+      // 1. Object removal inpaint removes a bright dot on dark uniform photo cleanly
+      final bg = img.Image(width: 96, height: 72);
+      img.fill(bg, color: img.ColorRgb8(40, 45, 50));
+      for (var y = 30; y < 42; y++) {
+        for (var x = 42; x < 54; x++) {
+          bg.setPixelRgb(x, y, 240, 240, 240);
+        }
+      }
+      final srcBytes = Uint8List.fromList(img.encodeJpg(bg, quality: 95));
+      final cleanedBytes = await runFremObjectRemovalInpaint(
+        srcBytes,
+        const [
+          [0.5, 0.5, 0.14],
+        ],
+      );
+      final cleaned = img.decodeImage(cleanedBytes)!;
+      expect(cleaned.width, 96);
+      expect(cleaned.height, 72);
+      // Bright white center dot should now blend down close to surrounding dark color
+      expect(cleaned.getPixel(48, 36).r, lessThan(95));
+
+      // 2. Non-square portrait Horizon Rotation (-30 deg) keeps exact 80x120 dimensions & no black corners
+      final tmpDir = await Directory.systemTemp.createTemp('frem_rot_test_');
+      addTearDown(() => tmpDir.delete(recursive: true));
+      final portrait = img.Image(width: 80, height: 120);
+      img.fill(portrait, color: img.ColorRgb8(180, 120, 90));
+      final pFile = File('${tmpDir.path}${Platform.pathSeparator}p.jpg')
+        ..writeAsBytesSync(img.encodeJpg(portrait, quality: 95));
+      final rotOut = await FremExportPipeline().export(
+        asset: PhotoAsset(
+          id: 'rot-1',
+          title: 'p',
+          fileName: 'p.jpg',
+          filePath: pFile.path,
+          updatedAt: DateTime.now(),
+          isAsset: false,
+          width: 80,
+          height: 120,
+        ),
+        config: const EditConfig(lens: LensAdjustment(horizonDegrees: -30.0)),
+        options: const ExportOptions(format: ExportFormat.pngTransparent),
+        saveToGallery: false,
+        onProgress: (_, _) {},
+      );
+      expect(rotOut.width, 80);
+      expect(rotOut.height, 120);
+      final rotImg = img.decodePng(await File(rotOut.outputPath).readAsBytes())!;
+      // Corner pixel must remain warm photo color (no black rotation triangles!)
+      expect(rotImg.getPixel(2, 2).r, greaterThan(140));
+
+      // 3. ML Kit Matte Defringe suppresses red halo pixels on subject rim
+      const sz = SubjectMaskEngine.maskSize;
+      final rgba = Uint8List(sz * sz * 4);
+      final rawMatte = Uint8List(sz * sz);
+      for (var y = 0; y < sz; y++) {
+        for (var x = 0; x < sz; x++) {
+          final inside = x >= 80 && x <= 240 && y >= 60 && y <= 260;
+          final onRedHaloRim = !inside && x >= 77 && x <= 243 && y >= 57 && y <= 263;
+          final o = (y * sz + x) * 4;
+          if (inside) {
+            rgba[o] = 30;
+            rgba[o + 1] = 30;
+            rgba[o + 2] = 35;
+            rgba[o + 3] = 255;
+            rawMatte[y * sz + x] = 255;
+          } else {
+            rgba[o] = 215;
+            rgba[o + 1] = 30;
+            rgba[o + 2] = 30;
+            rgba[o + 3] = 255;
+            rawMatte[y * sz + x] = onRedHaloRim ? 160 : 0;
+          }
+        }
+      }
+      final refined = SubjectMaskEngine.refineMlKitMatte(rawMatte, rgba);
+      // Red-contaminated halo pixel at (78, 160) should be pruned well below 160
+      expect(refined[160 * sz + 78], lessThan(90));
+      // Deep interior subject stays crisp
+      expect(refined[160 * sz + 160], greaterThan(230));
+
+      // 4. FremEditedThumbCache detects complex edits & hashes deterministically
+      const bgCfg = EditConfig(
+        backgroundRemoval: BackgroundRemovalAdjustment(
+          mode: BackgroundReplacementMode.color,
+          backgroundColorValue: 0xFF2563EB,
+        ),
+      );
+      expect(FremEditedThumbCache.needsRenderedThumbnail(bgCfg), isTrue);
+      expect(
+        FremEditedThumbCache.keyFor('p1', bgCfg),
+        FremEditedThumbCache.keyFor('p1', bgCfg.copyWith(showOriginal: true)),
+      );
     });
   });
 }

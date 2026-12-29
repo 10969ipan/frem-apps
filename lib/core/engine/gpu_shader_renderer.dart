@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,9 @@ import 'curve_lut.dart';
 abstract final class FremShaderCache {
   static ui.FragmentProgram? _program;
   static Future<ui.FragmentProgram?>? _loading;
+
+  /// Synchronous access to already-loaded program (avoids microtask delay on pop).
+  static ui.FragmentProgram? get cached => _program;
 
   static Future<ui.FragmentProgram?> load() {
     if (_program != null) return Future.value(_program);
@@ -122,6 +126,49 @@ class FremGpuPhotoView extends StatefulWidget {
     final outW = (rotW * crop.widthFraction).round().clamp(1, rotW);
     final outH = (rotH * crop.heightFraction).round().clamp(1, rotH);
     return (outW, outH);
+  }
+
+  /// Renders a pixel-accurate offscreen thumbnail using our live GPU GLSL shader
+  /// (including ML Kit background removal, custom BG color, bokeh, crop, rotation,
+  /// perspective, 3-way color grading, LUT, and retouch — with zero UI overlays).
+  static Future<Uint8List?> renderOffscreenThumbnail({
+    required ui.Image image,
+    required EditConfig config,
+    ui.Image? subjectMaskImage,
+    int maxEdge = 384,
+  }) async {
+    final program = FremShaderCache.cached ?? await FremShaderCache.load();
+    if (program == null) return null;
+
+    final (cw, ch) = croppedDimensions(image.width, image.height, config.crop);
+    final longest = math.max(1, math.max(cw, ch));
+    final scale = (maxEdge / longest).clamp(0.05, 1.0);
+    final outW = math.max(32, (cw * scale).round());
+    final outH = math.max(32, (ch * scale).round());
+
+    // Record GPU paint commands SYNCHRONOUSLY before any await so callers can
+    // safely dispose preview/mask images right after initiating capture.
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    final painter = _FremShaderPainter(
+      program: program,
+      image: image,
+      subjectMaskImage: subjectMaskImage,
+      config: config.copyWith(showOriginal: false),
+      applyCrop: true,
+      splitCompareX: 0.0,
+    );
+    painter.paint(canvas, Size(outW.toDouble(), outH.toDouble()));
+    final picture = recorder.endRecording();
+    ui.Image? rendered;
+    try {
+      rendered = await picture.toImage(outW, outH);
+      final data = await rendered.toByteData(format: ui.ImageByteFormat.png);
+      return data?.buffer.asUint8List();
+    } finally {
+      rendered?.dispose();
+      picture.dispose();
+    }
   }
 
   @override

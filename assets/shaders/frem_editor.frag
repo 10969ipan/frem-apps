@@ -336,18 +336,21 @@ void main() {
     return;
   }
 
-  // Geometry: Horizon Rotation with auto-zoom
+  // Geometry: Aspect-Preserving Rigid Horizon Rotation with exact inscribed auto-zoom
+  // (never stretches, shears, or distorts non-square portrait/landscape photos!)
+  float dispAspect = u_size.x / max(u_size.y, 1.0);
   vec2 centered = uv - 0.5;
   float angle = u_lens.x;
   if (abs(angle) > 0.0005) {
     float cA = cos(angle);
     float sA = sin(angle);
-    float zoom = abs(cA) + abs(sA);
-    centered /= zoom;
-    centered = vec2(
-      centered.x * cA - centered.y * sA,
-      centered.x * sA + centered.y * cA
+    float zoom = max(
+      abs(cA) + abs(sA) / max(dispAspect, 0.2),
+      abs(cA) + abs(sA) * dispAspect
     );
+    vec2 p = vec2(centered.x * dispAspect, centered.y) / zoom;
+    vec2 r = vec2(p.x * cA - p.y * sA, p.x * sA + p.y * cA);
+    centered = vec2(r.x / max(dispAspect, 0.2), r.y);
   }
 
   // Geometry: Projective Perspective Transform (Vertical / Horizontal Keystone)
@@ -358,8 +361,9 @@ void main() {
     centered = centered / pDenom;
   }
 
-  // Optics: Radial Barrel/Pincushion Distortion
-  float r2 = dot(centered, centered);
+  // Optics: Circular Radial Barrel/Pincushion Distortion (aspect-aware)
+  vec2 aspectCentered = vec2(centered.x * dispAspect, centered.y);
+  float r2 = dot(aspectCentered, aspectCentered) / max(1.0, dispAspect);
   if (abs(u_lens.y) > 0.001) {
     centered *= (1.0 + u_lens.y * r2);
   }
@@ -687,28 +691,74 @@ void main() {
     color = clamp(color + vec3(grainNoise * u_effectsExtra.x * 0.16 * midW), 0.0, 1.0);
   }
 
-  // 10. High-Smoothness 9-Tap Background Removal & Custom Background Color
+  // 10. High-Smoothness Anti-Halo Background Removal + Foreground Color Decontamination
   float bgMode = u_preset.z;
   float alpha = src.a;
   if (bgMode > 0.5) {
     float subjectMask = 1.0;
     if (u_maskExtra.z > 0.5) {
-      float fr = mix(0.002, 0.016, clamp(u_preset.w, 0.0, 1.0));
-      float mC = texture(u_subjectMask, finalUv).r * 4.0;
-      float mL = texture(u_subjectMask, clamp(finalUv + vec2(-fr, 0.0), 0.0, 1.0)).r * 2.0;
-      float mR = texture(u_subjectMask, clamp(finalUv + vec2( fr, 0.0), 0.0, 1.0)).r * 2.0;
-      float mT = texture(u_subjectMask, clamp(finalUv + vec2(0.0, -fr), 0.0, 1.0)).r * 2.0;
-      float mB = texture(u_subjectMask, clamp(finalUv + vec2(0.0,  fr), 0.0, 1.0)).r * 2.0;
+      float sm = clamp(u_preset.w, 0.0, 1.0);
+      float fr = mix(0.0028, 0.013, sm);
+      float mC  = texture(u_subjectMask, finalUv).r;
+      float mL  = texture(u_subjectMask, clamp(finalUv + vec2(-fr, 0.0), 0.0, 1.0)).r;
+      float mR  = texture(u_subjectMask, clamp(finalUv + vec2( fr, 0.0), 0.0, 1.0)).r;
+      float mT  = texture(u_subjectMask, clamp(finalUv + vec2(0.0, -fr), 0.0, 1.0)).r;
+      float mB  = texture(u_subjectMask, clamp(finalUv + vec2(0.0,  fr), 0.0, 1.0)).r;
       float mTL = texture(u_subjectMask, clamp(finalUv + vec2(-fr, -fr), 0.0, 1.0)).r;
       float mTR = texture(u_subjectMask, clamp(finalUv + vec2( fr, -fr), 0.0, 1.0)).r;
       float mBL = texture(u_subjectMask, clamp(finalUv + vec2(-fr,  fr), 0.0, 1.0)).r;
       float mBR = texture(u_subjectMask, clamp(finalUv + vec2( fr,  fr), 0.0, 1.0)).r;
-      float gMask = (mC + mL + mR + mT + mB + mTL + mTR + mBL + mBR) / 16.0;
+      float gMask = (mC * 4.0 + (mL + mR + mT + mB) * 2.0 + mTL + mTR + mBL + mBR) / 16.0;
 
-      // Smooth feather curve + edge refinement tightness
-      float halfWidth = mix(0.08, 0.28, clamp(u_preset.w, 0.0, 1.0));
-      float center = mix(0.44, 0.52, clamp(u_maskExtra.w, 0.0, 1.0));
-      subjectMask = smoothstep(center - halfWidth, center + halfWidth, gMask);
+      // Subtle inward halo contraction when Refine Edge is enabled so colored studio halos vanish
+      float minN = min(min(mL, mR), min(mT, mB));
+      float refinedMask = mix(gMask, min(gMask, mix(gMask, minN, 0.35)), clamp(u_maskExtra.w, 0.0, 1.0));
+
+      float halfWidth = mix(0.09, 0.24, sm);
+      float center = mix(0.47, 0.56, clamp(u_maskExtra.w, 0.0, 1.0));
+      subjectMask = smoothstep(center - halfWidth, center + halfWidth, refinedMask);
+
+      // Foreground Color Decontamination (Despill) on semi-transparent fringe pixels:
+      // Pulls fringe color cleanly toward high-confidence interior foreground pixels,
+      // eliminating red/green/white background halo around hair, ears, and shirt collars.
+      if (subjectMask > 0.01 && subjectMask < 0.99) {
+        vec2 ds = vec2(max(px.x * 3.0, 0.005), max(px.y * 3.0, 0.005));
+        vec2 o1 = clamp(finalUv + vec2( ds.x,  0.0), 0.0, 1.0);
+        vec2 o2 = clamp(finalUv + vec2(-ds.x,  0.0), 0.0, 1.0);
+        vec2 o3 = clamp(finalUv + vec2( 0.0,  ds.y), 0.0, 1.0);
+        vec2 o4 = clamp(finalUv + vec2( 0.0, -ds.y), 0.0, 1.0);
+        vec2 o5 = clamp(finalUv + vec2( ds.x,  ds.y), 0.0, 1.0);
+        vec2 o6 = clamp(finalUv + vec2(-ds.x, -ds.y), 0.0, 1.0);
+        vec2 o7 = clamp(finalUv + vec2( ds.x, -ds.y), 0.0, 1.0);
+        vec2 o8 = clamp(finalUv + vec2(-ds.x,  ds.y), 0.0, 1.0);
+
+        float fw1 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o1).r), 2.0);
+        float fw2 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o2).r), 2.0);
+        float fw3 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o3).r), 2.0);
+        float fw4 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o4).r), 2.0);
+        float fw5 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o5).r), 2.0);
+        float fw6 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o6).r), 2.0);
+        float fw7 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o7).r), 2.0);
+        float fw8 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o8).r), 2.0);
+        float fwSum = fw1 + fw2 + fw3 + fw4 + fw5 + fw6 + fw7 + fw8;
+        if (fwSum > 0.05) {
+          vec3 fgClean = (
+            texture(u_image, o1).rgb * fw1 +
+            texture(u_image, o2).rgb * fw2 +
+            texture(u_image, o3).rgb * fw3 +
+            texture(u_image, o4).rgb * fw4 +
+            texture(u_image, o5).rgb * fw5 +
+            texture(u_image, o6).rgb * fw6 +
+            texture(u_image, o7).rgb * fw7 +
+            texture(u_image, o8).rgb * fw8
+          ) / fwSum;
+          // Apply same exposure + preset tone to clean interior foreground sample
+          fgClean = clamp(fgClean * exp2(u_light.x), 0.0, 1.0);
+          fgClean = mix(fgClean, applyPresetLook(fgClean, u_preset.x), clamp(u_preset.y, 0.0, 1.0));
+          float despillMix = clamp((1.0 - subjectMask) * 0.88 + 0.12 * clamp(u_maskExtra.w, 0.0, 1.0), 0.0, 0.92);
+          color = mix(color, fgClean, despillMix);
+        }
+      }
     } else {
       vec2 p = (uv - vec2(0.5, 0.52)) * vec2(1.42, 0.96);
       float dist = length(p);

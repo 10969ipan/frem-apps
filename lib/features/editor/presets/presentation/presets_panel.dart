@@ -57,176 +57,174 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
     final scene = widget.sceneAnalysis;
     final isEn = l10n.localeName.startsWith('en');
 
+    final categories = <({PresetCategory cat, String label})>[
+      (cat: PresetCategory.all, label: l10n.filterAll),
+      (cat: PresetCategory.film, label: l10n.filterFilm),
+      (cat: PresetCategory.portrait, label: l10n.trCategoryPortrait),
+      (cat: PresetCategory.cinema, label: l10n.trCategoryCinema),
+      (cat: PresetCategory.mono, label: l10n.filterMono),
+      (cat: PresetCategory.custom, label: l10n.filterCustom),
+    ];
+
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (scene != null) ...[
-          SizedBox(
-            height: 28,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                GestureDetector(
-                  onTap: () => ctrl.update(scene.suggestedConfig),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(FremRadius.full),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Symbols.auto_awesome_rounded,
-                          size: 12,
-                          color: scheme.onPrimaryContainer,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${l10n.trAiSceneRec} · ${isEn ? scene.labelEn : scene.labelId}',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                fontSize: 10.5,
-                                color: scheme.onPrimaryContainer,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                for (final pid in scene.recommendedPresetIds) ...[
-                  Builder(builder: (_) {
-                    final rec = allPresets.where((p) => p.id == pid).firstOrNull;
-                    if (rec == null) return const SizedBox.shrink();
-                    final active = config.preset.presetId == rec.id;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: GestureDetector(
-                        onTap: () {
-                          final nextCfg = config.copyWith(
-                            preset: PresetAdjustment(
-                              presetId: rec.id,
-                              intensity: config.preset.intensity,
-                              shaderIndex: rec.shaderIndex,
-                            ),
-                          );
-                          ctrl.update(nextCfg);
-                          ref.read(photoLibraryProvider.notifier).recordPresetUsage(
-                                presetId: rec.id,
-                                name: rec.name,
-                                shaderIndex: rec.shaderIndex,
-                                config: nextCfg,
-                              );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: active
-                                ? scheme.surfaceContainerHighest
-                                : scheme.surfaceContainer,
-                            borderRadius: BorderRadius.circular(FremRadius.full),
-                            border: Border.all(
-                              color: active
-                                  ? scheme.primary
-                                  : scheme.outlineVariant,
-                            ),
-                          ),
-                          child: Text(
-                            rec.name,
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                  fontSize: 10.5,
-                                  color: active
-                                      ? scheme.primary
-                                      : scheme.onSurface,
-                                ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
+        // Row 1: Clean dedicated header (AI Scene badge on left, + Save Preset on right — NEVER overlaps categories)
         Row(
           children: [
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _CategoryPill(
-                      label: l10n.filterAll,
-                      selected: _category == PresetCategory.all,
-                      onTap: () =>
-                          setState(() => _category = PresetCategory.all),
-                    ),
-                    const SizedBox(width: 6),
-                    _CategoryPill(
-                      label: l10n.filterFilm,
-                      selected: _category == PresetCategory.film,
-                      onTap: () =>
-                          setState(() => _category = PresetCategory.film),
-                    ),
-                    const SizedBox(width: 6),
-                    _CategoryPill(
-                      label: l10n.trCategoryPortrait,
-                      selected: _category == PresetCategory.portrait,
-                      onTap: () =>
-                          setState(() => _category = PresetCategory.portrait),
-                    ),
-                    const SizedBox(width: 6),
-                    _CategoryPill(
-                      label: l10n.trCategoryCinema,
-                      selected: _category == PresetCategory.cinema,
-                      onTap: () =>
-                          setState(() => _category = PresetCategory.cinema),
-                    ),
-                    const SizedBox(width: 6),
-                    _CategoryPill(
-                      label: l10n.filterMono,
-                      selected: _category == PresetCategory.mono,
-                      onTap: () =>
-                          setState(() => _category = PresetCategory.mono),
-                    ),
-                    const SizedBox(width: 6),
-                    _CategoryPill(
-                      label: l10n.filterCustom,
-                      selected: _category == PresetCategory.custom,
-                      onTap: () =>
-                          setState(() => _category = PresetCategory.custom),
-                    ),
-                  ],
+            if (scene != null)
+              GestureDetector(
+                onTap: () => ctrl.update(scene.suggestedConfig),
+                child: Container(
+                  height: 30,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(FremRadius.full),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Symbols.auto_awesome_rounded,
+                        size: 13,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        '${l10n.trAiSceneRec} · ${isEn ? scene.labelEn : scene.labelId}',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              fontSize: 11,
+                              color: scheme.onPrimaryContainer,
+                            ),
+                      ),
+                    ],
+                  ),
                 ),
+              )
+            else
+              Text(
+                l10n.tabPreset,
+                style: Theme.of(context).textTheme.labelLarge,
               ),
-            ),
-            const SizedBox(width: 8),
+            const Spacer(),
             InkWell(
               borderRadius: BorderRadius.circular(FremRadius.full),
               onTap: () => _promptSavePreset(context, config, ctrl),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                height: 30,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 11),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(FremRadius.full),
                   border: Border.all(color: scheme.outlineVariant),
                 ),
-                child: Text(
-                  '+ ${l10n.savePreset}',
-                  style: Theme.of(context).textTheme.labelSmall,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Symbols.add_rounded,
+                      size: 14,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      l10n.savePreset,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            fontSize: 11,
+                          ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: FremSpacing.gutterXs),
+
+        // Row 2: Symmetrical AI Top-3 quick recommendation chips (centered vertically & horizontally)
+        if (scene != null && scene.recommendedPresetIds.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 30,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: scene.recommendedPresetIds.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (context, idx) {
+                final pid = scene.recommendedPresetIds[idx];
+                final rec = allPresets.where((p) => p.id == pid).firstOrNull;
+                if (rec == null) return const SizedBox.shrink();
+                final active = config.preset.presetId == rec.id;
+                return GestureDetector(
+                  onTap: () {
+                    final nextCfg = config.copyWith(
+                      preset: PresetAdjustment(
+                        presetId: rec.id,
+                        intensity: config.preset.intensity,
+                        shaderIndex: rec.shaderIndex,
+                      ),
+                    );
+                    ctrl.update(nextCfg);
+                    ref.read(photoLibraryProvider.notifier).recordPresetUsage(
+                          presetId: rec.id,
+                          name: rec.name,
+                          shaderIndex: rec.shaderIndex,
+                          config: nextCfg,
+                        );
+                  },
+                  child: AnimatedContainer(
+                    duration: FremMotion.stateChange,
+                    height: 30,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? scheme.primary.withValues(alpha: 0.16)
+                          : scheme.surfaceContainer,
+                      borderRadius: BorderRadius.circular(FremRadius.full),
+                      border: Border.all(
+                        color: active ? scheme.primary : scheme.outlineVariant,
+                      ),
+                    ),
+                    child: Text(
+                      rec.name,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            fontSize: 11,
+                            height: 1.0,
+                            color: active ? scheme.primary : scheme.onSurface,
+                          ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+
+        // Row 3: Full-width symmetrical Category Filter pills (clean spacing, never cramped/clipped)
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 32,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(right: 8),
+            itemCount: categories.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 7),
+            itemBuilder: (context, idx) {
+              final item = categories[idx];
+              return _CategoryPill(
+                label: item.label,
+                selected: _category == item.cat,
+                onTap: () => setState(() => _category = item.cat),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
 
         SizedBox(
           height: 92,
@@ -598,7 +596,9 @@ class _CategoryPill extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: FremMotion.stateChange,
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        height: 32,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 13),
         decoration: BoxDecoration(
           color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
           borderRadius: BorderRadius.circular(FremRadius.full),
@@ -608,7 +608,11 @@ class _CategoryPill extends StatelessWidget {
         ),
         child: Text(
           label,
+          textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                fontSize: 11.5,
+                height: 1.0,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 color: selected
                     ? scheme.onPrimaryContainer
                     : scheme.onSurfaceVariant,

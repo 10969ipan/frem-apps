@@ -515,10 +515,8 @@ _ExportWorkerOutput _runExportWorker(
     working = img.copyCrop(working, x: cx, y: cy, width: cw, height: ch);
   }
 
-  // 3. Horizon rotation & Phase 2 Lens Optics
-  if (config.lens.horizonDegrees.abs() > 0.05) {
-    working = img.copyRotate(working, angle: config.lens.horizonDegrees);
-  }
+  // 3. Aspect-Preserving Horizon rotation, Perspective & Phase 2 Lens Optics
+  final double horizonRad = config.lens.horizonDegrees * math.pi / 180.0;
   final double distortionK1 = config.lens.lensDistortionEnabled
       ? (config.lens.distortionStrength / 100.0).clamp(-0.5, 0.5)
       : 0.0;
@@ -529,14 +527,16 @@ _ExportWorkerOutput _runExportWorker(
       (config.lens.verticalPerspective / 125.0).clamp(-0.4, 0.4);
   final double perspH =
       (config.lens.horizontalPerspective / 125.0).clamp(-0.4, 0.4);
-  if (distortionK1.abs() > 0.001 ||
+  if (horizonRad.abs() > 0.0005 ||
+      distortionK1.abs() > 0.001 ||
       caShift > 0.0001 ||
       vigGain.abs() > 0.001 ||
       perspV.abs() > 0.001 ||
       perspH.abs() > 0.001) {
-    sendPort.send(const _WorkerProgressMsg(0.20, 'Menerapkan optika & perspektif...'));
+    sendPort.send(const _WorkerProgressMsg(0.20, 'Menerapkan rotasi, optika & perspektif...'));
     working = _applyOpticsInWorker(
       working,
+      horizonRad,
       distortionK1,
       caShift,
       vigGain,
@@ -632,8 +632,8 @@ _ExportWorkerOutput _runExportWorker(
 
   final presetIdx = config.preset.resolvedShaderIndex;
   final presetInt = config.preset.intensity.clamp(0.0, 1.0);
-  final bgFeatherHalf = 0.08 + config.backgroundRemoval.edgeSmoothness * 0.20;
-  final bgCenter = config.backgroundRemoval.edgeRefineEnabled ? 0.52 : 0.44;
+  final bgFeatherHalf = 0.09 + config.backgroundRemoval.edgeSmoothness * 0.15;
+  final bgCenter = config.backgroundRemoval.edgeRefineEnabled ? 0.56 : 0.47;
 
   final fx = config.effects;
   final det = config.detail;
@@ -1015,6 +1015,39 @@ _ExportWorkerOutput _runExportWorker(
         final hi = bgCenter + bgFeatherHalf;
         final t = ((rawMask - lo) / math.max(0.001, hi - lo)).clamp(0.0, 1.0);
         final mask = t * t * (3.0 - 2.0 * t);
+
+        // Edge foreground color decontamination (eliminates red/green backdrop halos)
+        if (mask > 0.01 && mask < 0.98) {
+          final stepX = math.max(2, (w * 0.005).round());
+          final stepY = math.max(2, (h * 0.005).round());
+          double fR = 0, fG = 0, fB = 0, fW = 0;
+          for (final off in [
+            (stepX, 0), (-stepX, 0), (0, stepY), (0, -stepY),
+            (stepX, stepY), (-stepX, -stepY), (stepX, -stepY), (-stepX, stepY),
+          ]) {
+            final nx = (x + off.$1).clamp(0, w - 1);
+            final ny = (y + off.$2).clamp(0, h - 1);
+            final nm = SubjectMaskEngine.sampleBilinear(
+              subjectMatte,
+              nx / math.max(1, w - 1),
+              ny / math.max(1, h - 1),
+            );
+            if (nm > 0.72) {
+              final wt = (nm - 0.70) * (nm - 0.70);
+              final np = working.getPixel(nx, ny);
+              fR += np.rNormalized * wt;
+              fG += np.gNormalized * wt;
+              fB += np.bNormalized * wt;
+              fW += wt;
+            }
+          }
+          if (fW > 0.01) {
+            final despill = ((1.0 - mask) * 0.85).clamp(0.0, 0.90);
+            r = r + ((fR / fW) - r) * despill;
+            g = g + ((fG / fW) - g) * despill;
+            b = b + ((fB / fW) - b) * despill;
+          }
+        }
 
         if (bgMode == BackgroundReplacementMode.transparent &&
             payload.keepTransparency) {
@@ -1422,6 +1455,7 @@ double _hueToRgb(double p, double q, double t) {
 
 img.Image _applyOpticsInWorker(
   img.Image src,
+  double horizonRad,
   double k1,
   double caStrength,
   double vigGain,
@@ -1433,19 +1467,43 @@ img.Image _applyOpticsInWorker(
   final dst = img.Image(width: w, height: h, numChannels: src.numChannels);
   final invW = 1.0 / math.max(1, w - 1);
   final invH = 1.0 / math.max(1, h - 1);
+  final aspect = w / math.max(1.0, h.toDouble());
+  final safeAspect = math.max(0.2, aspect);
+  final hasRot = horizonRad.abs() > 0.0005;
+  final cA = hasRot ? math.cos(horizonRad) : 1.0;
+  final sA = hasRot ? math.sin(horizonRad) : 0.0;
+  final zoomRot = hasRot
+      ? math.max(
+          cA.abs() + sA.abs() / safeAspect,
+          cA.abs() + sA.abs() * aspect,
+        )
+      : 1.0;
   final hasPersp = perspV.abs() > 0.001 || perspH.abs() > 0.001;
   final zoomP = 1.0 + (perspV.abs() + perspH.abs()) * 0.54;
 
+  // Bilinear channel sampler so rotated/keystone output stays razor smooth
   double sampleCh(double u, double v, int ch) {
-    final sx = (u.clamp(0.0, 1.0) * (w - 1)).round().clamp(0, w - 1);
-    final sy = (v.clamp(0.0, 1.0) * (h - 1)).round().clamp(0, h - 1);
-    final p = src.getPixel(sx, sy);
-    return switch (ch) {
-      0 => p.rNormalized.toDouble(),
-      1 => p.gNormalized.toDouble(),
-      2 => p.bNormalized.toDouble(),
-      _ => p.aNormalized.toDouble(),
-    };
+    final fx = u.clamp(0.0, 1.0) * (w - 1);
+    final fy = v.clamp(0.0, 1.0) * (h - 1);
+    final x0 = fx.floor().clamp(0, w - 1);
+    final y0 = fy.floor().clamp(0, h - 1);
+    final x1 = math.min(w - 1, x0 + 1);
+    final y1 = math.min(h - 1, y0 + 1);
+    final tx = fx - x0;
+    final ty = fy - y0;
+    double getC(int sx, int sy) {
+      final p = src.getPixel(sx, sy);
+      return switch (ch) {
+        0 => p.rNormalized.toDouble(),
+        1 => p.gNormalized.toDouble(),
+        2 => p.bNormalized.toDouble(),
+        _ => p.aNormalized.toDouble(),
+      };
+    }
+
+    final top = getC(x0, y0) * (1.0 - tx) + getC(x1, y0) * tx;
+    final bot = getC(x0, y1) * (1.0 - tx) + getC(x1, y1) * tx;
+    return top * (1.0 - ty) + bot * ty;
   }
 
   for (var y = 0; y < h; y++) {
@@ -1454,6 +1512,14 @@ img.Image _applyOpticsInWorker(
       final u = x * invW;
       var cx = u - 0.5;
       var cy = v - 0.5;
+      if (hasRot) {
+        final px = (cx * aspect) / zoomRot;
+        final py = cy / zoomRot;
+        final rx = px * cA - py * sA;
+        final ry = px * sA + py * cA;
+        cx = rx / safeAspect;
+        cy = ry;
+      }
       if (hasPersp) {
         cx /= zoomP;
         cy /= zoomP;
@@ -1461,7 +1527,8 @@ img.Image _applyOpticsInWorker(
         cx /= denom;
         cy /= denom;
       }
-      final r2 = cx * cx + cy * cy;
+      final acx = cx * aspect;
+      final r2 = (acx * acx + cy * cy) / math.max(1.0, aspect);
       final radial = 1.0 + k1 * r2;
       final bu = cx * radial + 0.5;
       final bv = cy * radial + 0.5;

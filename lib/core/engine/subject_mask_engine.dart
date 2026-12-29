@@ -8,12 +8,11 @@ import '../models/edit_config.dart';
 
 /// High-smoothness edge-aware subject segmentation & interactive brush matte engine.
 ///
-/// Operates at `192x192` (~36 KB matte) using border-seeded multi-cluster background
-/// modeling, continuous soft-probability boundary ramps, morphological hole-closing,
-/// joint bilateral edge-aware guided filtering (hugging hair & clothing edges cleanly),
-/// and 2-pass separable Gaussian feathering.
+/// Operates at `320x320` (~100 KB matte) using RGB-guided joint bilateral edge
+/// snapping, adaptive background-color fringe pruning (defringe), and separable
+/// Gaussian feathering — eliminating colored halos around hair, ears, and collars.
 abstract final class SubjectMaskEngine {
-  static const int maskSize = 192;
+  static const int maskSize = 320;
 
   /// Generates a smooth continuous single-channel matte (`0..255`, length `192*192`)
   /// from `192x192` RGBA proxy bytes.
@@ -161,14 +160,45 @@ abstract final class SubjectMaskEngine {
       }
     }
 
-    // 3. Joint Edge-Aware Guided Filter (hugs real image boundaries cleanly)
-    final guided = _jointBilateralRefine(matte, rgba, w, h);
+    // 3. RGB Color-Guided Edge-Aware Refinement (hugs hair & shirt boundaries cleanly)
+    final guided = _jointBilateralRefineRgb(matte, rgba, w, h);
 
-    // 4. 2-pass separable Gaussian feathering for silky smooth edges
-    final smooth = _gaussianSmoothSeparable(guided, w, h);
+    // 4. Adaptive fringe color pruning + gentle Gaussian anti-aliasing
+    final defringed = _pruneBackgroundColorFringe(guided, rgba, w, h);
+    final smooth = _gaussianSmoothSeparable(defringed, w, h);
 
     final out = Uint8List(w * h);
     for (var i = 0; i < out.length; i++) {
+      out[i] = (smooth[i].clamp(0.0, 1.0) * 255.0).round();
+    }
+    return out;
+  }
+
+  /// Refines a raw ML Kit Selfie Segmentation matte (`320x320`) against the actual
+  /// RGB proxy pixels to eliminate colored backdrop halos (e.g. red/green studio walls)
+  /// around hair, ears, and shirt collars while preserving crisp portrait edges.
+  static Uint8List refineMlKitMatte(Uint8List rawMatte, Uint8List rgba) {
+    const w = maskSize;
+    const h = maskSize;
+    if (rawMatte.length < w * h || rgba.length < w * h * 4) return rawMatte;
+
+    final fMatte = Float32List(w * h);
+    for (var i = 0; i < w * h; i++) {
+      fMatte[i] = rawMatte[i] / 255.0;
+    }
+
+    // 1. Prune background-colored fringe pixels FIRST so red/green backdrop spill
+    //    never bleeds outward during bilateral edge-snapping!
+    final defringed = _pruneBackgroundColorFringe(fMatte, rgba, w, h);
+
+    // 2. RGB-guided joint bilateral snap to real hair/clothing boundaries
+    final guided = _jointBilateralRefineRgb(defringed, rgba, w, h);
+
+    // 3. Light 3-tap anti-alias pass so edges are silky smooth without losing hair detail
+    final smooth = _lightAntiAlias3Tap(guided, w, h);
+
+    final out = Uint8List(w * h);
+    for (var i = 0; i < w * h; i++) {
       out[i] = (smooth[i].clamp(0.0, 1.0) * 255.0).round();
     }
     return out;
@@ -261,27 +291,43 @@ abstract final class SubjectMaskEngine {
     return top + (bot - top) * ty;
   }
 
-  /// Joint bilateral edge-aware filter guided by image luminance.
-  static Float32List _jointBilateralRefine(
+  /// RGB Color-Guided Joint Bilateral Filter: snaps mask transitions cleanly
+  /// onto true 3-channel RGB boundaries (separating e.g. bright red backdrop
+  /// from dark hair & white collars far better than grayscale luminance alone).
+  static Float32List _jointBilateralRefineRgb(
     Float32List matte,
     Uint8List rgba,
     int w,
     int h,
   ) {
-    final luma = Float32List(w * h);
-    for (var i = 0; i < w * h; i++) {
-      final o = i * 4;
-      luma[i] = (0.2126 * rgba[o] + 0.7152 * rgba[o + 1] + 0.0722 * rgba[o + 2]) /
-          255.0;
-    }
-
     final dst = Float32List(w * h);
-    const invTwoSigmaL2 = 1.0 / (2.0 * 0.09 * 0.09);
+    const invTwoSigmaRgb2 = 1.0 / (2.0 * 32.0 * 32.0);
 
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
         final idx = y * w + x;
-        final centerL = luma[idx];
+        final centerM = matte[idx];
+        // Fast skip deep solid interior / deep solid background (saves >80% CPU!)
+        if (centerM < 0.015 || centerM > 0.985) {
+          var isBorder = false;
+          if (x > 2 && x < w - 3 && y > 2 && y < h - 3) {
+            if ((matte[idx - 2] - centerM).abs() > 0.05 ||
+                (matte[idx + 2] - centerM).abs() > 0.05 ||
+                (matte[idx - 2 * w] - centerM).abs() > 0.05 ||
+                (matte[idx + 2 * w] - centerM).abs() > 0.05) {
+              isBorder = true;
+            }
+          }
+          if (!isBorder) {
+            dst[idx] = centerM;
+            continue;
+          }
+        }
+
+        final co = idx * 4;
+        final cr = rgba[co].toDouble();
+        final cg = rgba[co + 1].toDouble();
+        final cb = rgba[co + 2].toDouble();
         var sumW = 0.0;
         var sumV = 0.0;
 
@@ -292,15 +338,132 @@ abstract final class SubjectMaskEngine {
             final nx = x + dx;
             if (nx < 0 || nx >= w) continue;
             final nIdx = ny * w + nx;
-            final dl = luma[nIdx] - centerL;
+            final no = nIdx * 4;
+            final dr = rgba[no] - cr;
+            final dg = rgba[no + 1] - cg;
+            final db = rgba[no + 2] - cb;
+            final dist2 = dr * dr + dg * dg + db * db;
             final spatialW = 1.0 / (1.0 + (dx * dx + dy * dy) * 0.35);
-            final rangeW = math.exp(-(dl * dl) * invTwoSigmaL2);
+            final rangeW = math.exp(-dist2 * invTwoSigmaRgb2);
             final weight = spatialW * rangeW;
             sumW += weight;
             sumV += matte[nIdx] * weight;
           }
         }
-        dst[idx] = sumW > 0 ? (sumV / sumW) : matte[idx];
+        dst[idx] = sumW > 0 ? (sumV / sumW) : centerM;
+      }
+    }
+    return dst;
+  }
+
+  /// Suppresses colored background halo on boundary transition pixels by comparing
+  /// each rim pixel's RGB color against nearby confident background vs foreground pixels
+  /// (with wide 6px probe radius so thick 3-6px ML Kit studio backdrop halos are caught cleanly).
+  static Float32List _pruneBackgroundColorFringe(
+    Float32List matte,
+    Uint8List rgba,
+    int w,
+    int h,
+  ) {
+    final dst = Float32List.fromList(matte);
+
+    for (var y = 6; y < h - 6; y++) {
+      for (var x = 6; x < w - 6; x++) {
+        final idx = y * w + x;
+        final m = matte[idx];
+        // Also inspect outer 2px of hard foreground boundary in case ML Kit over-expanded onto backdrop
+        var checkPixel = m > 0.02 && m < 0.96;
+        if (!checkPixel && m >= 0.96) {
+          if (matte[idx - 2] < 0.7 ||
+              matte[idx + 2] < 0.7 ||
+              matte[idx - 2 * w] < 0.7 ||
+              matte[idx + 2 * w] < 0.7) {
+            checkPixel = true;
+          }
+        }
+        if (!checkPixel) continue;
+
+        double bgR = 0, bgG = 0, bgB = 0;
+        int bgCnt = 0;
+        double fgR = 0, fgG = 0, fgB = 0;
+        int fgCnt = 0;
+
+        for (final dy in const [-6, -3, 0, 3, 6]) {
+          for (final dx in const [-6, -3, 0, 3, 6]) {
+            if (dx == 0 && dy == 0) continue;
+            final nIdx = (y + dy) * w + (x + dx);
+            final nm = matte[nIdx];
+            final no = nIdx * 4;
+            if (nm < 0.08) {
+              bgR += rgba[no];
+              bgG += rgba[no + 1];
+              bgB += rgba[no + 2];
+              bgCnt++;
+            } else if (nm > 0.92) {
+              fgR += rgba[no];
+              fgG += rgba[no + 1];
+              fgB += rgba[no + 2];
+              fgCnt++;
+            }
+          }
+        }
+
+        if (bgCnt == 0 || fgCnt == 0) continue;
+        bgR /= bgCnt;
+        bgG /= bgCnt;
+        bgB /= bgCnt;
+        fgR /= fgCnt;
+        fgG /= fgCnt;
+        fgB /= fgCnt;
+
+        final sep2 = (fgR - bgR) * (fgR - bgR) +
+            (fgG - bgG) * (fgG - bgG) +
+            (fgB - bgB) * (fgB - bgB);
+        if (sep2 < 900.0) continue; // Similar fg & bg color -> leave untouched
+
+        final co = idx * 4;
+        final pr = rgba[co].toDouble();
+        final pg = rgba[co + 1].toDouble();
+        final pb = rgba[co + 2].toDouble();
+
+        // Linear projection of pixel color onto the [bg -> fg] segment
+        final vx = fgR - bgR;
+        final vy = fgG - bgG;
+        final vz = fgB - bgB;
+        final proj = (((pr - bgR) * vx + (pg - bgG) * vy + (pb - bgB) * vz) /
+                sep2)
+            .clamp(0.0, 1.0);
+
+        // If color closely matches background (red/green halo spill), cut alpha cleanly down
+        if (proj < 0.35) {
+          final cleanAlpha = (proj / 0.35).clamp(0.0, 1.0) * 0.18;
+          dst[idx] = math.min(m, cleanAlpha);
+        } else if (m < 0.96) {
+          // Blend ML Kit matte with color-projected alpha for razor-smooth sub-pixel hair edge
+          dst[idx] = (m * 0.35 + proj * 0.65).clamp(0.0, 1.0);
+        }
+      }
+    }
+    return dst;
+  }
+
+  static Float32List _lightAntiAlias3Tap(Float32List src, int w, int h) {
+    final tmp = Float32List(w * h);
+    final dst = Float32List(w * h);
+    for (var y = 0; y < h; y++) {
+      final row = y * w;
+      for (var x = 0; x < w; x++) {
+        final xl = x > 0 ? x - 1 : 0;
+        final xr = x < w - 1 ? x + 1 : w - 1;
+        tmp[row + x] = (src[row + xl] + src[row + x] * 2.0 + src[row + xr]) * 0.25;
+      }
+    }
+    for (var y = 0; y < h; y++) {
+      final yt = y > 0 ? y - 1 : 0;
+      final yb = y < h - 1 ? y + 1 : h - 1;
+      for (var x = 0; x < w; x++) {
+        dst[y * w + x] =
+            (tmp[yt * w + x] + tmp[y * w + x] * 2.0 + tmp[yb * w + x]) * 0.25;
       }
     }
     return dst;

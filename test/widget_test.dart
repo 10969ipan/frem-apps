@@ -8,11 +8,13 @@ import 'package:frem/app/app.dart';
 import 'package:frem/core/l10n/app_localizations.dart';
 import 'package:frem/core/models/photo_asset.dart';
 import 'package:frem/core/services/photo_library_provider.dart';
+import 'package:frem/core/widgets/copied_preset_banner.dart';
 import 'package:frem/core/widgets/frem_floating_action_dock.dart';
 import 'package:frem/core/widgets/frem_photo_thumb.dart';
 import 'package:frem/features/editor/presentation/edit_hub_screen.dart';
 import 'package:frem/features/editor/presentation/editor_workspace_screen.dart';
 import 'package:frem/features/home/presentation/studio_feature_preview.dart';
+import 'package:frem/features/tools/presentation/preset_manager_screen.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -276,5 +278,39 @@ void main() {
     expect(find.text('Kolase'), findsOneWidget);
     expect(find.text('Tempelkan'), findsOneWidget);
     expect(find.text('Hapus'), findsOneWidget);
+  });
+
+  testWidgets('PresetManagerScreen shows visual preview thumbnails & one-tap Copy Preset',
+      (WidgetTester tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          locale: Locale('id'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: PresetManagerScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+
+    // Built-in presets render live FremPhotoThumb previews and Salin buttons
+    expect(find.byType(FremPhotoThumb), findsWidgets);
+    expect(find.text('Salin'), findsWidgets);
+
+    await tester.tap(find.text('Salin').first);
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(container.read(photoLibraryProvider).hasCopiedPreset, isTrue);
+    expect(find.byType(CopiedPresetBanner), findsOneWidget);
   });
 }

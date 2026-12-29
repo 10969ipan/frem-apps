@@ -824,7 +824,9 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
   }
 }
 
-/// Fast in-app Album Photo Picker Bottom Sheet for picking a photo into any collage slot.
+/// Modern Gallery-style Album & Photo Picker Sheet for Collage slots:
+/// uses the exact same `Album ▾` dropdown + 3-column Album Cover Grid as Gallery
+/// instead of horizontal folder chips.
 class _SlotGalleryPickerSheet extends ConsumerWidget {
   const _SlotGalleryPickerSheet({
     required this.slotNumber,
@@ -834,111 +836,265 @@ class _SlotGalleryPickerSheet extends ConsumerWidget {
   final int slotNumber;
   final VoidCallback onUseSystemPicker;
 
+  void _showAlbumGridPicker(
+    BuildContext context,
+    WidgetRef ref,
+    DeviceGalleryState gallery,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: scheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(FremRadius.lg)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.84,
+        minChildSize: 0.50,
+        maxChildSize: 0.94,
+        expand: false,
+        builder: (ctx, albumScrollCtrl) => SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Symbols.close_rounded, size: 24),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      l10n.trChooseSourceAlbum,
+                      style: Theme.of(ctx).textTheme.titleMedium,
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        onUseSystemPicker();
+                      },
+                      icon: const Icon(Symbols.photo_library_rounded, size: 15),
+                      label: Text(l10n.trSystemGallery),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+                child: Text(
+                  l10n.trAlbums,
+                  style: Theme.of(ctx).textTheme.titleSmall,
+                ),
+              ),
+              Expanded(
+                child: gallery.albums.isEmpty
+                    ? Center(
+                        child: Text(
+                          'Belum ada album perangkat terdeteksi.',
+                          style: Theme.of(ctx).textTheme.bodySmall,
+                        ),
+                      )
+                    : GridView.builder(
+                        controller: albumScrollCtrl,
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          mainAxisSpacing: 14,
+                          crossAxisSpacing: 10,
+                          childAspectRatio: 0.72,
+                        ),
+                        itemCount: gallery.albums.length,
+                        itemBuilder: (ctx, i) {
+                          final album = gallery.albums[i];
+                          final selected =
+                              album.id == gallery.selectedAlbum?.id;
+                          return GestureDetector(
+                            onTap: () {
+                              Navigator.of(ctx).pop();
+                              ref
+                                  .read(deviceGalleryProvider.notifier)
+                                  .selectAlbum(album);
+                            },
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AspectRatio(
+                                  aspectRatio: 1.0,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: scheme.surfaceContainerLow,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: selected
+                                            ? scheme.primary
+                                            : scheme.outlineVariant,
+                                        width: selected ? 2.0 : 1.0,
+                                      ),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: album.coverAsset != null
+                                        ? DeviceAssetThumb(
+                                            entity: album.coverAsset!,
+                                            thumbSize: 220,
+                                            showRawBadge: false,
+                                          )
+                                        : Center(
+                                            child: Icon(
+                                              Symbols.photo_library_rounded,
+                                              size: 28,
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  album.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(ctx)
+                                      .textTheme
+                                      .labelMedium
+                                      ?.copyWith(
+                                        color: selected
+                                            ? scheme.primary
+                                            : scheme.onSurface,
+                                      ),
+                                ),
+                                Text(
+                                  '${album.count}',
+                                  style: FremTypography.mono(
+                                    fontSize: 11,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final gallery = ref.watch(deviceGalleryProvider);
+    final activeAlbumLabel = (gallery.selectedAlbum?.entity.isAll ?? true)
+        ? l10n.trDevicePhotos
+        : gallery.selectedAlbum!.name;
 
     return DraggableScrollableSheet(
-      initialChildSize: 0.72,
-      minChildSize: 0.45,
-      maxChildSize: 0.92,
+      initialChildSize: 0.78,
+      minChildSize: 0.48,
+      maxChildSize: 0.94,
       expand: false,
       builder: (ctx, scrollCtrl) => Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
             child: Row(
               children: [
                 Text(
-                  'Pilih Foto untuk Slot $slotNumber',
-                  style: Theme.of(ctx).textTheme.titleSmall,
+                  'Slot $slotNumber',
+                  style: FremTypography.mono(
+                    fontSize: 11.5,
+                    color: scheme.primary,
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(FremRadius.base),
+                    onTap: () => _showAlbumGridPicker(ctx, ref, gallery),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              activeAlbumLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(ctx).textTheme.titleMedium,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Symbols.keyboard_arrow_down_rounded,
+                            size: 21,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
                 TextButton.icon(
                   onPressed: onUseSystemPicker,
                   icon: const Icon(Symbols.photo_library_rounded, size: 15),
-                  label: const Text('Galeri Sistem'),
+                  label: Text(l10n.trSystemGallery),
                 ),
               ],
             ),
           ),
-          if (gallery.albums.isNotEmpty)
-            SizedBox(
-              height: 36,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: gallery.albums.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 6),
-                itemBuilder: (ctx, i) {
-                  final album = gallery.albums[i];
-                  final selected = album.id == gallery.selectedAlbum?.id;
-                  return GestureDetector(
-                    onTap: () => ref
-                        .read(deviceGalleryProvider.notifier)
-                        .selectAlbum(album),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? scheme.primaryContainer
-                            : scheme.surfaceContainer,
-                        borderRadius: BorderRadius.circular(FremRadius.full),
-                        border: Border.all(
-                          color: selected
-                              ? scheme.primaryContainer
-                              : scheme.outlineVariant,
-                        ),
-                      ),
-                      child: Text(
-                        '${album.name} (${album.count})',
-                        style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
-                              color: selected
-                                  ? scheme.onPrimaryContainer
-                                  : scheme.onSurfaceVariant,
-                            ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          const SizedBox(height: 8),
+          if (gallery.isSwitchingAlbum)
+            const LinearProgressIndicator(minHeight: 2),
+          const Divider(height: 1),
+          const SizedBox(height: 4),
           Expanded(
-            child: GridView.builder(
-              controller: scrollCtrl,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-                childAspectRatio: 0.85,
-              ),
-              itemCount: gallery.assets.length,
-              itemBuilder: (ctx, i) {
-                final entity = gallery.assets[i];
-                return GestureDetector(
-                  onTap: () async {
-                    final file = await entity.originFile ?? await entity.file;
-                    if (file != null && ctx.mounted) {
-                      Navigator.of(ctx).pop(file.path);
-                    }
-                  },
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(FremRadius.md),
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (scroll) {
+                if (scroll.metrics.pixels >=
+                    scroll.metrics.maxScrollExtent - 280) {
+                  ref.read(deviceGalleryProvider.notifier).loadMore();
+                }
+                return false;
+              },
+              child: GridView.builder(
+                controller: scrollCtrl,
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 16),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 3,
+                  crossAxisSpacing: 3,
+                  childAspectRatio: 1.0,
+                ),
+                itemCount: gallery.assets.length,
+                itemBuilder: (ctx, i) {
+                  final entity = gallery.assets[i];
+                  return GestureDetector(
+                    onTap: () async {
+                      final file = await entity.originFile ?? await entity.file;
+                      if (file != null && ctx.mounted) {
+                        Navigator.of(ctx).pop(file.path);
+                      }
+                    },
                     child: DeviceAssetThumb(
                       entity: entity,
                       thumbSize: 220,
                       showDateLabel: true,
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ],
