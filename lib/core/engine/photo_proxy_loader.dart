@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 
 import '../models/photo_asset.dart';
+import 'dng_raw_decoder.dart';
 
 class DecodedPhotoProxy {
   const DecodedPhotoProxy({
@@ -37,7 +38,9 @@ class PhotoProxyLoader {
       return existing;
     }
 
-    final bytes = await _readBytes(asset);
+    final rawBytes = await _readBytes(asset);
+    // For DNG RAW files, extract embedded JPEG preview instantly (entry-level safe!)
+    final bytes = DngRawDecoder.extractDisplayableBytes(rawBytes);
 
     // 1. Decode downsampled preview image directly via engine codec
     final previewCodec = await ui.instantiateImageCodec(

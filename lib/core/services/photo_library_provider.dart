@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../engine/dng_raw_decoder.dart';
+import '../engine/exif_reader.dart';
 import '../engine/export_pipeline.dart';
 import '../engine/photo_proxy_loader.dart';
 import '../models/edit_config.dart';
@@ -22,6 +24,7 @@ class PhotoLibraryState {
     this.shareAfterExport = false,
   });
 
+  /// User's real edited/opened studio photos (empty by default — zero dummy templates).
   final List<PhotoAsset> photos;
   final Map<String, EditConfig> configs;
   final List<StudioPreset> customPresets;
@@ -29,15 +32,20 @@ class PhotoLibraryState {
   final ExportOptions activeExportOptions;
   final bool shareAfterExport;
 
-  PhotoAsset photoById(String id) {
+  bool get hasPhotos => photos.isNotEmpty;
+
+  PhotoAsset? photoById(String id) {
     for (final p in photos) {
       if (p.id == id) return p;
     }
-    return photos.first;
+    return null;
   }
 
   EditConfig configFor(String photoId) =>
-      configs[photoId] ?? const EditConfig();
+      configs[photoId] ??
+      const EditConfig(
+        preset: PresetAdjustment(presetId: 'natural', intensity: 1.0),
+      );
 
   List<StudioPreset> get allPresets => [
         ...StudioPreset.builtIn,
@@ -66,117 +74,13 @@ class PhotoLibraryState {
 class PhotoLibraryController extends Notifier<PhotoLibraryState> {
   final ImagePicker _picker = ImagePicker();
 
-  static final List<PhotoAsset> _seedPhotos = [
-    PhotoAsset(
-      id: 'frem-0042',
-      title: 'FREM_2026_0042.DNG',
-      fileName: 'FREM_2026_0042.DNG',
-      filePath: 'assets/samples/mountain_ridge.jpg',
-      updatedAt: DateTime(2026, 12, 29, 4, 55),
-      isRaw: true,
-      isEdited: true,
-      presetLabel: 'Filmic',
-      exportFormatTag: 'DNG RAW',
-      width: 896,
-      height: 1200,
-      iso: 100,
-      aperture: 'f/2.8',
-      lensModel: 'FE 35mm f/1.4 GM',
-    ),
-    PhotoAsset(
-      id: 'frem-0041',
-      title: 'Studio Portrait',
-      fileName: 'FREM_2026_0041.png',
-      filePath: 'assets/samples/studio_portrait.jpg',
-      updatedAt: DateTime(2026, 12, 29, 2, 10),
-      isEdited: true,
-      hasTransparentBackground: true,
-      presetLabel: 'Natural',
-      exportFormatTag: 'PNG Transparan',
-      width: 896,
-      height: 1200,
-      iso: 100,
-      aperture: 'f/2.0',
-      lensModel: 'FE 50mm f/1.2 GM',
-    ),
-    PhotoAsset(
-      id: 'frem-0039',
-      title: 'Volcanic Noir',
-      fileName: 'FREM_2026_0039.jpg',
-      filePath: 'assets/samples/mountain_ridge.jpg',
-      updatedAt: DateTime(2026, 12, 28, 19, 30),
-      isEdited: true,
-      presetLabel: 'Noir',
-      exportFormatTag: 'JPEG',
-      width: 896,
-      height: 1200,
-      iso: 200,
-      aperture: 'f/4.0',
-      lensModel: 'FE 24mm f/1.4 GM',
-    ),
-    PhotoAsset(
-      id: 'frem-0038',
-      title: 'Editorial Mono',
-      fileName: 'FREM_2026_0038.webp',
-      filePath: 'assets/samples/studio_portrait.jpg',
-      updatedAt: DateTime(2026, 12, 27, 16, 45),
-      isEdited: true,
-      presetLabel: 'Nordic',
-      exportFormatTag: 'WebP',
-      width: 896,
-      height: 1200,
-      iso: 160,
-      aperture: 'f/2.8',
-      lensModel: 'FE 85mm f/1.4 GM',
-    ),
-    PhotoAsset(
-      id: 'frem-0037',
-      title: 'Nordic Ridge',
-      fileName: 'FREM_2026_0037.DNG',
-      filePath: 'assets/samples/mountain_ridge.jpg',
-      updatedAt: DateTime(2026, 12, 27, 9, 15),
-      isRaw: true,
-      isEdited: false,
-      presetLabel: 'Nordic',
-      exportFormatTag: 'DNG RAW',
-      width: 896,
-      height: 1200,
-      iso: 100,
-      aperture: 'f/5.6',
-      lensModel: 'FE 35mm f/1.4 GM',
-    ),
-  ];
-
-  static final Map<String, EditConfig> _seedConfigs = {
-    'frem-0042': const EditConfig(
-      light: LightAdjustment(
-        exposureEv: 0.35,
-        contrast: 14,
-        highlights: -28,
-        shadows: 32,
-      ),
-      color: ColorAdjustment(temperatureK: 5400, vibrance: 18),
-      preset: PresetAdjustment(presetId: 'filmic', intensity: 0.80),
-    ),
-    'frem-0041': const EditConfig(
-      preset: PresetAdjustment(presetId: 'natural', intensity: 1.0),
-    ),
-    'frem-0039': const EditConfig(
-      light: LightAdjustment(contrast: 22),
-      preset: PresetAdjustment(presetId: 'noir', intensity: 0.95),
-    ),
-    'frem-0038': const EditConfig(
-      preset: PresetAdjustment(presetId: 'nordic', intensity: 0.85),
-    ),
-  };
-
   @override
   PhotoLibraryState build() {
     _hydratePersistedData();
-    return PhotoLibraryState(
-      photos: _seedPhotos,
-      configs: Map<String, EditConfig>.from(_seedConfigs),
-      customPresets: const <StudioPreset>[],
+    return const PhotoLibraryState(
+      photos: <PhotoAsset>[],
+      configs: <String, EditConfig>{},
+      customPresets: <StudioPreset>[],
     );
   }
 
@@ -199,8 +103,9 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
                 title: item['title'] as String? ?? 'Foto',
                 fileName: item['fileName'] as String? ?? 'photo.jpg',
                 filePath: path,
-                updatedAt: DateTime.tryParse(item['updatedAt'] as String? ?? '') ??
-                    DateTime.now(),
+                updatedAt:
+                    DateTime.tryParse(item['updatedAt'] as String? ?? '') ??
+                        DateTime.now(),
                 isAsset: false,
                 isRaw: item['isRaw'] as bool? ?? false,
                 isEdited: item['isEdited'] as bool? ?? false,
@@ -210,14 +115,17 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
                 exportFormatTag: item['exportFormatTag'] as String? ?? 'JPEG',
                 width: (item['width'] as num?)?.toInt() ?? 1080,
                 height: (item['height'] as num?)?.toInt() ?? 1440,
+                dpi: (item['dpi'] as num?)?.toInt() ?? 300,
+                iso: (item['iso'] as num?)?.toInt() ?? 100,
+                aperture: item['aperture'] as String? ?? 'f/1.8',
+                lensModel: item['lensModel'] as String? ?? 'Camera Lens',
               ),
             );
           }
         }
       }
-      nextPhotos.addAll(_seedPhotos);
 
-      final nextConfigs = Map<String, EditConfig>.from(state.configs);
+      final nextConfigs = <String, EditConfig>{};
       if (rawConfigs != null) {
         final decoded = jsonDecode(rawConfigs) as Map<String, dynamic>;
         decoded.forEach((key, value) {
@@ -227,7 +135,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
         });
       }
 
-      var nextPresets = state.customPresets;
+      var nextPresets = const <StudioPreset>[];
       if (rawPresets != null) {
         final list = jsonDecode(rawPresets) as List<dynamic>;
         nextPresets = list
@@ -260,10 +168,10 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     } catch (_) {}
   }
 
-  Future<void> _persistImportedPhotos() async {
+  Future<void> _persistPhotos() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final imported = state.photos
+      final items = state.photos
           .where((p) => !p.isAsset)
           .map(
             (p) => {
@@ -279,11 +187,39 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
               'exportFormatTag': p.exportFormatTag,
               'width': p.width,
               'height': p.height,
+              'dpi': p.dpi,
+              'iso': p.iso,
+              'aperture': p.aperture,
+              'lensModel': p.lensModel,
             },
           )
           .toList();
-      await prefs.setString('frem_imported_photos', jsonEncode(imported));
+      await prefs.setString('frem_imported_photos', jsonEncode(items));
     } catch (_) {}
+  }
+
+  /// Registers a resolved device gallery photo into the studio library (or moves it to top).
+  PhotoAsset registerDevicePhoto(PhotoAsset asset) {
+    final existing = state.photoById(asset.id);
+    if (existing != null) {
+      final reordered = [
+        existing,
+        ...state.photos.where((p) => p.id != asset.id),
+      ];
+      state = state.copyWith(photos: reordered);
+      return existing;
+    }
+
+    final defaultCfg = const EditConfig(
+      preset: PresetAdjustment(presetId: 'natural', intensity: 1.0),
+    );
+    state = state.copyWith(
+      photos: [asset, ...state.photos],
+      configs: {...state.configs, asset.id: defaultCfg},
+    );
+    _persistPhotos();
+    _persistConfigs();
+    return asset;
   }
 
   Future<PhotoAsset?> importFromGallery() async {
@@ -291,12 +227,18 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       final picked = await _picker.pickImage(source: ImageSource.gallery);
       if (picked == null) return null;
 
+      final bytes = await picked.readAsBytes();
+      final displayBytes = DngRawDecoder.extractDisplayableBytes(bytes);
+      final exif = await FremExifReader.readFromBytes(
+        bytes,
+        fileName: picked.name,
+      );
+
       var realW = 1080;
       var realH = 1440;
       try {
-        final bytes = await picked.readAsBytes();
         final desc = await ui.ImageDescriptor.encoded(
-          await ui.ImmutableBuffer.fromUint8List(bytes),
+          await ui.ImmutableBuffer.fromUint8List(displayBytes),
         );
         realW = desc.width;
         realH = desc.height;
@@ -305,6 +247,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
 
       final id = 'import-${DateTime.now().millisecondsSinceEpoch}';
       final lower = picked.name.toLowerCase();
+      final isRaw = exif.isDng || lower.endsWith('.dng') || lower.endsWith('.raw');
       final asset = PhotoAsset(
         id: id,
         title: picked.name.replaceAll(RegExp(r'\.[^.]+$'), ''),
@@ -312,21 +255,30 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
         filePath: picked.path,
         updatedAt: DateTime.now(),
         isAsset: false,
-        isRaw: lower.endsWith('.dng') || lower.endsWith('.raw'),
-        exportFormatTag: lower.endsWith('.png') ? 'PNG Transparan' : 'JPEG',
+        isRaw: isRaw,
+        exportFormatTag: isRaw
+            ? 'DNG RAW'
+            : (lower.endsWith('.png') ? 'PNG Transparan' : 'JPEG'),
         width: realW,
         height: realH,
+        dpi: exif.dpi,
+        iso: exif.iso,
+        aperture: exif.aperture,
+        lensModel: exif.lensModel,
       );
+
+      final initialConfig = EditConfig(
+        color: ColorAdjustment(
+          temperatureK: exif.estimatedKelvin ?? 5400,
+        ),
+        preset: const PresetAdjustment(presetId: 'natural', intensity: 1.0),
+      );
+
       state = state.copyWith(
         photos: [asset, ...state.photos],
-        configs: {
-          ...state.configs,
-          id: const EditConfig(
-            preset: PresetAdjustment(presetId: 'natural', intensity: 1.0),
-          ),
-        },
+        configs: {...state.configs, id: initialConfig},
       );
-      await _persistImportedPhotos();
+      await _persistPhotos();
       await _persistConfigs();
       return asset;
     } catch (_) {
@@ -358,7 +310,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     state = state.copyWith(photos: nextPhotos, configs: nextConfigs);
     if (persist) {
       _persistConfigs();
-      _persistImportedPhotos();
+      _persistPhotos();
     }
   }
 
@@ -394,11 +346,12 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     for (final id in photoIds) {
       final photo = state.photoById(id);
       var applied = sourceConfig;
-      if (adaptRawTone && photo.isRaw) {
-        // Gentle RAW highlight protection + exposure normalization
+      if (adaptRawTone && photo != null && photo.isRaw) {
+        // Phase 2 RAW profile adaptation: protect highlight headroom & align tone
         applied = applied.copyWith(
           light: applied.light.copyWith(
-            highlights: applied.light.highlights.clamp(-45.0, -10.0),
+            highlights: applied.light.highlights.clamp(-45.0, -12.0),
+            shadows: (applied.light.shadows + 8.0).clamp(-100.0, 100.0),
           ),
         );
       }
@@ -410,6 +363,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     }).toList();
     state = state.copyWith(photos: nextPhotos, configs: nextConfigs);
     _persistConfigs();
+    _persistPhotos();
   }
 
   void batchRemoveBackground(Set<String> photoIds) {
@@ -433,6 +387,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     }).toList();
     state = state.copyWith(photos: nextPhotos, configs: nextConfigs);
     _persistConfigs();
+    _persistPhotos();
   }
 
   void setActiveExportOptions(

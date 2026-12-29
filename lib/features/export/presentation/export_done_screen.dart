@@ -25,6 +25,17 @@ class ExportDoneScreen extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
     final photo = library.photoById(photoId);
+    if (photo == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.exportDoneTitle)),
+        body: Center(
+          child: FilledButton(
+            onPressed: () => context.go('/home'),
+            child: const Text('Kembali ke Beranda'),
+          ),
+        ),
+      );
+    }
     final config = library.configFor(photo.id);
     final result = library.lastExportResult;
     final options = library.activeExportOptions;

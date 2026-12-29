@@ -36,6 +36,10 @@ class _ExportProgressScreenState extends ConsumerState<ExportProgressScreen> {
   Future<void> _runExport() async {
     final library = ref.read(photoLibraryProvider);
     final photo = library.photoById(widget.photoId);
+    if (photo == null) {
+      if (mounted && context.canPop()) context.pop();
+      return;
+    }
     final config = library.configFor(photo.id);
     final options = library.activeExportOptions;
 
@@ -87,6 +91,9 @@ class _ExportProgressScreenState extends ConsumerState<ExportProgressScreen> {
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
     final photo = library.photoById(widget.photoId);
+    if (photo == null) {
+      return Scaffold(appBar: AppBar(title: Text(l10n.exportingTitle)));
+    }
     final options = library.activeExportOptions;
     final outName =
         '${photo.fileName.replaceAll(RegExp(r'\.[^.]+$'), '')}.${FremExportPipeline.displayExtensionForFormat(options.format)}';

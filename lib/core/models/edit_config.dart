@@ -327,22 +327,35 @@ class LensAdjustment {
   const LensAdjustment({
     this.horizonDegrees = 0.0,
     this.lensDistortionEnabled = false,
+    this.distortionStrength = -14.0,
+    this.vignetteCorrection = 0.0,
     this.chromaticAberrationFix = false,
   });
 
   final double horizonDegrees;
   final bool lensDistortionEnabled;
+
+  /// Radial barrel/pincushion distortion correction (`-50..+50`, default `-14`).
+  final double distortionStrength;
+
+  /// Optical vignette removal / creative vignette (`-100..+100`).
+  final double vignetteCorrection;
+
   final bool chromaticAberrationFix;
 
   LensAdjustment copyWith({
     double? horizonDegrees,
     bool? lensDistortionEnabled,
+    double? distortionStrength,
+    double? vignetteCorrection,
     bool? chromaticAberrationFix,
   }) {
     return LensAdjustment(
       horizonDegrees: horizonDegrees ?? this.horizonDegrees,
       lensDistortionEnabled:
           lensDistortionEnabled ?? this.lensDistortionEnabled,
+      distortionStrength: distortionStrength ?? this.distortionStrength,
+      vignetteCorrection: vignetteCorrection ?? this.vignetteCorrection,
       chromaticAberrationFix:
           chromaticAberrationFix ?? this.chromaticAberrationFix,
     );
@@ -351,6 +364,8 @@ class LensAdjustment {
   Map<String, dynamic> toJson() => {
         'horizonDegrees': horizonDegrees,
         'lensDistortionEnabled': lensDistortionEnabled,
+        'distortionStrength': distortionStrength,
+        'vignetteCorrection': vignetteCorrection,
         'chromaticAberrationFix': chromaticAberrationFix,
       };
 
@@ -358,6 +373,10 @@ class LensAdjustment {
     return LensAdjustment(
       horizonDegrees: (json['horizonDegrees'] as num?)?.toDouble() ?? 0.0,
       lensDistortionEnabled: json['lensDistortionEnabled'] as bool? ?? false,
+      distortionStrength:
+          (json['distortionStrength'] as num?)?.toDouble() ?? -14.0,
+      vignetteCorrection:
+          (json['vignetteCorrection'] as num?)?.toDouble() ?? 0.0,
       chromaticAberrationFix: json['chromaticAberrationFix'] as bool? ?? false,
     );
   }

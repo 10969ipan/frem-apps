@@ -71,6 +71,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   Future<void> _initSession() async {
     final library = ref.read(photoLibraryProvider);
     final photo = library.photoById(widget.photoId);
+    if (photo == null) return;
     final savedConfig = library.configFor(photo.id);
     ref.read(editHistoryProvider.notifier).loadSession(photo.id, savedConfig);
 
@@ -176,6 +177,17 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     final historyCtrl = ref.read(editHistoryProvider.notifier);
     final library = ref.watch(photoLibraryProvider);
     final photo = library.photoById(widget.photoId);
+    if (photo == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.appName)),
+        body: Center(
+          child: FilledButton(
+            onPressed: () => context.go('/home'),
+            child: const Text('Kembali ke Beranda'),
+          ),
+        ),
+      );
+    }
 
     // Keep GPU subject mask synced on Undo/Redo/Reset
     final strokes = history.current.backgroundRemoval.brushStrokes;

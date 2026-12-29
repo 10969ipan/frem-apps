@@ -5,13 +5,15 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Keep binary size small for entry-level mobile devices
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
 set(FREM_SOURCES
   src/engine/frem_engine.cpp
+  src/histogram/histogram_simd.cpp
+  src/raw/dng_parser.cpp
+  src/optics/lens_optics.cpp
 )
 
 add_library(frem_engine SHARED ${FREM_SOURCES})
@@ -24,24 +26,15 @@ target_include_directories(frem_engine
 )
 
 if(ANDROID)
-  find_library(GLES3_LIB GLESv3)
-  find_library(EGL_LIB EGL)
   find_library(LOG_LIB log)
-  find_library(ANDROID_LIB android)
-
-  target_link_libraries(frem_engine
-    PRIVATE
-      ${GLES3_LIB}
-      ${EGL_LIB}
-      ${LOG_LIB}
-      ${ANDROID_LIB}
-  )
+  target_link_libraries(frem_engine PRIVATE ${LOG_LIB})
   target_compile_definitions(frem_engine PRIVATE FREM_PLATFORM_ANDROID=1)
+  # Ensure 16 KB ELF page alignment required by Android 15/16/17+ devices
+  target_link_options(frem_engine PRIVATE "-Wl,-z,max-page-size=16384")
 elseif(APPLE)
   target_compile_definitions(frem_engine PRIVATE FREM_PLATFORM_IOS=1)
 endif()
 
-# Strip symbols and optimize for size/speed balance on Release builds
 if(MSVC)
   target_compile_options(frem_engine PRIVATE /W4)
 else()

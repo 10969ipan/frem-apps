@@ -49,6 +49,17 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
     final photo = library.photoById(widget.photoId);
+    if (photo == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.exportPhotoTitle)),
+        body: Center(
+          child: FilledButton(
+            onPressed: () => context.go('/home'),
+            child: const Text('Kembali ke Beranda'),
+          ),
+        ),
+      );
+    }
     final config = library.configFor(photo.id);
     final estMb = FremExportPipeline.estimateFileSizeMb(photo, _options);
     final colorSpaceText = _options.colorSpace == ExportColorSpace.displayP3

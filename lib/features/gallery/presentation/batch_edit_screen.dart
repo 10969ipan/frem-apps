@@ -1,19 +1,43 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:photo_manager/photo_manager.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/engine/export_pipeline.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/models/edit_config.dart';
 import '../../../core/models/export_options.dart';
+import '../../../core/models/photo_asset.dart';
 import '../../../core/services/app_preferences_provider.dart';
+import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
+import '../../../core/widgets/device_asset_thumb.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 
 enum _BatchFilter { all, raw, edited, transparent }
 
-/// Multi-select Batch Edit gallery (`galeri_batch_edit` & `galeri_batch_edit_mode_terang`).
+class _BatchEntry {
+  const _BatchEntry({
+    required this.id,
+    required this.isRaw,
+    required this.isEdited,
+    required this.hasTransparency,
+    this.studioPhoto,
+    this.deviceEntity,
+  });
+
+  final String id;
+  final bool isRaw;
+  final bool isEdited;
+  final bool hasTransparency;
+  final PhotoAsset? studioPhoto;
+  final AssetEntity? deviceEntity;
+}
+
+/// Multi-select Batch Edit gallery (`galeri_batch_edit`) operating over real
+/// studio edits AND real latest device photos with Phase 2 RAW Color Adaptation.
 class BatchEditScreen extends ConsumerStatefulWidget {
   const BatchEditScreen({super.key});
 
@@ -26,20 +50,89 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
   final Set<String> _selectedIds = {};
   bool _autoRawColorAdaptation = true;
 
+  List<_BatchEntry> _buildEntries(
+    PhotoLibraryState library,
+    DeviceGalleryState deviceGallery,
+  ) {
+    final entries = <_BatchEntry>[];
+    final seen = <String>{};
+
+    for (final p in library.photos) {
+      seen.add(p.id);
+      entries.add(
+        _BatchEntry(
+          id: p.id,
+          isRaw: p.isRaw,
+          isEdited: p.isEdited,
+          hasTransparency: p.hasTransparentBackground,
+          studioPhoto: p,
+        ),
+      );
+    }
+
+    for (final entity in deviceGallery.assets) {
+      final devId = 'dev-${entity.id}';
+      if (seen.contains(devId)) continue;
+      final title = (entity.title ?? '').toLowerCase();
+      final isRaw = title.endsWith('.dng') ||
+          title.endsWith('.raw') ||
+          title.endsWith('.arw') ||
+          title.endsWith('.cr2') ||
+          title.endsWith('.nef');
+      entries.add(
+        _BatchEntry(
+          id: devId,
+          isRaw: isRaw,
+          isEdited: false,
+          hasTransparency: false,
+          deviceEntity: entity,
+        ),
+      );
+    }
+    return entries;
+  }
+
+  Future<Set<String>> _ensureSelectedRegistered(
+    List<_BatchEntry> allEntries,
+  ) async {
+    final resolvedIds = <String>{};
+    final devCtrl = ref.read(deviceGalleryProvider.notifier);
+    final libCtrl = ref.read(photoLibraryProvider.notifier);
+
+    for (final entry in allEntries) {
+      if (!_selectedIds.contains(entry.id)) continue;
+      if (entry.studioPhoto != null) {
+        resolvedIds.add(entry.studioPhoto!.id);
+      } else if (entry.deviceEntity != null) {
+        final photo = await devCtrl.resolveToPhotoAsset(entry.deviceEntity!);
+        if (photo != null) {
+          final reg = libCtrl.registerDevicePhoto(photo);
+          resolvedIds.add(reg.id);
+        }
+      }
+    }
+    return resolvedIds;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
+    final deviceGallery = ref.watch(deviceGalleryProvider);
 
-    final filtered = library.photos.where((p) {
+    final allEntries = _buildEntries(library, deviceGallery);
+    final filtered = allEntries.where((e) {
       return switch (_filter) {
         _BatchFilter.all => true,
-        _BatchFilter.raw => p.isRaw,
-        _BatchFilter.edited => p.isEdited,
-        _BatchFilter.transparent => p.hasTransparentBackground,
+        _BatchFilter.raw => e.isRaw,
+        _BatchFilter.edited => e.isEdited,
+        _BatchFilter.transparent => e.hasTransparency,
       };
     }).toList();
+
+    final sourcePresetLabel =
+        library.photos.firstOrNull?.presetLabel ?? 'Natural';
 
     return Scaffold(
       appBar: AppBar(
@@ -65,20 +158,21 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () {
-              setState(() {
-                if (_selectedIds.length == filtered.length) {
-                  _selectedIds.clear();
-                } else {
-                  _selectedIds
-                    ..clear()
-                    ..addAll(filtered.map((p) => p.id));
-                }
-              });
-            },
-            child: Text(l10n.selectAll),
-          ),
+          if (filtered.isNotEmpty)
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  if (_selectedIds.length == filtered.length) {
+                    _selectedIds.clear();
+                  } else {
+                    _selectedIds
+                      ..clear()
+                      ..addAll(filtered.map((p) => p.id));
+                  }
+                });
+              },
+              child: Text(l10n.selectAll),
+            ),
           IconButton(
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
             onPressed: () =>
@@ -88,7 +182,6 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
       ),
       body: Column(
         children: [
-          // Filter chips
           SizedBox(
             height: 44,
             child: ListView(
@@ -126,74 +219,88 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
             ),
           ),
           Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.all(FremSpacing.pageMargin),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: FremSpacing.gutterXs,
-                crossAxisSpacing: FremSpacing.gutterXs,
-                childAspectRatio: 0.72,
-              ),
-              itemCount: filtered.length,
-              itemBuilder: (context, index) {
-                final photo = filtered[index];
-                final isSelected = _selectedIds.contains(photo.id);
-                return GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      if (isSelected) {
-                        _selectedIds.remove(photo.id);
-                      } else {
-                        _selectedIds.add(photo.id);
-                      }
-                    });
-                  },
-                  child: AnimatedContainer(
-                    duration: FremMotion.stateChange,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(FremRadius.md),
-                      border: Border.all(
-                        color: isSelected
-                            ? scheme.primary
-                            : scheme.outlineVariant,
-                        width: isSelected ? 2 : 1,
-                      ),
+            child: filtered.isEmpty
+                ? Center(
+                    child: Text(
+                      'Tidak ada foto pada kategori ini.',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        FremPhotoThumb(
-                          asset: photo,
-                          cacheWidth: 260,
-                          config: library.configFor(photo.id),
-                        ),
-                        if (isSelected)
-                          Positioned(
-                            top: 6,
-                            right: 6,
-                            child: Container(
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                color: scheme.primaryContainer,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.check_rounded,
-                                size: 14,
-                                color: scheme.onPrimaryContainer,
-                              ),
+                  )
+                : GridView.builder(
+                    padding: const EdgeInsets.all(FremSpacing.pageMargin),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: FremSpacing.gutterXs,
+                      crossAxisSpacing: FremSpacing.gutterXs,
+                      childAspectRatio: 0.72,
+                    ),
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final entry = filtered[index];
+                      final isSelected = _selectedIds.contains(entry.id);
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            if (isSelected) {
+                              _selectedIds.remove(entry.id);
+                            } else {
+                              _selectedIds.add(entry.id);
+                            }
+                          });
+                        },
+                        child: AnimatedContainer(
+                          duration: FremMotion.stateChange,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(FremRadius.md),
+                            border: Border.all(
+                              color: isSelected
+                                  ? scheme.primary
+                                  : scheme.outlineVariant,
+                              width: isSelected ? 2 : 1,
                             ),
                           ),
-                      ],
-                    ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (entry.studioPhoto != null)
+                                FremPhotoThumb(
+                                  asset: entry.studioPhoto!,
+                                  cacheWidth: 260,
+                                  config:
+                                      library.configFor(entry.studioPhoto!.id),
+                                )
+                              else if (entry.deviceEntity != null)
+                                DeviceAssetThumb(
+                                  entity: entry.deviceEntity!,
+                                  thumbSize: 260,
+                                ),
+                              if (isSelected)
+                                Positioned(
+                                  top: 6,
+                                  right: 6,
+                                  child: Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      color: scheme.primaryContainer,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.check_rounded,
+                                      size: 14,
+                                      color: scheme.onPrimaryContainer,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
-          // Bottom docked Batch Action Deck
           if (_selectedIds.isNotEmpty)
             Container(
               padding: const EdgeInsets.all(FremSpacing.pageMargin),
@@ -217,7 +324,7 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Preset: ${library.photos.first.presetLabel}',
+                          'Preset: $sourcePresetLabel',
                           style: FremTypography.mono(
                             fontSize: 11,
                             color: scheme.primary,
@@ -280,23 +387,30 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                           child: _BatchDeckButton(
                             icon: Icons.content_paste_rounded,
                             label: l10n.pasteAll,
-                            onTap: () {
-                              final sourceConfig =
-                                  library.configFor(library.photos.first.id);
+                            onTap: () async {
+                              final ids =
+                                  await _ensureSelectedRegistered(allEntries);
+                              if (ids.isEmpty || !context.mounted) return;
+                              final latestId = library.photos.firstOrNull?.id;
+                              final sourceConfig = latestId != null
+                                  ? library.configFor(latestId)
+                                  : const EditConfig();
                               ref
                                   .read(photoLibraryProvider.notifier)
                                   .batchApplyConfig(
-                                    _selectedIds,
+                                    ids,
                                     sourceConfig,
                                     adaptRawTone: _autoRawColorAdaptation,
                                   );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Preset ditempel ke ${_selectedIds.length} foto',
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Preset ditempel ke ${ids.length} foto',
+                                    ),
                                   ),
-                                ),
-                              );
+                                );
+                              }
                             },
                           ),
                         ),
@@ -305,17 +419,22 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                           child: _BatchDeckButton(
                             icon: Icons.content_cut_rounded,
                             label: l10n.removeBackground,
-                            onTap: () {
+                            onTap: () async {
+                              final ids =
+                                  await _ensureSelectedRegistered(allEntries);
+                              if (ids.isEmpty || !context.mounted) return;
                               ref
                                   .read(photoLibraryProvider.notifier)
-                                  .batchRemoveBackground(_selectedIds);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Hapus latar diterapkan ke ${_selectedIds.length} foto',
+                                  .batchRemoveBackground(ids);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Hapus latar diterapkan ke ${ids.length} foto',
+                                    ),
                                   ),
-                                ),
-                              );
+                                );
+                              }
                             },
                           ),
                         ),
@@ -323,9 +442,10 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                         Expanded(
                           child: _BatchDeckButton(
                             icon: Icons.upload_rounded,
-                            label: '${l10n.exportAction} (${_selectedIds.length})',
+                            label:
+                                '${l10n.exportAction} (${_selectedIds.length})',
                             primary: true,
-                            onTap: () => _runBatchExport(context, library),
+                            onTap: () => _runBatchExport(context, allEntries),
                           ),
                         ),
                       ],
@@ -338,24 +458,27 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
       ),
     );
   }
+
   Future<void> _runBatchExport(
     BuildContext context,
-    PhotoLibraryState library,
+    List<_BatchEntry> allEntries,
   ) async {
-    final ids = _selectedIds.toList();
-    if (ids.isEmpty) return;
+    final ids = (await _ensureSelectedRegistered(allEntries)).toList();
+    if (ids.isEmpty || !context.mounted) return;
     if (ids.length == 1) {
       context.push('/export/${ids.first}');
       return;
     }
 
+    final library = ref.read(photoLibraryProvider);
     final prefs = ref.read(appPreferencesProvider);
     final options = ExportOptions(
       format: prefs.defaultExportFormat,
       colorSpace: prefs.defaultColorSpace,
     );
     final pipeline = FremExportPipeline();
-    final progressNotifier = ValueNotifier<(int, int, double)>((1, ids.length, 0));
+    final progressNotifier =
+        ValueNotifier<(int, int, double)>((1, ids.length, 0));
 
     showDialog<void>(
       context: context,
@@ -390,7 +513,10 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
     );
 
     try {
-      final selectedAssets = ids.map(library.photoById).toList();
+      final selectedAssets = ids
+          .map(library.photoById)
+          .whereType<PhotoAsset>()
+          .toList();
       final results = await pipeline.batchExport(
         assets: selectedAssets,
         configFor: library.configFor,
@@ -403,7 +529,9 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
         setState(_selectedIds.clear);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${results.length} foto berhasil diekspor ke Galeri Frem.'),
+            content: Text(
+              '${results.length} foto berhasil diekspor ke Galeri Frem.',
+            ),
           ),
         );
       }

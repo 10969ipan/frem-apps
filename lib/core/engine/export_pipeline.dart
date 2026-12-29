@@ -12,6 +12,9 @@ import '../models/edit_config.dart';
 import '../models/export_options.dart';
 import '../models/photo_asset.dart';
 import 'curve_lut.dart';
+import 'dng_raw_decoder.dart';
+import 'exif_reader.dart';
+import 'icc_exif_writer.dart';
 import 'subject_mask_engine.dart';
 
 class ExportResult {
@@ -95,12 +98,16 @@ class FremExportPipeline {
     _cancelled = false;
     onProgress(0.10, 'Memuat berkas resolusi penuh...');
 
-    final sourceBytes = asset.isAsset
+    final rawSourceBytes = asset.isAsset
         ? (await rootBundle.load(asset.filePath)).buffer.asUint8List()
         : await File(asset.filePath).readAsBytes();
+    final sourceBytes = DngRawDecoder.extractDisplayableBytes(rawSourceBytes);
+    final originalExif = options.includeExif
+        ? FremExifReader.extractJpegExifPayload(sourceBytes)
+        : null;
 
     if (_cancelled) throw StateError('Export cancelled');
-    onProgress(0.28, 'Menerapkan kurva cahaya, HSL & masking...');
+    onProgress(0.28, 'Menerapkan kurva cahaya, HSL, optika & masking...');
 
     final payload = _ExportWorkerPayload(
       bytes: sourceBytes,
@@ -117,9 +124,24 @@ class FremExportPipeline {
     onProgress(
       0.78,
       options.colorSpace == ExportColorSpace.displayP3
-          ? 'Merender warna Display P3...'
-          : 'Merender profil warna sRGB...',
+          ? 'Menyematkan profil warna Display P3 & EXIF...'
+          : 'Menyematkan profil warna sRGB & EXIF...',
     );
+
+    // Phase 2: Inject spec-compliant Display P3 / sRGB ICC profile + optional EXIF
+    final Uint8List finalBytes = switch (options.format) {
+      ExportFormat.pngTransparent || ExportFormat.dngRaw =>
+        IccExifWriter.injectIntoPng(
+          pngBytes: encoded.bytes,
+          colorSpace: options.colorSpace,
+          exifPayload: originalExif,
+        ),
+      ExportFormat.jpeg || ExportFormat.webp => IccExifWriter.injectIntoJpeg(
+          jpegBytes: encoded.bytes,
+          colorSpace: options.colorSpace,
+          exifPayload: originalExif,
+        ),
+    };
 
     final baseName = asset.fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
     final ext = extensionForFormat(options.format);
@@ -135,7 +157,17 @@ class FremExportPipeline {
         await outDir.create(recursive: true);
       }
       outputPath = '${outDir.path}${Platform.pathSeparator}$fileName';
-      await File(outputPath).writeAsBytes(encoded.bytes, flush: true);
+      await File(outputPath).writeAsBytes(finalBytes, flush: true);
+
+      // Write non-destructive XMP sidecar for DNG RAW exports
+      if (options.format == ExportFormat.dngRaw || asset.isRaw) {
+        final xmpPath =
+            '${outDir.path}${Platform.pathSeparator}${baseName}_frem_$uniqueStamp.xmp';
+        await File(xmpPath).writeAsString(
+          DngRawDecoder.buildXmpSidecar(config),
+          flush: true,
+        );
+      }
     } catch (_) {
       outputPath = fileName;
     }
@@ -165,7 +197,7 @@ class FremExportPipeline {
     return ExportResult(
       outputPath: outputPath,
       fileName: '$baseName.${displayExtensionForFormat(options.format)}',
-      fileSizeBytes: encoded.bytes.length,
+      fileSizeBytes: finalBytes.length,
       width: encoded.width,
       height: encoded.height,
       savedToDeviceGallery: savedToDevice,
@@ -264,9 +296,17 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
             height: maxEdge, interpolation: img.Interpolation.linear);
   }
 
-  // 2. Horizon rotation
+  // 2. Horizon rotation & Phase 2 Lens Optics (Distortion, CA, Vignette)
   if (config.lens.horizonDegrees.abs() > 0.05) {
     working = img.copyRotate(working, angle: config.lens.horizonDegrees);
+  }
+  final double distortionK1 = config.lens.lensDistortionEnabled
+      ? (config.lens.distortionStrength / 100.0).clamp(-0.5, 0.5)
+      : 0.0;
+  final double caShift = config.lens.chromaticAberrationFix ? 0.0055 : 0.0;
+  final double vigGain = (config.lens.vignetteCorrection / 100.0).clamp(-1.0, 1.0);
+  if (distortionK1.abs() > 0.001 || caShift > 0.0001 || vigGain.abs() > 0.001) {
+    working = _applyOpticsInWorker(working, distortionK1, caShift, vigGain);
   }
 
   // Ensure RGBA channels for PNG transparency
@@ -590,4 +630,65 @@ double _hueToRgb(double p, double q, double t) {
   if (tt < 0.5) return q;
   if (tt < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - tt) * 6.0;
   return p;
+}
+
+img.Image _applyOpticsInWorker(
+  img.Image src,
+  double k1,
+  double caStrength,
+  double vigGain,
+) {
+  final w = src.width;
+  final h = src.height;
+  final dst = img.Image(width: w, height: h, numChannels: src.numChannels);
+  final invW = 1.0 / math.max(1, w - 1);
+  final invH = 1.0 / math.max(1, h - 1);
+
+  double sampleCh(double u, double v, int ch) {
+    final sx = (u.clamp(0.0, 1.0) * (w - 1)).round().clamp(0, w - 1);
+    final sy = (v.clamp(0.0, 1.0) * (h - 1)).round().clamp(0, h - 1);
+    final p = src.getPixel(sx, sy);
+    return switch (ch) {
+      0 => p.rNormalized.toDouble(),
+      1 => p.gNormalized.toDouble(),
+      2 => p.bNormalized.toDouble(),
+      _ => p.aNormalized.toDouble(),
+    };
+  }
+
+  for (var y = 0; y < h; y++) {
+    final v = y * invH;
+    final cy = v - 0.5;
+    for (var x = 0; x < w; x++) {
+      final u = x * invW;
+      final cx = u - 0.5;
+      final r2 = cx * cx + cy * cy;
+      final radial = 1.0 + k1 * r2;
+      final bu = cx * radial + 0.5;
+      final bv = cy * radial + 0.5;
+
+      var r = caStrength > 0
+          ? sampleCh(bu - cx * caStrength, bv - cy * caStrength, 0)
+          : sampleCh(bu, bv, 0);
+      var g = sampleCh(bu, bv, 1);
+      var b = caStrength > 0
+          ? sampleCh(bu + cx * caStrength, bv + cy * caStrength, 2)
+          : sampleCh(bu, bv, 2);
+      final a = sampleCh(bu, bv, 3);
+
+      if (vigGain.abs() > 0.001) {
+        final gain = (1.0 + vigGain * r2 * 2.2).clamp(0.25, 2.2);
+        r = (r * gain).clamp(0.0, 1.0);
+        g = (g * gain).clamp(0.0, 1.0);
+        b = (b * gain).clamp(0.0, 1.0);
+      }
+
+      final dp = dst.getPixel(x, y);
+      dp.rNormalized = r;
+      dp.gNormalized = g;
+      dp.bNormalized = b;
+      if (dst.numChannels >= 4) dp.aNormalized = a;
+    }
+  }
+  return dst;
 }

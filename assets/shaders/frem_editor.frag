@@ -11,8 +11,10 @@ uniform vec2 u_imageSize;
 uniform vec4 u_light;
 // Color: x=tempNorm (-1..1 around 5400K), y=tint (-1..1), z=saturation (-1..1), w=vibrance (-1..1)
 uniform vec4 u_color;
-// Lens: x=horizonRad, y=distortionEnabled (0/1), z=caFixEnabled (0/1), w=showOriginal (0/1)
+// Lens: x=horizonRad, y=distortionK1 (-0.5..+0.5), z=caStrength (0..0.01), w=showOriginal (0/1)
 uniform vec4 u_lens;
+// Optics extra: x=vignetteGain (-1..1), y=unused, z=unused, w=unused
+uniform vec4 u_optics;
 // Preset & BG: x=presetIdx (0..4), y=presetIntensity (0..1), z=bgMode (0..4), w=edgeSmooth (0..1)
 uniform vec4 u_preset;
 // Selective Masks: x=skyEv (-2..2), y=skyEnabled (0/1), z=gradContrast (-1..1), w=gradEnabled (0/1)
@@ -218,10 +220,10 @@ void main() {
     );
   }
 
-  // Optics: Radial Barrel Lens Distortion correction
-  if (u_lens.y > 0.5) {
-    float r2 = dot(centered, centered);
-    centered *= (1.0 - 0.14 * r2);
+  // Optics: Radial Barrel/Pincushion Lens Distortion correction (Brown-Conrady k1)
+  float r2 = dot(centered, centered);
+  if (abs(u_lens.y) > 0.001) {
+    centered *= (1.0 + u_lens.y * r2);
   }
 
   vec2 finalUv = clamp(centered + 0.5, 0.0, 1.0);
@@ -229,11 +231,17 @@ void main() {
 
   // Optics: Lateral Chromatic Aberration reduction
   vec3 color = src.rgb;
-  if (u_lens.z > 0.5) {
-    vec2 caShift = centered * 0.0055;
+  if (u_lens.z > 0.0001) {
+    vec2 caShift = centered * u_lens.z;
     float rFix = texture(u_image, clamp(finalUv - caShift, 0.0, 1.0)).r;
     float bFix = texture(u_image, clamp(finalUv + caShift, 0.0, 1.0)).b;
     color = vec3(rFix, color.g, bFix);
+  }
+
+  // Optics: Radial Lens Vignette Correction
+  if (abs(u_optics.x) > 0.001) {
+    float vigGain = clamp(1.0 + u_optics.x * r2 * 2.2, 0.25, 2.2);
+    color *= vigGain;
   }
 
   // 1. Exposure EV

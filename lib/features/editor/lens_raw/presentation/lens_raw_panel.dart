@@ -8,7 +8,10 @@ import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/models/edit_config.dart';
 import '../../../../core/widgets/frem_slider.dart';
 
-/// Geometry, Horizon & Lens Optics Correction panel (`editor_lensa_raw`).
+/// Phase 2 Geometry, Horizon & Lens Optics Correction panel (`editor_lensa_raw`).
+///
+/// Supports Auto-Horizon Sobel leveling, Radial Barrel/Pincushion distortion
+/// strength, Lens Vignette recovery, and Lateral Chromatic Aberration removal.
 class LensRawPanel extends ConsumerStatefulWidget {
   const LensRawPanel({
     required this.lensModel,
@@ -34,7 +37,16 @@ class _LensRawPanelState extends ConsumerState<LensRawPanel> {
     final scheme = Theme.of(context).colorScheme;
     final config = ref.watch(editHistoryProvider).current;
     final ctrl = ref.read(editHistoryProvider.notifier);
-    final deg = config.lens.horizonDegrees;
+    final lens = config.lens;
+    final deg = lens.horizonDegrees;
+
+    void beginDrag() => _dragStart = config;
+    void endDrag() {
+      if (_dragStart != null) {
+        ctrl.pushUndoSnapshot(_dragStart!);
+        _dragStart = null;
+      }
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -51,6 +63,8 @@ class _LensRawPanelState extends ConsumerState<LensRawPanel> {
                   ),
                   Text(
                     widget.lensModel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: FremTypography.mono(
                       fontSize: 11,
                       color: scheme.onSurfaceVariant,
@@ -59,6 +73,7 @@ class _LensRawPanelState extends ConsumerState<LensRawPanel> {
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             InkWell(
               borderRadius: BorderRadius.circular(FremRadius.full),
               onTap: widget.onAutoHorizon,
@@ -101,37 +116,59 @@ class _LensRawPanelState extends ConsumerState<LensRawPanel> {
           min: -45.0,
           max: 45.0,
           onChangeStart: (_) {
-            _dragStart = config;
+            beginDrag();
             widget.onHorizonDragChanged(true);
           },
           onChangeEnd: (_) {
             widget.onHorizonDragChanged(false);
-            if (_dragStart != null) {
-              ctrl.pushUndoSnapshot(_dragStart!);
-              _dragStart = null;
-            }
+            endDrag();
           },
           onChanged: (v) => ctrl.preview(
-            config.copyWith(lens: config.lens.copyWith(horizonDegrees: v)),
+            config.copyWith(lens: lens.copyWith(horizonDegrees: v)),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         _OpticsSwitchRow(
           label: l10n.lensDistortionFix,
-          value: config.lens.lensDistortionEnabled,
+          value: lens.lensDistortionEnabled,
           onChanged: (v) => ctrl.update(
-            config.copyWith(
-              lens: config.lens.copyWith(lensDistortionEnabled: v),
+            config.copyWith(lens: lens.copyWith(lensDistortionEnabled: v)),
+          ),
+        ),
+        if (lens.lensDistortionEnabled)
+          FremSlider(
+            compact: true,
+            label: 'Kekuatan Distorsi',
+            valueText:
+                '${lens.distortionStrength >= 0 ? '+' : ''}${lens.distortionStrength.round()}',
+            value: lens.distortionStrength,
+            min: -50.0,
+            max: 50.0,
+            onChangeStart: (_) => beginDrag(),
+            onChangeEnd: (_) => endDrag(),
+            onChanged: (v) => ctrl.preview(
+              config.copyWith(lens: lens.copyWith(distortionStrength: v)),
             ),
+          ),
+        FremSlider(
+          compact: true,
+          label: 'Vignette Lensa',
+          valueText:
+              '${lens.vignetteCorrection >= 0 ? '+' : ''}${lens.vignetteCorrection.round()}',
+          value: lens.vignetteCorrection,
+          min: -100.0,
+          max: 100.0,
+          onChangeStart: (_) => beginDrag(),
+          onChangeEnd: (_) => endDrag(),
+          onChanged: (v) => ctrl.preview(
+            config.copyWith(lens: lens.copyWith(vignetteCorrection: v)),
           ),
         ),
         _OpticsSwitchRow(
           label: l10n.chromaticAberrationFix,
-          value: config.lens.chromaticAberrationFix,
+          value: lens.chromaticAberrationFix,
           onChanged: (v) => ctrl.update(
-            config.copyWith(
-              lens: config.lens.copyWith(chromaticAberrationFix: v),
-            ),
+            config.copyWith(lens: lens.copyWith(chromaticAberrationFix: v)),
           ),
         ),
       ],
@@ -153,14 +190,14 @@ class _OpticsSwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 36,
+      height: 34,
       child: Row(
         children: [
           Expanded(
             child: Text(label, style: Theme.of(context).textTheme.labelMedium),
           ),
           Transform.scale(
-            scale: 0.85,
+            scale: 0.84,
             child: Switch(value: value, onChanged: onChanged),
           ),
         ],

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../models/edit_config.dart';
 import 'curve_lut.dart';
 import 'frem_engine_bridge.dart';
+import 'native_ffi_engine.dart';
 
 /// Fast entry-level RGB histogram and photographic Auto-Light calculator.
 ///
@@ -153,6 +154,14 @@ abstract final class HistogramAnalyzer {
   static double computeAutoHorizonDegrees(Uint8List rgba96x96) {
     const size = 96;
     if (rgba96x96.length < size * size * 4) return 0.0;
+
+    // Prefer Phase 2 native C++17 implementation on Android/iOS when available
+    final nativeDeg = NativeFfiEngine.instance.estimateHorizonDeg(
+      rgba96x96,
+      size,
+      size,
+    );
+    if (nativeDeg != null) return nativeDeg;
 
     final luma = Float32List(size * size);
     for (var i = 0; i < size * size; i++) {

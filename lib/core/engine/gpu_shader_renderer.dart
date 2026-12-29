@@ -204,9 +204,19 @@ class _FremShaderPainter extends CustomPainter {
 
     // u_lens
     setFloat(config.lens.horizonDegrees * math.pi / 180.0);
-    setFloat(config.lens.lensDistortionEnabled ? 1.0 : 0.0);
-    setFloat(config.lens.chromaticAberrationFix ? 1.0 : 0.0);
+    setFloat(
+      config.lens.lensDistortionEnabled
+          ? (config.lens.distortionStrength / 100.0).clamp(-0.5, 0.5)
+          : 0.0,
+    );
+    setFloat(config.lens.chromaticAberrationFix ? 0.0055 : 0.0);
     setFloat(config.showOriginal ? 1.0 : 0.0);
+
+    // u_optics
+    setFloat((config.lens.vignetteCorrection / 100.0).clamp(-1.0, 1.0));
+    setFloat(0.0);
+    setFloat(0.0);
+    setFloat(0.0);
 
     // u_preset
     setFloat(config.preset.resolvedShaderIndex.toDouble());
