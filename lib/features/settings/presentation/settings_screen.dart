@@ -103,8 +103,9 @@ class SettingsScreen extends ConsumerWidget {
               _SegmentMenuRow(
                 icon: Symbols.memory_rounded,
                 title: l10n.aiAndAutomation,
-                subtitle:
-                    '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit On-Device',
+                subtitle: prefs.hasGeminiApiKey
+                    ? '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit + Gemini AI'
+                    : '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit On-Device',
                 onTap: () => openSegment(_SettingsSegment.aiAndPerformance),
               ),
               const Divider(),
@@ -536,39 +537,13 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
             onChanged: controller.setLowRamPreviewMode,
           ),
           const Divider(),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: FremSpacing.gutterSm,
-              vertical: FremSpacing.gutterSm,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Mesin AI Lokal',
-                        style: Theme.of(context).textTheme.labelMedium,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'ML Kit Subject, Selfie, Face & AI Offline — 100% langsung di perangkat tanpa server.',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'On-Device',
-                  style: FremTypography.mono(
-                    fontSize: 11.5,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ],
-            ),
+          _NavRow(
+            label: l10n.trGeminiKeyTitle,
+            subtitle:
+                'Aktifkan Gemini AI untuk Hapus Objek fotorealistis & AI Edit Teks (kosongkan untuk 100% On-Device)',
+            value: prefs.hasGeminiApiKey ? 'Aktif (••••)' : 'On-Device',
+            highlightValue: prefs.hasGeminiApiKey,
+            onTap: () => _editGeminiKey(context, l10n, prefs, controller),
           ),
         ],
       ),
@@ -1046,6 +1021,58 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _editGeminiKey(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppPreferencesState prefs,
+    AppPreferencesController controller,
+  ) async {
+    final ctrl = TextEditingController(text: prefs.geminiApiKey);
+    final key = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.trGeminiKeyTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Isi Gemini API Key dari aistudio.google.com untuk Hapus Objek fotorealistis & AI Edit Teks.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              obscureText: true,
+              decoration: const InputDecoration(hintText: 'AIza...'),
+            ),
+          ],
+        ),
+        actions: [
+          if (prefs.hasGeminiApiKey)
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(''),
+              child: Text(
+                'Hapus',
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+              ),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (key != null) controller.setGeminiApiKey(key);
   }
 
   Future<void> _editWatermarkText(

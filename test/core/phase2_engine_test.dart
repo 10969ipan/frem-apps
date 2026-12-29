@@ -864,6 +864,40 @@ void main() {
       expect(pState.hasRemoveBgApiKey, isTrue);
       expect(pState.hasCloudBgRemovalKey, isTrue);
       expect(pState.hasAnyCloudAiKey, isTrue);
+
+      // 7. Gemini Generative Object Removal: annotated highlight + seamless masked compositing
+      final origImg = img.Image(width: 80, height: 60);
+      img.fill(origImg, color: img.ColorRgb8(30, 50, 180)); // Blue original
+      final genImg = img.Image(width: 80, height: 60);
+      img.fill(genImg, color: img.ColorRgb8(40, 190, 60)); // Green generated fill
+      final origBytes = Uint8List.fromList(img.encodeJpg(origImg, quality: 96));
+      final genBytes = Uint8List.fromList(img.encodeJpg(genImg, quality: 96));
+
+      final annotated =
+          await FremCloudStudioAiService.buildAnnotatedHighlightJpeg(
+        originalBytes: origBytes,
+        strokes: const [
+          [0.5, 0.5, 0.16],
+        ],
+      );
+      final decAnn = img.decodeImage(annotated)!;
+      // Center stroke is painted bright magenta (high R, low G)
+      expect(decAnn.getPixel(40, 30).r, greaterThan(200));
+      expect(decAnn.getPixel(40, 30).g, lessThan(50));
+
+      final blended =
+          await FremCloudStudioAiService.compositeSeamlessMaskedFill(
+        originalBytes: origBytes,
+        generatedBytes: genBytes,
+        strokes: const [
+          [0.5, 0.5, 0.16],
+        ],
+      );
+      final decBlend = img.decodeImage(blended)!;
+      // Center takes green generated fill; corner stays 100% untouched blue original!
+      expect(decBlend.getPixel(40, 30).g, greaterThan(150));
+      expect(decBlend.getPixel(4, 4).b, greaterThan(150));
+      expect(decBlend.getPixel(4, 4).g, lessThan(80));
     });
   });
 }

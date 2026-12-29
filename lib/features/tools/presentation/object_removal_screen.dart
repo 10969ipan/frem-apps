@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../app/theme/frem_tokens.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/app_preferences_provider.dart';
+import '../../../core/services/cloud_studio_ai_service.dart';
 import '../../../core/services/gallery_saver_service.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/widgets/frem_slider.dart';
@@ -64,6 +65,62 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
   final List<_RemovalStroke> _strokes = [];
   double _brushSize = 0.06;
   bool _processing = false;
+  String _processingStatus = 'Menghapus objek...';
+  bool _useGeminiAi = true;
+
+  Future<void> _configureGeminiKey() async {
+    final prefs = ref.read(appPreferencesProvider);
+    final ctrl = TextEditingController(text: prefs.geminiApiKey);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Gemini AI (Hapus Objek HD)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Masukkan Gemini API Key dari aistudio.google.com agar Hapus Objek mampu merekonstruksi latar kompleks (dinding, mural, kursi, keramaian) secara fotorealistis. Kosongkan untuk tetap memakai AI Lokal offline.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                hintText: 'AIza...',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (prefs.hasGeminiApiKey)
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(''),
+              child: Text(
+                'Hapus',
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+              ),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (result != null) {
+      ref.read(appPreferencesProvider.notifier).setGeminiApiKey(result);
+      if (mounted && result.trim().isNotEmpty) {
+        setState(() => _useGeminiAi = true);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -121,18 +178,71 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
     final bytes = _currentBytes;
     if (bytes == null || _strokes.isEmpty) return;
 
-    setState(() => _processing = true);
+    final prefs = ref.read(appPreferencesProvider);
+    final useGemini = _useGeminiAi && prefs.hasGeminiApiKey;
+    setState(() {
+      _processing = true;
+      _processingStatus = useGemini
+          ? 'Gemini AI merekonstruksi latar...'
+          : 'Memproses AI Lokal...';
+    });
+
     try {
       final strokeData = _strokes
           .map((s) => <double>[s.x, s.y, s.radius])
           .toList(growable: false);
-      final result = await runFremObjectRemovalInpaint(bytes, strokeData);
+
+      Uint8List? result;
+      var usedGemini = false;
+      String? geminiError;
+
+      if (useGemini) {
+        final cloud = await FremCloudStudioAiService.removeObjectWithGemini(
+          imageBytes: bytes,
+          strokes: strokeData,
+          apiKey: prefs.geminiApiKey,
+        );
+        if (cloud.bytes != null) {
+          result = cloud.bytes;
+          usedGemini = true;
+        } else {
+          geminiError = cloud.errorMessage;
+        }
+      }
+
+      if (result == null) {
+        if (geminiError != null && mounted) {
+          setState(() => _processingStatus = 'Beralih ke AI Lokal...');
+        }
+        result = await runFremObjectRemovalInpaint(bytes, strokeData);
+      }
+
       if (!mounted) return;
       setState(() {
         _undoBytes.add(bytes);
         _currentBytes = result;
         _strokes.clear();
       });
+
+      if (usedGemini) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              duration: Duration(seconds: 2),
+              content: Text('Objek dihapus secara fotorealistis oleh Gemini AI.'),
+            ),
+          );
+      } else if (geminiError != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 4),
+              content: Text('$geminiError (menggunakan AI Lokal)'),
+            ),
+          );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -200,6 +310,8 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final prefs = ref.watch(appPreferencesProvider);
+    final geminiActive = _useGeminiAi && prefs.hasGeminiApiKey;
     final imgAspect = (_imgWidth / math.max(1, _imgHeight)).clamp(0.2, 5.0);
 
     return Scaffold(
@@ -310,9 +422,24 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
                                     if (_processing)
                                       Container(
                                         color: Colors.black54,
-                                        child: const Center(
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.5,
+                                        child: Center(
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const CircularProgressIndicator(
+                                                strokeWidth: 2.5,
+                                              ),
+                                              const SizedBox(height: 10),
+                                              Text(
+                                                _processingStatus,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      color: Colors.white,
+                                                    ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ),
@@ -353,33 +480,57 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(FremRadius.full),
-                          border: Border.all(color: scheme.outlineVariant),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Symbols.auto_awesome_rounded,
-                              size: 12,
-                              color: scheme.primary,
+                      InkWell(
+                        borderRadius: BorderRadius.circular(FremRadius.full),
+                        onTap: () {
+                          if (prefs.hasGeminiApiKey) {
+                            setState(() => _useGeminiAi = !_useGeminiAi);
+                          } else {
+                            _configureGeminiKey();
+                          }
+                        },
+                        onLongPress: _configureGeminiKey,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: geminiActive
+                                ? scheme.primaryContainer
+                                : scheme.surfaceContainer,
+                            borderRadius: BorderRadius.circular(FremRadius.full),
+                            border: Border.all(
+                              color: geminiActive
+                                  ? scheme.primary
+                                  : scheme.outlineVariant,
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'AI On-Device',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
-                                  ?.copyWith(fontSize: 10.5),
-                            ),
-                          ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Symbols.auto_awesome_rounded,
+                                size: 12,
+                                color: geminiActive
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                geminiActive ? 'Gemini AI' : 'AI Lokal · +Gemini',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      fontSize: 10.5,
+                                      color: geminiActive
+                                          ? scheme.onPrimaryContainer
+                                          : scheme.onSurface,
+                                    ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],

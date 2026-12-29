@@ -127,8 +127,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   bool _showHistogram = true;
   bool _draggingHorizon = false;
   bool _splitCompareActive = false;
-  double _splitCompareX = 0.50;
-  bool _draggingSplit = false;
+  final ValueNotifier<double> _splitCompareX = ValueNotifier<double>(0.50);
   double _zoomScale = 1.0;
 
   late EditorGridMode _gridMode;
@@ -244,6 +243,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   void dispose() {
     _zoomController.removeListener(_onZoomChanged);
     _zoomController.dispose();
+    _splitCompareX.dispose();
     _pageController.dispose();
     _subjectMaskImage?.dispose();
     super.dispose();
@@ -973,10 +973,9 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
   void _cycleCompareMode(EditHistoryController historyCtrl, EditConfig current) {
     if (!current.showOriginal && !_splitCompareActive) {
-      setState(() {
-        _splitCompareActive = true;
-        _splitCompareX = 0.50;
-      });
+      _resetZoom();
+      _splitCompareX.value = 0.50;
+      setState(() => _splitCompareActive = true);
     } else if (_splitCompareActive) {
       setState(() => _splitCompareActive = false);
       historyCtrl.preview(current.copyWith(showOriginal: true));
@@ -1025,15 +1024,17 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     final brushPaintingActive = _activeTab == EditorToolTab.masking &&
         _showBackgroundRemoval &&
         _brushModeActive;
+    final splitOverlayVisible =
+        _splitCompareActive && !history.current.showOriginal;
     final isZoomed = _zoomScale > 1.03;
     final canZoomPan = _activeTab != EditorToolTab.crop &&
         !brushPaintingActive &&
-        !_draggingSplit;
+        !splitOverlayVisible;
     final canSwipePhotos = _slots.length > 1 &&
         _activeTab != EditorToolTab.crop &&
         !brushPaintingActive &&
         !_draggingHorizon &&
-        !_draggingSplit &&
+        !splitOverlayVisible &&
         !isZoomed;
 
     final compareLabel = history.current.showOriginal
@@ -1246,10 +1247,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             applyCrop: _activeTab != EditorToolTab.crop,
                             gridMode: _gridMode,
                             showHorizonGrid: _draggingHorizon,
-                            splitCompareX: _splitCompareActive &&
-                                    !history.current.showOriginal
-                                ? _splitCompareX
-                                : null,
+                            splitCompareXListenable:
+                                splitOverlayVisible ? _splitCompareX : null,
                             brushActive: brushPaintingActive,
                             brushSizeNormalized: _brushSize,
                             onBrushStroke: _handleBrushStroke,
@@ -1279,35 +1278,28 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                       history.current.copyWith(crop: nextCrop),
                                     ),
                                   )
-                                : (_splitCompareActive &&
-                                        !history.current.showOriginal
+                                : (splitOverlayVisible
                                     ? _SplitBeforeAfterOverlay(
-                                        splitX: _splitCompareX,
+                                        splitXNotifier: _splitCompareX,
                                         beforeLabel: l10n.trBeforeShort,
                                         afterLabel: l10n.trAfterShort,
-                                        onDragStart: () =>
-                                            setState(() => _draggingSplit = true),
-                                        onDragEnd: () =>
-                                            setState(() => _draggingSplit = false),
-                                        onChanged: (x) =>
-                                            setState(() => _splitCompareX = x),
                                       )
                                     : null),
                           );
 
-                          if (canZoomPan) {
-                            photoView = GestureDetector(
-                              onDoubleTap: _toggleDoubleTapZoom,
-                              child: InteractiveViewer(
-                                transformationController: _zoomController,
-                                minScale: 1.0,
-                                maxScale: 5.0,
-                                panEnabled: isZoomed,
-                                scaleEnabled: true,
-                                child: photoView,
-                              ),
-                            );
-                          }
+                          // Keep InteractiveViewer mounted stably (never unmount mid-drag!)
+                          // and cleanly gate pan/scale via flags so Split & Crop never glitch.
+                          photoView = GestureDetector(
+                            onDoubleTap: canZoomPan ? _toggleDoubleTapZoom : null,
+                            child: InteractiveViewer(
+                              transformationController: _zoomController,
+                              minScale: 1.0,
+                              maxScale: 5.0,
+                              panEnabled: canZoomPan && isZoomed,
+                              scaleEnabled: canZoomPan,
+                              child: photoView,
+                            ),
+                          );
                           return photoView;
                         }
 
@@ -1810,102 +1802,110 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   }
 }
 
-/// Interactive draggable vertical Split-Screen Before/After curtain over live GPU canvas.
+/// Glitch-free 60/120fps Interactive Split-Screen Before/After Curtain driven
+/// directly via [ValueNotifier] so dragging NEVER triggers full-screen rebuilds
+/// or unmounts [InteractiveViewer]. Supports dragging or tapping anywhere horizontally.
 class _SplitBeforeAfterOverlay extends StatelessWidget {
   const _SplitBeforeAfterOverlay({
-    required this.splitX,
+    required this.splitXNotifier,
     required this.beforeLabel,
     required this.afterLabel,
-    required this.onDragStart,
-    required this.onDragEnd,
-    required this.onChanged,
   });
 
-  final double splitX;
+  final ValueNotifier<double> splitXNotifier;
   final String beforeLabel;
   final String afterLabel;
-  final VoidCallback onDragStart;
-  final VoidCallback onDragEnd;
-  final ValueChanged<double> onChanged;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
-        final h = constraints.maxHeight;
-        final lineX = (splitX.clamp(0.06, 0.94) * w);
+        if (w <= 0) return const SizedBox.shrink();
 
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            // Thin crisp glowing curtain divider
-            Positioned(
-              left: lineX - 1,
-              top: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                child: Container(
-                  width: 2,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.5),
-                        blurRadius: 4,
+        void updateFromLocalX(double localDx) {
+          splitXNotifier.value = (localDx / w).clamp(0.04, 0.96);
+        }
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (d) => updateFromLocalX(d.localPosition.dx),
+          onHorizontalDragStart: (d) => updateFromLocalX(d.localPosition.dx),
+          onHorizontalDragUpdate: (d) => updateFromLocalX(d.localPosition.dx),
+          child: ValueListenableBuilder<double>(
+            valueListenable: splitXNotifier,
+            builder: (context, splitX, _) {
+              final lineX = splitX.clamp(0.04, 0.96) * w;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Thin crisp glowing curtain divider
+                  Positioned(
+                    left: lineX - 1,
+                    top: 0,
+                    bottom: 0,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 2,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.94),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.55),
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            // Corner micro labels
-            Positioned(
-              top: 8,
-              left: 8,
-              child: IgnorePointer(child: _SplitTag(beforeLabel)),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: IgnorePointer(child: _SplitTag(afterLabel)),
-            ),
-            // Wide ergonomic touch hit-zone along the divider bar
-            Positioned(
-              left: (lineX - 24).clamp(0.0, w - 48),
-              top: 0,
-              bottom: 0,
-              width: 48,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: (_) => onDragStart(),
-                onHorizontalDragUpdate: (d) {
-                  final next = (splitX + d.delta.dx / w).clamp(0.06, 0.94);
-                  onChanged(next);
-                },
-                onHorizontalDragEnd: (_) => onDragEnd(),
-                onHorizontalDragCancel: onDragEnd,
-                child: Center(
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0C0E16).withValues(alpha: 0.88),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.4),
-                    ),
-                    child: const Icon(
-                      Symbols.code_rounded,
-                      size: 16,
-                      color: Colors.white,
                     ),
                   ),
-                ),
-              ),
-            ),
-            // Center vertical guide reference
-            SizedBox(width: w, height: h),
-          ],
+                  // Bottom corner micro labels (clear of top-left Live Histogram!)
+                  Positioned(
+                    bottom: 10,
+                    left: 10,
+                    child: IgnorePointer(child: _SplitTag(beforeLabel)),
+                  ),
+                  Positioned(
+                    bottom: 10,
+                    right: 10,
+                    child: IgnorePointer(child: _SplitTag(afterLabel)),
+                  ),
+                  // Centered circular drag handle indicator
+                  Positioned(
+                    left: (lineX - 17).clamp(0.0, w - 34),
+                    top: 0,
+                    bottom: 0,
+                    width: 34,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0C0E16)
+                                .withValues(alpha: 0.90),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.5),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.45),
+                                blurRadius: 6,
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Symbols.code_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         );
       },
     );
@@ -2010,7 +2010,9 @@ class _AiTextEditSheetState extends State<_AiTextEditSheet> {
                       border: Border.all(color: scheme.outlineVariant),
                     ),
                     child: Text(
-                      'AI On-Device',
+                      widget.geminiApiKey.trim().isNotEmpty
+                          ? 'Gemini AI'
+                          : 'AI On-Device',
                       style: FremTypography.mono(
                         fontSize: 10,
                         color: scheme.primary,

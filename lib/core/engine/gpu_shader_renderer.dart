@@ -1,7 +1,7 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/edit_config.dart';
@@ -51,6 +51,7 @@ class FremGpuPhotoView extends StatefulWidget {
     this.gridMode = EditorGridMode.off,
     this.showHorizonGrid = false,
     this.splitCompareX,
+    this.splitCompareXListenable,
     this.brushActive = false,
     this.brushSizeNormalized = 0.06,
     this.onBrushStroke,
@@ -77,6 +78,10 @@ class FremGpuPhotoView extends StatefulWidget {
 
   /// Optional normalized split curtain X (`0.05..0.95`) for real-time Split Before/After.
   final double? splitCompareX;
+
+  /// Optional high-frequency [ValueListenable] driving the Split curtain directly on
+  /// the GPU shader canvas via `CustomPainter.repaint` with ZERO widget rebuilds.
+  final ValueListenable<double>? splitCompareXListenable;
   final bool brushActive;
   final double brushSizeNormalized;
   final void Function(Offset normalizedPos)? onBrushStroke;
@@ -230,6 +235,7 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
                         config: widget.config,
                         applyCrop: widget.applyCrop,
                         splitCompareX: widget.splitCompareX ?? 0.0,
+                        splitCompareXListenable: widget.splitCompareXListenable,
                       ),
                       size: Size.infinite,
                     )
@@ -307,7 +313,8 @@ class _FremShaderPainter extends CustomPainter {
     required this.config,
     required this.applyCrop,
     required this.splitCompareX,
-  });
+    this.splitCompareXListenable,
+  }) : super(repaint: splitCompareXListenable);
 
   final ui.FragmentProgram program;
   final ui.Image image;
@@ -315,6 +322,7 @@ class _FremShaderPainter extends CustomPainter {
   final EditConfig config;
   final bool applyCrop;
   final double splitCompareX;
+  final ValueListenable<double>? splitCompareXListenable;
 
   static (double r, double g, double b) _hueToRgb(double hueDeg) {
     final h = ((hueDeg % 360.0) + 360.0) % 360.0;
@@ -360,10 +368,11 @@ class _FremShaderPainter extends CustomPainter {
     setFloat(config.showOriginal ? 1.0 : 0.0);
 
     // u_optics (vignetteGain, verticalPerspective, horizontalPerspective, splitCompareX)
+    final activeSplitX = splitCompareXListenable?.value ?? splitCompareX;
     setFloat((config.lens.vignetteCorrection / 100.0).clamp(-1.0, 1.0));
     setFloat((config.lens.verticalPerspective / 125.0).clamp(-0.4, 0.4));
     setFloat((config.lens.horizontalPerspective / 125.0).clamp(-0.4, 0.4));
-    setFloat(splitCompareX.clamp(0.0, 0.98));
+    setFloat(activeSplitX.clamp(0.0, 0.98));
 
     // u_cropRect (left, top, right, bottom)
     setFloat(config.crop.left.clamp(0.0, 0.95));
@@ -507,7 +516,8 @@ class _FremShaderPainter extends CustomPainter {
         oldDelegate.subjectMaskImage != subjectMaskImage ||
         oldDelegate.config != config ||
         oldDelegate.applyCrop != applyCrop ||
-        oldDelegate.splitCompareX != splitCompareX;
+        oldDelegate.splitCompareX != splitCompareX ||
+        oldDelegate.splitCompareXListenable != splitCompareXListenable;
   }
 }
 
