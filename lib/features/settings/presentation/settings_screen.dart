@@ -103,9 +103,8 @@ class SettingsScreen extends ConsumerWidget {
               _SegmentMenuRow(
                 icon: Symbols.memory_rounded,
                 title: l10n.aiAndAutomation,
-                subtitle: prefs.hasAnyCloudAiKey
-                    ? '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit + Cloud AI'
-                    : '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit On-Device',
+                subtitle:
+                    '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit On-Device',
                 onTap: () => openSegment(_SettingsSegment.aiAndPerformance),
               ),
               const Divider(),
@@ -537,48 +536,38 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
             onChanged: controller.setLowRamPreviewMode,
           ),
           const Divider(),
-          _NavRow(
-            label: l10n.trGeminiKeyTitle,
-            subtitle: l10n.trGeminiKeySub,
-            value: prefs.hasGeminiApiKey ? 'Aktif (••••)' : 'AI Offline',
-            highlightValue: prefs.hasGeminiApiKey,
-            onTap: () => _editApiKey(
-              context,
-              title: l10n.trGeminiKeyTitle,
-              hint: 'AIza...',
-              currentValue: prefs.geminiApiKey,
-              hasValue: prefs.hasGeminiApiKey,
-              onSave: controller.setGeminiApiKey,
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: FremSpacing.gutterSm,
+              vertical: FremSpacing.gutterSm,
             ),
-          ),
-          const Divider(),
-          _NavRow(
-            label: l10n.trClipDropKeyTitle,
-            subtitle: l10n.trClipDropKeySub,
-            value: prefs.hasClipDropApiKey ? 'Aktif (••••)' : 'AI Offline',
-            highlightValue: prefs.hasClipDropApiKey,
-            onTap: () => _editApiKey(
-              context,
-              title: l10n.trClipDropKeyTitle,
-              hint: 'API key dari clipdrop.co/apis',
-              currentValue: prefs.clipDropApiKey,
-              hasValue: prefs.hasClipDropApiKey,
-              onSave: controller.setClipDropApiKey,
-            ),
-          ),
-          const Divider(),
-          _NavRow(
-            label: l10n.trRemoveBgKeyTitle,
-            subtitle: l10n.trRemoveBgKeySub,
-            value: prefs.hasRemoveBgApiKey ? 'Aktif (••••)' : 'ML Kit AI',
-            highlightValue: prefs.hasRemoveBgApiKey,
-            onTap: () => _editApiKey(
-              context,
-              title: l10n.trRemoveBgKeyTitle,
-              hint: 'API key dari remove.bg/api',
-              currentValue: prefs.removeBgApiKey,
-              hasValue: prefs.hasRemoveBgApiKey,
-              onSave: controller.setRemoveBgApiKey,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Mesin AI Lokal',
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'ML Kit Subject, Selfie, Face & AI Offline — 100% langsung di perangkat tanpa server.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'On-Device',
+                  style: FremTypography.mono(
+                    fontSize: 11.5,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -1059,29 +1048,6 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _editApiKey(
-    BuildContext context, {
-    required String title,
-    required String hint,
-    required String currentValue,
-    required bool hasValue,
-    required ValueChanged<String> onSave,
-  }) async {
-    final key = await showDialog<String>(
-      context: context,
-      builder: (_) => _TextInputDialog(
-        title: title,
-        hint: hint,
-        initialValue: currentValue,
-        obscureText: true,
-        allowClear: hasValue,
-      ),
-    );
-    if (key != null) {
-      onSave(key);
-    }
-  }
-
   Future<void> _editWatermarkText(
     BuildContext context,
     AppPreferencesState prefs,
@@ -1485,15 +1451,11 @@ class _TextInputDialog extends StatefulWidget {
     required this.title,
     required this.hint,
     required this.initialValue,
-    this.obscureText = false,
-    this.allowClear = false,
   });
 
   final String title;
   final String hint;
   final String initialValue;
-  final bool obscureText;
-  final bool allowClear;
 
   @override
   State<_TextInputDialog> createState() => _TextInputDialogState();
@@ -1521,20 +1483,11 @@ class _TextInputDialogState extends State<_TextInputDialog> {
       content: TextField(
         controller: _ctrl,
         autofocus: true,
-        obscureText: widget.obscureText,
         textInputAction: TextInputAction.done,
         onSubmitted: (v) => Navigator.of(context).pop(v),
         decoration: InputDecoration(hintText: widget.hint),
       ),
       actions: [
-        if (widget.allowClear)
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(''),
-            child: Text(
-              'Hapus',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Batal'),
