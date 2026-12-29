@@ -224,6 +224,19 @@ class _FremShaderPainter extends CustomPainter {
     setFloat(config.backgroundRemoval.shaderModeIndex.toDouble());
     setFloat(config.backgroundRemoval.edgeSmoothness.clamp(0.0, 1.0));
 
+    // u_bgColor
+    final bgArgb = config.backgroundRemoval.resolvedBgColorValue;
+    setFloat(((bgArgb >> 16) & 0xFF) / 255.0);
+    setFloat(((bgArgb >> 8) & 0xFF) / 255.0);
+    setFloat((bgArgb & 0xFF) / 255.0);
+    setFloat(1.0);
+
+    // u_retouch (Poles Wajah)
+    setFloat(config.retouch.skinSmooth.clamp(0.0, 1.0));
+    setFloat(config.retouch.faceBrighten.clamp(0.0, 1.0));
+    setFloat(config.retouch.warmGlow.clamp(0.0, 1.0));
+    setFloat(config.retouch.softenShadows.clamp(0.0, 1.0));
+
     // u_mask (Sky AI + Linear Gradient Bottom) & u_maskExtra (Radial + Subject Mask)
     double skyEv = 0.0;
     double skyOn = 0.0;

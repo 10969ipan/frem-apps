@@ -5,19 +5,24 @@ import 'package:flutter/services.dart';
 
 import '../models/photo_asset.dart';
 import 'dng_raw_decoder.dart';
+import 'subject_mask_engine.dart';
 
 class DecodedPhotoProxy {
   const DecodedPhotoProxy({
     required this.previewImage,
     required this.histogramRgba,
+    required this.maskProxyRgba,
     required this.sourceBytes,
   });
 
-  /// Downsampled GPU-ready image (max 1280px edge) to prevent OOM on entry-level phones.
+  /// Downsampled GPU-ready image (max 1080px edge) to prevent OOM on entry-level phones.
   final ui.Image previewImage;
 
   /// Tiny 96x96 RGBA proxy (~36 KB) for instant `< 1.5 ms` Live RGB Histogram & Auto-Light.
   final Uint8List histogramRgba;
+
+  /// Higher-res 192x192 RGBA proxy (~147 KB) for smooth edge-aware Subject Segmentation.
+  final Uint8List maskProxyRgba;
 
   /// Original encoded bytes kept lazily for export.
   final Uint8List sourceBytes;
@@ -39,10 +44,9 @@ class PhotoProxyLoader {
     }
 
     final rawBytes = await _readBytes(asset);
-    // For DNG RAW files, extract embedded JPEG preview instantly (entry-level safe!)
     final bytes = DngRawDecoder.extractDisplayableBytes(rawBytes);
 
-    // 1. Decode downsampled preview image directly via engine codec
+    // 1. Downsampled GPU preview image
     final previewCodec = await ui.instantiateImageCodec(
       bytes,
       targetWidth: maxPreviewEdgePx,
@@ -51,7 +55,7 @@ class PhotoProxyLoader {
     final previewImage = previewFrame.image;
     previewCodec.dispose();
 
-    // 2. Decode tiny 96x96 RGBA proxy for sub-millisecond histogram & Auto-Light
+    // 2. Tiny 96x96 RGBA proxy for sub-millisecond histogram & Auto-Light
     final histCodec = await ui.instantiateImageCodec(
       bytes,
       targetWidth: 96,
@@ -64,13 +68,26 @@ class PhotoProxyLoader {
     histFrame.image.dispose();
     histCodec.dispose();
 
+    // 3. Crisp 192x192 RGBA proxy for smooth edge-aware background removal matte
+    final maskCodec = await ui.instantiateImageCodec(
+      bytes,
+      targetWidth: SubjectMaskEngine.maskSize,
+      targetHeight: SubjectMaskEngine.maskSize,
+    );
+    final maskFrame = await maskCodec.getNextFrame();
+    final maskByteData = await maskFrame.image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
+    maskFrame.image.dispose();
+    maskCodec.dispose();
+
     final proxy = DecodedPhotoProxy(
       previewImage: previewImage,
       histogramRgba: histByteData?.buffer.asUint8List() ?? Uint8List(0),
+      maskProxyRgba: maskByteData?.buffer.asUint8List() ?? Uint8List(0),
       sourceBytes: bytes,
     );
 
-    // Evict oldest decoded GPU image if over entry-level memory cap
     while (_lru.length >= maxCachedProxies) {
       final oldestKey = _lru.keys.first;
       final evicted = _lru.remove(oldestKey);

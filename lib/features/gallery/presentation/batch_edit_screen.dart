@@ -138,7 +138,7 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            Text(l10n.appName, style: Theme.of(context).textTheme.titleMedium),
+            const FremLogo(height: 18),
             const SizedBox(width: FremSpacing.gutterXs),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

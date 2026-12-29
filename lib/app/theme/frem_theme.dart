@@ -5,7 +5,13 @@ import 'frem_tokens.dart';
 import 'frem_typography.dart';
 
 abstract final class FremTheme {
-  static ThemeData dark() {
+  static final ThemeData darkTheme = _buildDark();
+  static final ThemeData lightTheme = _buildLight();
+
+  static ThemeData dark() => darkTheme;
+  static ThemeData light() => lightTheme;
+
+  static ThemeData _buildDark() {
     const scheme = ColorScheme(
       brightness: Brightness.dark,
       primary: FremColors.darkPrimary,
@@ -40,7 +46,7 @@ abstract final class FremTheme {
     return _buildTheme(scheme);
   }
 
-  static ThemeData light() {
+  static ThemeData _buildLight() {
     const scheme = ColorScheme(
       brightness: Brightness.light,
       primary: FremColors.lightPrimary,

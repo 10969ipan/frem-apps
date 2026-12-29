@@ -15,20 +15,24 @@ uniform vec4 u_color;
 uniform vec4 u_lens;
 // Optics extra: x=vignetteGain (-1..1), y=unused, z=unused, w=unused
 uniform vec4 u_optics;
-// Preset & BG: x=presetIdx (0..4), y=presetIntensity (0..1), z=bgMode (0..4), w=edgeSmooth (0..1)
+// Preset & BG: x=presetIdx (0..4), y=presetIntensity (0..1), z=bgMode (0=none,1=transp,2=color,4=blur), w=edgeSmooth (0..1)
 uniform vec4 u_preset;
+// Custom BG solid color: rgb in 0..1, a unused
+uniform vec4 u_bgColor;
+// Retouch (Poles Wajah): x=skinSmooth, y=faceBrighten, z=warmGlow, w=softenShadows
+uniform vec4 u_retouch;
 // Selective Masks: x=skyEv (-2..2), y=skyEnabled (0/1), z=gradContrast (-1..1), w=gradEnabled (0/1)
 uniform vec4 u_mask;
 // Extra Masks: x=radialEv (-2..2), y=radialEnabled (0/1), z=hasSubjectMaskTex (0/1), w=refineStrength (0..1)
 uniform vec4 u_maskExtra;
 
-// 16-sample Master Tone Curve LUT packed into 4 vec4s (no dynamic array indexing for ES 3.0 safety)
+// 16-sample Master Tone Curve LUT packed into 4 vec4s (ES 3.0 safe — no dynamic array indexing)
 uniform vec4 u_curve0;
 uniform vec4 u_curve1;
 uniform vec4 u_curve2;
 uniform vec4 u_curve3;
 
-// Per-channel curve bias (shadows, darkMid, lightMid, highlights)
+// Per-channel curve bias
 uniform vec4 u_curveR;
 uniform vec4 u_curveG;
 uniform vec4 u_curveB;
@@ -164,10 +168,18 @@ vec3 applyHslBands(vec3 rgb) {
   return hslToRgb(hsl);
 }
 
+// Smooth skin-tone likelihood detector in YCbCr space (preserves hair, eyes, background)
+float skinMaskYCbCr(vec3 c) {
+  float cb = -0.168736 * c.r - 0.331264 * c.g + 0.5 * c.b + 0.5;
+  float cr =  0.5 * c.r - 0.418688 * c.g - 0.081312 * c.b + 0.5;
+  float cbW = smoothstep(0.26, 0.36, cb) * (1.0 - smoothstep(0.47, 0.54, cb));
+  float crW = smoothstep(0.51, 0.56, cr) * (1.0 - smoothstep(0.69, 0.76, cr));
+  return clamp(cbW * crW, 0.0, 1.0);
+}
+
 vec3 applyPresetLook(vec3 c, float idx) {
   if (idx < 0.5) return c;
 
-  // 1: Filmic
   if (idx < 1.5) {
     vec3 warm = vec3(c.r * 1.06 + 0.015, c.g * 1.01, c.b * 0.91 + 0.025);
     warm = (warm - 0.5) * 1.12 + 0.5;
@@ -175,14 +187,12 @@ vec3 applyPresetLook(vec3 c, float idx) {
     return mix(vec3(l), warm, 0.94);
   }
 
-  // 2: Noir
   if (idx < 2.5) {
     float mono = dot(c, vec3(0.32, 0.56, 0.12));
     mono = clamp((mono - 0.48) * 1.38 + 0.48, 0.0, 1.0);
     return vec3(mono);
   }
 
-  // 3: Nordic
   if (idx < 3.5) {
     vec3 cool = vec3(c.r * 0.94 + 0.02, c.g * 0.98 + 0.02, c.b * 1.06 + 0.03);
     float l = getLuma(cool);
@@ -190,14 +200,12 @@ vec3 applyPresetLook(vec3 c, float idx) {
     return clamp(cool * 0.96 + 0.03, 0.0, 1.0);
   }
 
-  // 4: Cobalt
   vec3 cobalt = vec3(c.r * 0.96, c.g * 0.99, c.b * 1.10 + 0.015);
   cobalt = (cobalt - 0.5) * 1.16 + 0.5;
   return clamp(cobalt, 0.0, 1.0);
 }
 
 void main() {
-  // Canvas is aspect-matched to u_imageSize so 100% of the photograph is visible
   vec2 uv = clamp(FlutterFragCoord().xy / max(u_size, vec2(1.0)), 0.0, 1.0);
 
   // Before/After original bypass
@@ -206,7 +214,7 @@ void main() {
     return;
   }
 
-  // Geometry: Horizon Rotation with auto-zoom to avoid black corners
+  // Geometry: Horizon Rotation with auto-zoom
   vec2 centered = uv - 0.5;
   float angle = u_lens.x;
   if (abs(angle) > 0.0005) {
@@ -220,7 +228,7 @@ void main() {
     );
   }
 
-  // Optics: Radial Barrel/Pincushion Lens Distortion correction (Brown-Conrady k1)
+  // Optics: Radial Barrel/Pincushion Distortion
   float r2 = dot(centered, centered);
   if (abs(u_lens.y) > 0.001) {
     centered *= (1.0 + u_lens.y * r2);
@@ -228,9 +236,9 @@ void main() {
 
   vec2 finalUv = clamp(centered + 0.5, 0.0, 1.0);
   vec4 src = texture(u_image, finalUv);
+  vec3 color = src.rgb;
 
   // Optics: Lateral Chromatic Aberration reduction
-  vec3 color = src.rgb;
   if (u_lens.z > 0.0001) {
     vec2 caShift = centered * u_lens.z;
     float rFix = texture(u_image, clamp(finalUv - caShift, 0.0, 1.0)).r;
@@ -238,10 +246,57 @@ void main() {
     color = vec3(rFix, color.g, bFix);
   }
 
-  // Optics: Radial Lens Vignette Correction
+  // Optics: Radial Lens Vignette
   if (abs(u_optics.x) > 0.001) {
     float vigGain = clamp(1.0 + u_optics.x * r2 * 2.2, 0.25, 2.2);
     color *= vigGain;
+  }
+
+  // Poles Wajah (Edge-preserving skin smoothing + brighten + warm glow + soft under-eye shadows)
+  if (u_retouch.x + u_retouch.y + u_retouch.z + u_retouch.w > 0.005) {
+    float skinW = skinMaskYCbCr(color);
+    if (skinW > 0.01) {
+      if (u_retouch.x > 0.005) {
+        vec2 stepUv = vec2(0.0045) * (0.6 + u_retouch.x * 0.9);
+        vec3 acc = color * 2.0;
+        float wSum = 2.0;
+        vec3 s1 = texture(u_image, clamp(finalUv + vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;
+        vec3 s2 = texture(u_image, clamp(finalUv - vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;
+        vec3 s3 = texture(u_image, clamp(finalUv + vec2(0.0, stepUv.y), 0.0, 1.0)).rgb;
+        vec3 s4 = texture(u_image, clamp(finalUv - vec2(0.0, stepUv.y), 0.0, 1.0)).rgb;
+        vec3 s5 = texture(u_image, clamp(finalUv + stepUv, 0.0, 1.0)).rgb;
+        vec3 s6 = texture(u_image, clamp(finalUv - stepUv, 0.0, 1.0)).rgb;
+        vec3 s7 = texture(u_image, clamp(finalUv + vec2(stepUv.x, -stepUv.y), 0.0, 1.0)).rgb;
+        vec3 s8 = texture(u_image, clamp(finalUv + vec2(-stepUv.x, stepUv.y), 0.0, 1.0)).rgb;
+
+        // Edge-preserving bilateral weights so eyes/lips/hair stay crisp
+        float w1 = exp(-dot(s1 - color, s1 - color) * 28.0);
+        float w2 = exp(-dot(s2 - color, s2 - color) * 28.0);
+        float w3 = exp(-dot(s3 - color, s3 - color) * 28.0);
+        float w4 = exp(-dot(s4 - color, s4 - color) * 28.0);
+        float w5 = exp(-dot(s5 - color, s5 - color) * 32.0) * 0.7;
+        float w6 = exp(-dot(s6 - color, s6 - color) * 32.0) * 0.7;
+        float w7 = exp(-dot(s7 - color, s7 - color) * 32.0) * 0.7;
+        float w8 = exp(-dot(s8 - color, s8 - color) * 32.0) * 0.7;
+        acc += s1*w1 + s2*w2 + s3*w3 + s4*w4 + s5*w5 + s6*w6 + s7*w7 + s8*w8;
+        wSum += w1 + w2 + w3 + w4 + w5 + w6 + w7 + w8;
+        vec3 smoothSkin = acc / wSum;
+        color = mix(color, smoothSkin, skinW * u_retouch.x * 0.85);
+      }
+
+      // Face brighten
+      color += color * (u_retouch.y * 0.22 * skinW);
+
+      // Soften dark shadows on skin (under-eye / nasolabial lift)
+      float sLum = getLuma(color);
+      float darkSkin = pow(1.0 - clamp(sLum, 0.0, 1.0), 1.8) * skinW;
+      color += vec3(0.16) * u_retouch.w * darkSkin;
+
+      // Subtle warm healthy skin glow
+      color.r += 0.06 * u_retouch.z * skinW;
+      color.g += 0.02 * u_retouch.z * skinW;
+      color = clamp(color, 0.0, 1.0);
+    }
   }
 
   // 1. Exposure EV
@@ -252,7 +307,7 @@ void main() {
   color.b *= (1.0 - u_color.x * 0.18);
   color.g *= (1.0 - u_color.y * 0.10);
 
-  // 3. Shadows & Highlights recovery
+  // 3. Shadows & Highlights
   float lum = getLuma(clamp(color, 0.0, 1.0));
   float shadowW = pow(1.0 - lum, 2.0);
   float highlightW = pow(lum, 2.0);
@@ -270,7 +325,7 @@ void main() {
     clamp(sampleCurve16(color.b) + sampleChannelBias(color.b, u_curveB), 0.0, 1.0)
   );
 
-  // 6. Selective HSL Color Grading
+  // 6. Selective HSL
   color = applyHslBands(color);
 
   // 7. Saturation & Vibrance
@@ -301,41 +356,47 @@ void main() {
   vec3 presetColor = applyPresetLook(clamp(color, 0.0, 1.0), u_preset.x);
   color = mix(color, presetColor, clamp(u_preset.y, 0.0, 1.0));
 
-  // 10. Real Subject Mask Background Removal
+  // 10. High-Smoothness 9-Tap Background Removal & Custom Background Color
   float bgMode = u_preset.z;
   float alpha = src.a;
   if (bgMode > 0.5) {
     float subjectMask = 1.0;
     if (u_maskExtra.z > 0.5) {
-      // Sample real computed foreground alpha matte + manual brush restore strokes
-      float featherR = mix(0.001, 0.014, clamp(u_preset.w, 0.0, 1.0));
-      float m0 = texture(u_subjectMask, finalUv).r;
-      float m1 = texture(u_subjectMask, clamp(finalUv + vec2(featherR, 0.0), 0.0, 1.0)).r;
-      float m2 = texture(u_subjectMask, clamp(finalUv - vec2(featherR, 0.0), 0.0, 1.0)).r;
-      float m3 = texture(u_subjectMask, clamp(finalUv + vec2(0.0, featherR), 0.0, 1.0)).r;
-      float m4 = texture(u_subjectMask, clamp(finalUv - vec2(0.0, featherR), 0.0, 1.0)).r;
-      float blurredMask = (m0 * 2.0 + m1 + m2 + m3 + m4) / 6.0;
-      float edgeTight = mix(0.12, 0.36, clamp(u_maskExtra.w, 0.0, 1.0));
-      subjectMask = smoothstep(edgeTight, 1.0 - edgeTight * 0.5, blurredMask);
+      float fr = mix(0.002, 0.016, clamp(u_preset.w, 0.0, 1.0));
+      float mC = texture(u_subjectMask, finalUv).r * 4.0;
+      float mL = texture(u_subjectMask, clamp(finalUv + vec2(-fr, 0.0), 0.0, 1.0)).r * 2.0;
+      float mR = texture(u_subjectMask, clamp(finalUv + vec2( fr, 0.0), 0.0, 1.0)).r * 2.0;
+      float mT = texture(u_subjectMask, clamp(finalUv + vec2(0.0, -fr), 0.0, 1.0)).r * 2.0;
+      float mB = texture(u_subjectMask, clamp(finalUv + vec2(0.0,  fr), 0.0, 1.0)).r * 2.0;
+      float mTL = texture(u_subjectMask, clamp(finalUv + vec2(-fr, -fr), 0.0, 1.0)).r;
+      float mTR = texture(u_subjectMask, clamp(finalUv + vec2( fr, -fr), 0.0, 1.0)).r;
+      float mBL = texture(u_subjectMask, clamp(finalUv + vec2(-fr,  fr), 0.0, 1.0)).r;
+      float mBR = texture(u_subjectMask, clamp(finalUv + vec2( fr,  fr), 0.0, 1.0)).r;
+      float gMask = (mC + mL + mR + mT + mB + mTL + mTR + mBL + mBR) / 16.0;
+
+      // Smooth feather curve + edge refinement tightness
+      float halfWidth = mix(0.08, 0.28, clamp(u_preset.w, 0.0, 1.0));
+      float center = mix(0.44, 0.52, clamp(u_maskExtra.w, 0.0, 1.0));
+      subjectMask = smoothstep(center - halfWidth, center + halfWidth, gMask);
     } else {
-      vec2 p = (uv - vec2(0.5, 0.52)) * vec2(1.45, 0.95);
+      vec2 p = (uv - vec2(0.5, 0.52)) * vec2(1.42, 0.96);
       float dist = length(p);
-      float feather = mix(0.04, 0.34, clamp(u_preset.w, 0.0, 1.0));
-      subjectMask = 1.0 - smoothstep(0.42 - feather * 0.5, 0.46 + feather, dist);
+      float feather = mix(0.05, 0.32, clamp(u_preset.w, 0.0, 1.0));
+      subjectMask = 1.0 - smoothstep(0.40 - feather * 0.5, 0.45 + feather, dist);
     }
 
     if (bgMode < 1.5) {
+      // Transparent checkerboard composite for live preview
       vec2 grid = floor(FlutterFragCoord().xy / 10.0);
       float checker = mod(grid.x + grid.y, 2.0);
-      vec3 bgCheck = mix(vec3(0.08), vec3(0.16), checker);
+      vec3 bgCheck = mix(vec3(0.09), vec3(0.17), checker);
       color = mix(bgCheck, color, subjectMask);
-    } else if (bgMode < 2.5) {
-      color = mix(vec3(0.02), color, subjectMask);
     } else if (bgMode < 3.5) {
-      color = mix(vec3(0.98), color, subjectMask);
+      // Solid custom background color (Putih, Hitam, Biru Pasfoto, Merah, Kustom, dll.)
+      color = mix(u_bgColor.rgb, color, subjectMask);
     } else {
-      // 9-tap soft bokeh blur for background
-      vec2 r = vec2(0.011);
+      // 9-tap soft bokeh blur background
+      vec2 r = vec2(0.012);
       vec3 blurred = (
         texture(u_image, clamp(finalUv + vec2(r.x, 0.0), 0.0, 1.0)).rgb +
         texture(u_image, clamp(finalUv - vec2(r.x, 0.0), 0.0, 1.0)).rgb +

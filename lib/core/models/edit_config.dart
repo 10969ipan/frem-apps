@@ -7,6 +7,7 @@ class EditConfig {
     this.light = const LightAdjustment(),
     this.color = const ColorAdjustment(),
     this.lens = const LensAdjustment(),
+    this.retouch = const RetouchAdjustment(),
     this.preset = const PresetAdjustment(),
     this.masks = const <MaskLayer>[
       MaskLayer(
@@ -31,6 +32,7 @@ class EditConfig {
   final LightAdjustment light;
   final ColorAdjustment color;
   final LensAdjustment lens;
+  final RetouchAdjustment retouch;
   final PresetAdjustment preset;
   final List<MaskLayer> masks;
   final BackgroundRemovalAdjustment backgroundRemoval;
@@ -40,6 +42,7 @@ class EditConfig {
     LightAdjustment? light,
     ColorAdjustment? color,
     LensAdjustment? lens,
+    RetouchAdjustment? retouch,
     PresetAdjustment? preset,
     List<MaskLayer>? masks,
     BackgroundRemovalAdjustment? backgroundRemoval,
@@ -49,6 +52,7 @@ class EditConfig {
       light: light ?? this.light,
       color: color ?? this.color,
       lens: lens ?? this.lens,
+      retouch: retouch ?? this.retouch,
       preset: preset ?? this.preset,
       masks: masks ?? this.masks,
       backgroundRemoval: backgroundRemoval ?? this.backgroundRemoval,
@@ -60,6 +64,7 @@ class EditConfig {
         'light': light.toJson(),
         'color': color.toJson(),
         'lens': lens.toJson(),
+        'retouch': retouch.toJson(),
         'preset': preset.toJson(),
         'masks': masks.map((m) => m.toJson()).toList(),
         'backgroundRemoval': backgroundRemoval.toJson(),
@@ -77,6 +82,9 @@ class EditConfig {
       lens: json['lens'] is Map<String, dynamic>
           ? LensAdjustment.fromJson(json['lens'] as Map<String, dynamic>)
           : const LensAdjustment(),
+      retouch: json['retouch'] is Map<String, dynamic>
+          ? RetouchAdjustment.fromJson(json['retouch'] as Map<String, dynamic>)
+          : const RetouchAdjustment(),
       preset: json['preset'] is Map<String, dynamic>
           ? PresetAdjustment.fromJson(json['preset'] as Map<String, dynamic>)
           : const PresetAdjustment(),
@@ -563,7 +571,57 @@ class MaskLayer {
   }
 }
 
-enum BackgroundReplacementMode { none, transparent, black, white, blur }
+enum BackgroundReplacementMode { none, transparent, color, black, white, blur }
+
+class RetouchAdjustment {
+  const RetouchAdjustment({
+    this.skinSmooth = 0.0,
+    this.faceBrighten = 0.0,
+    this.warmGlow = 0.0,
+    this.softenShadows = 0.0,
+  });
+
+  final double skinSmooth;
+  final double faceBrighten;
+  final double warmGlow;
+  final double softenShadows;
+
+  bool get isActive =>
+      skinSmooth > 0.001 ||
+      faceBrighten > 0.001 ||
+      warmGlow > 0.001 ||
+      softenShadows > 0.001;
+
+  RetouchAdjustment copyWith({
+    double? skinSmooth,
+    double? faceBrighten,
+    double? warmGlow,
+    double? softenShadows,
+  }) {
+    return RetouchAdjustment(
+      skinSmooth: skinSmooth ?? this.skinSmooth,
+      faceBrighten: faceBrighten ?? this.faceBrighten,
+      warmGlow: warmGlow ?? this.warmGlow,
+      softenShadows: softenShadows ?? this.softenShadows,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'skinSmooth': skinSmooth,
+        'faceBrighten': faceBrighten,
+        'warmGlow': warmGlow,
+        'softenShadows': softenShadows,
+      };
+
+  factory RetouchAdjustment.fromJson(Map<String, dynamic> json) {
+    return RetouchAdjustment(
+      skinSmooth: (json['skinSmooth'] as num?)?.toDouble() ?? 0.0,
+      faceBrighten: (json['faceBrighten'] as num?)?.toDouble() ?? 0.0,
+      warmGlow: (json['warmGlow'] as num?)?.toDouble() ?? 0.0,
+      softenShadows: (json['softenShadows'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
 
 class MaskBrushStroke {
   const MaskBrushStroke({
@@ -598,21 +656,33 @@ class MaskBrushStroke {
 class BackgroundRemovalAdjustment {
   const BackgroundRemovalAdjustment({
     this.mode = BackgroundReplacementMode.none,
-    this.edgeSmoothness = 0.14,
+    this.edgeSmoothness = 0.35,
     this.edgeRefineEnabled = true,
+    this.backgroundColorValue = 0xFFFFFFFF,
     this.brushStrokes = const <MaskBrushStroke>[],
   });
 
   final BackgroundReplacementMode mode;
   final double edgeSmoothness;
   final bool edgeRefineEnabled;
+
+  /// ARGB 32-bit color used when [mode] is [BackgroundReplacementMode.color].
+  final int backgroundColorValue;
   final List<MaskBrushStroke> brushStrokes;
+
+  int get resolvedBgColorValue => switch (mode) {
+        BackgroundReplacementMode.black => 0xFF0A0A0A,
+        BackgroundReplacementMode.white => 0xFFFFFFFF,
+        _ => backgroundColorValue,
+      };
 
   int get shaderModeIndex => switch (mode) {
         BackgroundReplacementMode.none => 0,
         BackgroundReplacementMode.transparent => 1,
-        BackgroundReplacementMode.black => 2,
-        BackgroundReplacementMode.white => 3,
+        BackgroundReplacementMode.color ||
+        BackgroundReplacementMode.black ||
+        BackgroundReplacementMode.white =>
+          2,
         BackgroundReplacementMode.blur => 4,
       };
 
@@ -620,12 +690,14 @@ class BackgroundRemovalAdjustment {
     BackgroundReplacementMode? mode,
     double? edgeSmoothness,
     bool? edgeRefineEnabled,
+    int? backgroundColorValue,
     List<MaskBrushStroke>? brushStrokes,
   }) {
     return BackgroundRemovalAdjustment(
       mode: mode ?? this.mode,
       edgeSmoothness: edgeSmoothness ?? this.edgeSmoothness,
       edgeRefineEnabled: edgeRefineEnabled ?? this.edgeRefineEnabled,
+      backgroundColorValue: backgroundColorValue ?? this.backgroundColorValue,
       brushStrokes: brushStrokes ?? this.brushStrokes,
     );
   }
@@ -634,6 +706,7 @@ class BackgroundRemovalAdjustment {
         'mode': mode.name,
         'edgeSmoothness': edgeSmoothness,
         'edgeRefineEnabled': edgeRefineEnabled,
+        'backgroundColorValue': backgroundColorValue,
         'brushStrokes': brushStrokes.map((s) => s.toJson()).toList(),
       };
 
@@ -644,8 +717,10 @@ class BackgroundRemovalAdjustment {
         (m) => m.name == json['mode'],
         orElse: () => BackgroundReplacementMode.none,
       ),
-      edgeSmoothness: (json['edgeSmoothness'] as num?)?.toDouble() ?? 0.14,
+      edgeSmoothness: (json['edgeSmoothness'] as num?)?.toDouble() ?? 0.35,
       edgeRefineEnabled: json['edgeRefineEnabled'] as bool? ?? true,
+      backgroundColorValue:
+          (json['backgroundColorValue'] as num?)?.toInt() ?? 0xFFFFFFFF,
       brushStrokes: rawStrokes != null
           ? rawStrokes
               .whereType<Map<String, dynamic>>()

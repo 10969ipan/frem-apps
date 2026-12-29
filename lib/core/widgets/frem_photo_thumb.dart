@@ -3,30 +3,39 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../app/theme/frem_typography.dart';
 import '../models/edit_config.dart';
 import '../models/photo_asset.dart';
 
-/// Monochrome Frem wordmark that adapts crisply to Dark and Light themes.
+/// Monochrome Frem brand logo image that adapts crisply to Dark and Light themes.
+class FremLogo extends StatelessWidget {
+  const FremLogo({this.height = 22, super.key});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurface;
+    return Image.asset(
+      'assets/icons/frem_logo.png',
+      height: height,
+      fit: BoxFit.contain,
+      color: color,
+      colorBlendMode: BlendMode.srcIn,
+      filterQuality: FilterQuality.high,
+      semanticLabel: 'Frem',
+      errorBuilder: (_, _, _) => SizedBox(height: height, width: height * 2.5),
+    );
+  }
+}
+
+/// Kept as an alias forwarding to [FremLogo] so all headers render the logo only.
 class FremWordmark extends StatelessWidget {
   const FremWordmark({this.fontSize = 22, super.key});
 
   final double fontSize;
 
   @override
-  Widget build(BuildContext context) {
-    return Text(
-      'frem',
-      style: TextStyle(
-        fontFamily: FremTypography.displayFamily,
-        fontSize: fontSize,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.8,
-        height: 1.0,
-        color: Theme.of(context).colorScheme.onSurface,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => FremLogo(height: fontSize);
 }
 
 /// Memory-efficient thumbnail widget using `cacheWidth` so gallery grids never

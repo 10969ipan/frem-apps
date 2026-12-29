@@ -105,9 +105,13 @@ void main() {
     test('separates dark center subject from uniform bright studio background', () {
       const size = SubjectMaskEngine.maskSize;
       final rgba = Uint8List(size * size * 4);
+      final x0 = (size * 0.30).round();
+      final x1 = (size * 0.70).round();
+      final y0 = (size * 0.22).round();
+      final y1 = (size * 0.82).round();
       for (var y = 0; y < size; y++) {
         for (var x = 0; x < size; x++) {
-          final isSubject = x >= 28 && x <= 68 && y >= 20 && y <= 80;
+          final isSubject = x >= x0 && x <= x1 && y >= y0 && y <= y1;
           final v = isSubject ? 25 : 235;
           final o = (y * size + x) * 4;
           rgba[o] = v;
@@ -119,15 +123,16 @@ void main() {
 
       final matte = SubjectMaskEngine.computeBaseMatte(rgba);
       // Corner should be background (~0), center should be foreground (~255)
-      expect(matte[2 * size + 2], lessThan(30));
-      expect(matte[48 * size + 48], greaterThan(220));
+      expect(matte[4 * size + 4], lessThan(30));
+      expect(matte[(size ~/ 2) * size + (size ~/ 2)], greaterThan(220));
 
       // Manual restore brush stroke on corner restores foreground
       final restored = SubjectMaskEngine.applyBrushStrokes(
         matte,
         const [MaskBrushStroke(x: 0.05, y: 0.05, radius: 0.08, restore: true)],
       );
-      expect(restored[5 * size + 5], greaterThan(180));
+      final cx = (0.05 * size).round();
+      expect(restored[cx * size + cx], greaterThan(180));
     });
   });
 }

@@ -77,6 +77,9 @@ class SettingsScreen extends ConsumerWidget {
               const Divider(),
               _NavRow(
                 label: l10n.colorSpaceLabel,
+                subtitle: prefs.defaultColorSpace == ExportColorSpace.displayP3
+                    ? 'Rentang warna lebih luas (~25% di layar OLED/iPhone)'
+                    : 'Standar universal aman untuk semua HP & media sosial',
                 value: _colorSpaceLabel(prefs.defaultColorSpace),
                 onTap: () => controller.setDefaultColorSpace(
                   prefs.defaultColorSpace == ExportColorSpace.displayP3
@@ -389,10 +392,12 @@ class _NavRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onTap,
+    this.subtitle,
     this.highlightValue = false,
   });
 
   final String label;
+  final String? subtitle;
   final String value;
   final VoidCallback onTap;
   final bool highlightValue;
@@ -410,8 +415,21 @@ class _NavRow extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(label, style: Theme.of(context).textTheme.labelMedium),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: Theme.of(context).textTheme.labelMedium),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             Text(
               value,
               style: FremTypography.mono(

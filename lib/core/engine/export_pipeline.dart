@@ -316,8 +316,13 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
   }
 
   final bgMode = config.backgroundRemoval.mode;
+  final bgArgb = config.backgroundRemoval.resolvedBgColorValue;
+  final bgR = ((bgArgb >> 16) & 0xFF) / 255.0;
+  final bgG = ((bgArgb >> 8) & 0xFF) / 255.0;
+  final bgB = (bgArgb & 0xFF) / 255.0;
+  final retouch = config.retouch;
 
-  // Compute real subject matte on 96x96 proxy if background removal is enabled
+  // Compute real subject matte on 192x192 edge-aware proxy if background removal is enabled
   Uint8List? subjectMatte;
   img.Image? blurredCopy;
   if (bgMode != BackgroundReplacementMode.none) {
@@ -327,18 +332,19 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
       height: SubjectMaskEngine.maskSize,
       interpolation: img.Interpolation.linear,
     );
-    final rgba96 = Uint8List(SubjectMaskEngine.maskSize * SubjectMaskEngine.maskSize * 4);
+    final rgbaMask =
+        Uint8List(SubjectMaskEngine.maskSize * SubjectMaskEngine.maskSize * 4);
     var k = 0;
     for (var y = 0; y < SubjectMaskEngine.maskSize; y++) {
       for (var x = 0; x < SubjectMaskEngine.maskSize; x++) {
         final px = small.getPixel(x, y);
-        rgba96[k++] = px.r.toInt();
-        rgba96[k++] = px.g.toInt();
-        rgba96[k++] = px.b.toInt();
-        rgba96[k++] = 255;
+        rgbaMask[k++] = px.r.toInt();
+        rgbaMask[k++] = px.g.toInt();
+        rgbaMask[k++] = px.b.toInt();
+        rgbaMask[k++] = 255;
       }
     }
-    final baseMatte = SubjectMaskEngine.computeBaseMatte(rgba96);
+    final baseMatte = SubjectMaskEngine.computeBaseMatte(rgbaMask);
     subjectMatte = SubjectMaskEngine.applyBrushStrokes(
       baseMatte,
       config.backgroundRemoval.brushStrokes,
@@ -389,7 +395,24 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
 
   final presetIdx = config.preset.resolvedShaderIndex;
   final presetInt = config.preset.intensity.clamp(0.0, 1.0);
-  final edgeTight = config.backgroundRemoval.edgeRefineEnabled ? 0.34 : 0.14;
+  final bgFeatherHalf = 0.08 + config.backgroundRemoval.edgeSmoothness * 0.20;
+  final bgCenter = config.backgroundRemoval.edgeRefineEnabled ? 0.52 : 0.44;
+
+  // Fast skin smoothing blurred reference if Poles Wajah skinSmooth is active
+  img.Image? skinBlurCopy;
+  if (retouch.skinSmooth > 0.01) {
+    final down = img.copyResize(
+      working,
+      width: math.max(180, working.width ~/ 3),
+      interpolation: img.Interpolation.linear,
+    );
+    skinBlurCopy = img.copyResize(
+      img.gaussianBlur(down, radius: 2),
+      width: working.width,
+      height: working.height,
+      interpolation: img.Interpolation.linear,
+    );
+  }
 
   final w = working.width;
   final h = working.height;
@@ -402,6 +425,39 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
       var g = p.gNormalized.toDouble();
       var b = p.bNormalized.toDouble();
       var a = p.aNormalized.toDouble();
+
+      // Poles Wajah (skin-tone YCbCr retouch)
+      if (retouch.isActive) {
+        final cb = -0.168736 * r - 0.331264 * g + 0.5 * b + 0.5;
+        final cr = 0.5 * r - 0.418688 * g - 0.081312 * b + 0.5;
+        final cbW = ((cb - 0.26) / 0.10).clamp(0.0, 1.0) *
+            (1.0 - ((cb - 0.47) / 0.07).clamp(0.0, 1.0));
+        final crW = ((cr - 0.51) / 0.05).clamp(0.0, 1.0) *
+            (1.0 - ((cr - 0.69) / 0.07).clamp(0.0, 1.0));
+        final skinW = (cbW * crW).clamp(0.0, 1.0);
+        if (skinW > 0.01) {
+          if (skinBlurCopy != null && retouch.skinSmooth > 0.01) {
+            final sp = skinBlurCopy.getPixel(x, y);
+            final sr = sp.rNormalized.toDouble();
+            final sg = sp.gNormalized.toDouble();
+            final sb = sp.bNormalized.toDouble();
+            final diff2 = (sr - r) * (sr - r) + (sg - g) * (sg - g) + (sb - b) * (sb - b);
+            final edgePres = math.exp(-diff2 * 24.0);
+            final mixAmt = skinW * retouch.skinSmooth * 0.80 * edgePres;
+            r = r + (sr - r) * mixAmt;
+            g = g + (sg - g) * mixAmt;
+            b = b + (sb - b) * mixAmt;
+          }
+          r += r * (retouch.faceBrighten * 0.22 * skinW);
+          g += g * (retouch.faceBrighten * 0.22 * skinW);
+          b += b * (retouch.faceBrighten * 0.22 * skinW);
+          final sLum = (0.2126 * r + 0.7152 * g + 0.0722 * b).clamp(0.0, 1.0);
+          final darkLift = math.pow(1.0 - sLum, 1.8).toDouble() * skinW * 0.16 * retouch.softenShadows;
+          r = (r + darkLift + 0.06 * retouch.warmGlow * skinW).clamp(0.0, 1.0);
+          g = (g + darkLift + 0.02 * retouch.warmGlow * skinW).clamp(0.0, 1.0);
+          b = (b + darkLift).clamp(0.0, 1.0);
+        }
+      }
 
       // Exposure + White balance + Tint
       r *= expMul * (1.0 + tempNorm * 0.18);
@@ -503,25 +559,24 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
         b = (b + (pb.clamp(0.0, 1.0) - b) * presetInt).clamp(0.0, 1.0);
       }
 
-      // Real Subject Mask Background Replacement
+      // Real Subject Mask Background Replacement (smooth feathered cutout + custom BG color)
       if (subjectMatte != null) {
-        final rawMask = SubjectMaskEngine.sampleBilinear(subjectMatte, uNorm, vNorm);
-        final hi = 1.0 - edgeTight * 0.5;
-        final t = ((rawMask - edgeTight) / math.max(0.001, hi - edgeTight))
-            .clamp(0.0, 1.0);
+        final rawMask =
+            SubjectMaskEngine.sampleBilinear(subjectMatte, uNorm, vNorm);
+        final lo = bgCenter - bgFeatherHalf;
+        final hi = bgCenter + bgFeatherHalf;
+        final t = ((rawMask - lo) / math.max(0.001, hi - lo)).clamp(0.0, 1.0);
         final mask = t * t * (3.0 - 2.0 * t);
 
         if (bgMode == BackgroundReplacementMode.transparent &&
             payload.keepTransparency) {
           a = mask;
-        } else if (bgMode == BackgroundReplacementMode.black) {
-          r *= mask;
-          g *= mask;
-          b *= mask;
-        } else if (bgMode == BackgroundReplacementMode.white) {
-          r = 0.98 * (1.0 - mask) + r * mask;
-          g = 0.98 * (1.0 - mask) + g * mask;
-          b = 0.98 * (1.0 - mask) + b * mask;
+        } else if (bgMode == BackgroundReplacementMode.color ||
+            bgMode == BackgroundReplacementMode.black ||
+            bgMode == BackgroundReplacementMode.white) {
+          r = bgR * (1.0 - mask) + r * mask;
+          g = bgG * (1.0 - mask) + g * mask;
+          b = bgB * (1.0 - mask) + b * mask;
         } else if (bgMode == BackgroundReplacementMode.blur &&
             blurredCopy != null) {
           final bp = blurredCopy.getPixel(x, y);

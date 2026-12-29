@@ -337,6 +337,29 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     return preset;
   }
 
+  void renameCustomPreset(String presetId, String newName) {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return;
+    final next = state.customPresets.map((p) {
+      if (p.id != presetId) return p;
+      return StudioPreset(
+        id: p.id,
+        name: trimmed,
+        category: p.category,
+        shaderIndex: p.shaderIndex,
+        customConfig: p.customConfig,
+      );
+    }).toList();
+    state = state.copyWith(customPresets: next);
+    _persistCustomPresets();
+  }
+
+  void deleteCustomPreset(String presetId) {
+    final next = state.customPresets.where((p) => p.id != presetId).toList();
+    state = state.copyWith(customPresets: next);
+    _persistCustomPresets();
+  }
+
   void batchApplyConfig(
     Set<String> photoIds,
     EditConfig sourceConfig, {

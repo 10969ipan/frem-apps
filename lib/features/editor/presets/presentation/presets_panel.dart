@@ -10,7 +10,7 @@ import '../../../../core/services/photo_library_provider.dart';
 import '../../../../core/widgets/frem_photo_thumb.dart';
 import '../../../../core/widgets/frem_slider.dart';
 
-/// 3D LUT Presets panel (`workspace_editor_utama`).
+/// 3D LUT Presets panel (`workspace_editor_utama`) with crash-free custom preset saving.
 class PresetsPanel extends ConsumerStatefulWidget {
   const PresetsPanel({required this.photo, super.key});
 
@@ -40,7 +40,6 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Category pills + Save custom preset
         Row(
           children: [
             Expanded(
@@ -101,7 +100,6 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
         ),
         const SizedBox(height: FremSpacing.gutterXs),
 
-        // Live Preset Thumbnail Strip
         SizedBox(
           height: 82,
           child: filtered.isEmpty
@@ -189,7 +187,6 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
         ),
         const SizedBox(height: FremSpacing.gutterXs),
 
-        // Filter Intensity slider
         FremSlider(
           compact: true,
           label: l10n.filterIntensity,
@@ -217,40 +214,69 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
     EditConfig config,
     EditHistoryController ctrl,
   ) async {
-    final textCtrl = TextEditingController();
     final savedName = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Simpan Preset Kustom'),
-        content: TextField(
-          controller: textCtrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Contoh: Warm Studio',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(textCtrl.text),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
+      builder: (_) => const _SavePresetDialog(),
     );
-    textCtrl.dispose();
-    if (savedName != null && mounted) {
-      final preset = ref
-          .read(photoLibraryProvider.notifier)
-          .saveCustomPreset(savedName, config);
-      if (preset.customConfig != null) {
-        ctrl.preview(preset.customConfig!);
-      }
-      setState(() => _category = PresetCategory.custom);
+    if (savedName == null || !mounted) return;
+
+    final preset = ref
+        .read(photoLibraryProvider.notifier)
+        .saveCustomPreset(savedName, config);
+    if (preset.customConfig != null) {
+      ctrl.preview(preset.customConfig!);
     }
+    setState(() => _category = PresetCategory.custom);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Preset "${preset.name}" berhasil disimpan.')),
+      );
+    }
+  }
+}
+
+/// Owns its [TextEditingController] lifecycle so dispose happens strictly AFTER
+/// the dialog pop animation completes (fixes controller-used-after-dispose crash).
+class _SavePresetDialog extends StatefulWidget {
+  const _SavePresetDialog();
+
+  @override
+  State<_SavePresetDialog> createState() => _SavePresetDialogState();
+}
+
+class _SavePresetDialogState extends State<_SavePresetDialog> {
+  final TextEditingController _textCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _textCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Simpan Preset Kustom'),
+      content: TextField(
+        controller: _textCtrl,
+        autofocus: true,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (val) => Navigator.of(context).pop(val),
+        decoration: const InputDecoration(
+          hintText: 'Contoh: Warm Studio',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_textCtrl.text),
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
   }
 }
 

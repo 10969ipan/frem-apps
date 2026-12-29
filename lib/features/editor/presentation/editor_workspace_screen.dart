@@ -18,21 +18,30 @@ import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
+import '../../../core/widgets/frem_photo_thumb.dart';
 import '../background_removal/presentation/background_removal_panel.dart';
 import '../color_hsl/presentation/color_hsl_panel.dart';
 import '../lens_raw/presentation/lens_raw_panel.dart';
 import '../light_curve/presentation/light_curve_panel.dart';
 import '../masking/presentation/masking_panel.dart';
 import '../presets/presentation/presets_panel.dart';
+import '../retouch/presentation/retouch_panel.dart';
 import '../widgets/live_histogram_overlay.dart';
 
-enum EditorToolTab { light, color, masking, lens, presets }
+enum EditorToolTab { light, color, retouch, masking, lens, presets }
 
 /// Focused Edge-to-Edge Studio Editor (`workspace_editor_utama` & `workspace_editor_mode_terang`).
 class EditorWorkspaceScreen extends ConsumerStatefulWidget {
-  const EditorWorkspaceScreen({required this.photoId, super.key});
+  const EditorWorkspaceScreen({
+    required this.photoId,
+    this.initialTab,
+    this.autoLight = false,
+    super.key,
+  });
 
   final String photoId;
+  final String? initialTab;
+  final bool autoLight;
 
   @override
   ConsumerState<EditorWorkspaceScreen> createState() =>
@@ -40,7 +49,7 @@ class EditorWorkspaceScreen extends ConsumerStatefulWidget {
 }
 
 class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
-  EditorToolTab _activeTab = EditorToolTab.presets;
+  late EditorToolTab _activeTab;
   bool _showBackgroundRemoval = false;
   bool _showHistogram = true;
   bool _draggingHorizon = false;
@@ -59,6 +68,14 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   @override
   void initState() {
     super.initState();
+    _activeTab = switch (widget.initialTab) {
+      'light' => EditorToolTab.light,
+      'color' => EditorToolTab.color,
+      'retouch' => EditorToolTab.retouch,
+      'masking' => EditorToolTab.masking,
+      'lens' => EditorToolTab.lens,
+      _ => EditorToolTab.presets,
+    };
     WidgetsBinding.instance.addPostFrameCallback((_) => _initSession());
   }
 
@@ -78,16 +95,17 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     try {
       final proxy = await ref.read(photoProxyLoaderProvider).load(photo);
       if (!mounted) return;
-      final baseMatte = SubjectMaskEngine.computeBaseMatte(proxy.histogramRgba);
+      final baseMatte = SubjectMaskEngine.computeBaseMatte(proxy.maskProxyRgba);
       setState(() {
         _proxy = proxy;
         _baseSubjectMatte = baseMatte;
         _lastHistConfig = null;
       });
       await _rebuildMaskTexture(savedConfig.backgroundRemoval.brushStrokes);
-    } catch (_) {
-      // Safe fallback in isolated headless tests
-    }
+      if (widget.autoLight && mounted) {
+        _runAutoLight();
+      }
+    } catch (_) {}
   }
 
   Future<void> _rebuildMaskTexture(List<MaskBrushStroke> strokes) async {
@@ -179,7 +197,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     final photo = library.photoById(widget.photoId);
     if (photo == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.appName)),
+        appBar: AppBar(title: const FremLogo(height: 18)),
         body: Center(
           child: FilledButton(
             onPressed: () => context.go('/home'),
@@ -189,7 +207,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       );
     }
 
-    // Keep GPU subject mask synced on Undo/Redo/Reset
     final strokes = history.current.backgroundRemoval.brushStrokes;
     if (_baseSubjectMatte != null && strokes.length != _lastRenderedStrokeCount) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -197,7 +214,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       });
     }
 
-    // Recompute histogram only when config actually changed
     if (_proxy != null && _showHistogram && _lastHistConfig != history.current) {
       _cachedHistogram = HistogramAnalyzer.computeFromRgbaProxy(
         _proxy!.histogramRgba,
@@ -225,10 +241,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                l10n.appName,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              const FremLogo(height: 18),
               if (photo.isRaw) ...[
                 const SizedBox(width: 6),
                 Container(
@@ -313,7 +326,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         ),
         body: Column(
           children: [
-            // Central Matte Studio Stage + Aspect-Correct GPU Shader Canvas
             Expanded(
               child: Container(
                 color: scheme.surfaceContainerLowest,
@@ -331,7 +343,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                       brushSizeNormalized: _brushSize,
                       onBrushStroke: _handleBrushStroke,
                     ),
-                    // Top-left Brush Hint Banner when painting Pulihkan Area
                     if (brushPaintingActive)
                       Positioned(
                         top: 8,
@@ -371,7 +382,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           ),
                         ),
                       ),
-                    // Top-right Live RGB Histogram Overlay
                     if (_showHistogram)
                       Positioned(
                         top: 8,
@@ -382,7 +392,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           aperture: photo.aperture,
                         ),
                       ),
-                    // Bottom-right Before / After Pill (tap OR hold to compare)
                     Positioned(
                       bottom: 8,
                       right: 8,
@@ -467,66 +476,82 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                     ),
                     const SizedBox(height: FremSpacing.gutterSm),
                     Container(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 4,
+                        horizontal: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(FremRadius.xl),
                         border: Border.all(color: scheme.outlineVariant),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _ToolTabButton(
-                            icon: Icons.wb_sunny_outlined,
-                            label: l10n.tabLight,
-                            selected: _activeTab == EditorToolTab.light,
-                            onTap: () => setState(() {
-                              _showBackgroundRemoval = false;
-                              _brushModeActive = false;
-                              _activeTab = EditorToolTab.light;
-                            }),
-                          ),
-                          _ToolTabButton(
-                            icon: Icons.palette_outlined,
-                            label: l10n.tabColor,
-                            selected: _activeTab == EditorToolTab.color,
-                            onTap: () => setState(() {
-                              _showBackgroundRemoval = false;
-                              _brushModeActive = false;
-                              _activeTab = EditorToolTab.color;
-                            }),
-                          ),
-                          _ToolTabButton(
-                            icon: Icons.layers_outlined,
-                            label: l10n.tabMasking,
-                            selected: _activeTab == EditorToolTab.masking,
-                            onTap: () => setState(() {
-                              _showBackgroundRemoval = false;
-                              _brushModeActive = false;
-                              _activeTab = EditorToolTab.masking;
-                            }),
-                          ),
-                          _ToolTabButton(
-                            icon: Icons.camera_outlined,
-                            label: l10n.tabLens,
-                            selected: _activeTab == EditorToolTab.lens,
-                            onTap: () => setState(() {
-                              _showBackgroundRemoval = false;
-                              _brushModeActive = false;
-                              _activeTab = EditorToolTab.lens;
-                            }),
-                          ),
-                          _ToolTabButton(
-                            icon: Icons.style_outlined,
-                            label: l10n.tabPreset,
-                            selected: _activeTab == EditorToolTab.presets,
-                            onTap: () => setState(() {
-                              _showBackgroundRemoval = false;
-                              _brushModeActive = false;
-                              _activeTab = EditorToolTab.presets;
-                            }),
-                          ),
-                        ],
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _ToolTabButton(
+                              icon: Icons.wb_sunny_outlined,
+                              label: l10n.tabLight,
+                              selected: _activeTab == EditorToolTab.light,
+                              onTap: () => setState(() {
+                                _showBackgroundRemoval = false;
+                                _brushModeActive = false;
+                                _activeTab = EditorToolTab.light;
+                              }),
+                            ),
+                            _ToolTabButton(
+                              icon: Icons.palette_outlined,
+                              label: l10n.tabColor,
+                              selected: _activeTab == EditorToolTab.color,
+                              onTap: () => setState(() {
+                                _showBackgroundRemoval = false;
+                                _brushModeActive = false;
+                                _activeTab = EditorToolTab.color;
+                              }),
+                            ),
+                            _ToolTabButton(
+                              icon: Icons.face_retouching_natural_outlined,
+                              label: 'Poles',
+                              selected: _activeTab == EditorToolTab.retouch,
+                              onTap: () => setState(() {
+                                _showBackgroundRemoval = false;
+                                _brushModeActive = false;
+                                _activeTab = EditorToolTab.retouch;
+                              }),
+                            ),
+                            _ToolTabButton(
+                              icon: Icons.layers_outlined,
+                              label: l10n.tabMasking,
+                              selected: _activeTab == EditorToolTab.masking,
+                              onTap: () => setState(() {
+                                _showBackgroundRemoval = false;
+                                _brushModeActive = false;
+                                _activeTab = EditorToolTab.masking;
+                              }),
+                            ),
+                            _ToolTabButton(
+                              icon: Icons.camera_outlined,
+                              label: l10n.tabLens,
+                              selected: _activeTab == EditorToolTab.lens,
+                              onTap: () => setState(() {
+                                _showBackgroundRemoval = false;
+                                _brushModeActive = false;
+                                _activeTab = EditorToolTab.lens;
+                              }),
+                            ),
+                            _ToolTabButton(
+                              icon: Icons.style_outlined,
+                              label: l10n.tabPreset,
+                              selected: _activeTab == EditorToolTab.presets,
+                              onTap: () => setState(() {
+                                _showBackgroundRemoval = false;
+                                _brushModeActive = false;
+                                _activeTab = EditorToolTab.presets;
+                              }),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -560,6 +585,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     return switch (_activeTab) {
       EditorToolTab.light => LightCurvePanel(onAutoLight: _runAutoLight),
       EditorToolTab.color => const ColorHslPanel(),
+      EditorToolTab.retouch => const RetouchPanel(),
       EditorToolTab.masking => MaskingPanel(
           onOpenBackgroundRemoval: () => setState(() {
             _showBackgroundRemoval = true;
@@ -609,7 +635,7 @@ class _ToolTabButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(FremRadius.lg),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

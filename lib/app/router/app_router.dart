@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,9 +14,15 @@ import '../../features/home/presentation/home_screen.dart';
 import '../../features/onboarding/presentation/language_selection_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/tools/presentation/collage_screen.dart';
+import '../../features/tools/presentation/object_removal_screen.dart';
+import '../../features/tools/presentation/preset_manager_screen.dart';
+
+final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'frem_root');
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
+    navigatorKey: _rootNavigatorKey,
     initialLocation: '/splash',
     routes: [
       GoRoute(
@@ -71,24 +78,47 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
         path: '/editor/:photoId',
         builder: (context, state) => EditorWorkspaceScreen(
           photoId: state.pathParameters['photoId'] ?? 'unknown',
+          initialTab: state.uri.queryParameters['tab'],
+          autoLight: state.uri.queryParameters['autoLight'] == '1',
         ),
       ),
       GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/tools/collage',
+        builder: (context, state) => const CollageScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/tools/presets',
+        builder: (context, state) => const PresetManagerScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/tools/object-removal',
+        builder: (context, state) => ObjectRemovalScreen(
+          initialPhotoId: state.uri.queryParameters['photoId'],
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
         path: '/export/:photoId',
         builder: (context, state) => ExportOptionsScreen(
           photoId: state.pathParameters['photoId'] ?? 'unknown',
         ),
       ),
       GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
         path: '/export/:photoId/progress',
         builder: (context, state) => ExportProgressScreen(
           photoId: state.pathParameters['photoId'] ?? 'unknown',
         ),
       ),
       GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
         path: '/export/:photoId/done',
         builder: (context, state) => ExportDoneScreen(
           photoId: state.pathParameters['photoId'] ?? 'unknown',

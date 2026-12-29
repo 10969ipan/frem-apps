@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:photo_manager/photo_manager.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
-import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
-import '../../../core/widgets/device_asset_thumb.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -24,27 +21,51 @@ class HomeScreen extends ConsumerWidget {
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
 
-  Future<void> _openDeviceAsset(
+  Future<PhotoAsset?> _pickOrUseLatest(
     BuildContext context,
-    WidgetRef ref,
-    AssetEntity entity,
-  ) async {
-    final resolved =
-        await ref.read(deviceGalleryProvider.notifier).resolveToPhotoAsset(entity);
-    if (resolved == null || !context.mounted) return;
-    final registered =
-        ref.read(photoLibraryProvider.notifier).registerDevicePhoto(resolved);
-    if (context.mounted) {
-      context.push('/editor/${registered.id}');
+    WidgetRef ref, {
+    bool alwaysPick = false,
+  }) async {
+    final library = ref.read(photoLibraryProvider);
+    if (!alwaysPick && library.photos.isNotEmpty) {
+      final choice = await showModalBottomSheet<String>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.history_rounded),
+                title: const Text('Gunakan Foto Terakhir'),
+                subtitle: Text(library.photos.first.fileName),
+                onTap: () => Navigator.of(ctx).pop('latest'),
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.add_photo_alternate_outlined),
+                title: const Text('Pilih Foto Baru dari Perangkat'),
+                onTap: () => Navigator.of(ctx).pop('pick'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (choice == 'latest') return library.photos.first;
+      if (choice != 'pick') return null;
     }
+    return ref.read(photoLibraryProvider.notifier).importFromGallery();
   }
 
-  Future<void> _pickPhoto(BuildContext context, WidgetRef ref) async {
-    final imported =
-        await ref.read(photoLibraryProvider.notifier).importFromGallery();
-    if (imported != null && context.mounted) {
-      context.push('/editor/${imported.id}');
-    }
+  Future<void> _openToolOnPhoto(
+    BuildContext context,
+    WidgetRef ref, {
+    required String tab,
+    bool autoLight = false,
+  }) async {
+    final asset = await _pickOrUseLatest(context, ref);
+    if (asset == null || !context.mounted) return;
+    final query = autoLight ? '?tab=$tab&autoLight=1' : '?tab=$tab';
+    context.push('/editor/${asset.id}$query');
   }
 
   @override
@@ -52,230 +73,226 @@ class HomeScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
-    final deviceGallery = ref.watch(deviceGalleryProvider);
     final featured = library.photos.firstOrNull;
+
+    final studioFeatures = [
+      (
+        title: 'Kolase',
+        subtitle: 'Gabung 2–4 foto',
+        icon: Icons.grid_view_rounded,
+        onTap: () => context.push('/tools/collage'),
+      ),
+      (
+        title: 'Cahaya Otomatis',
+        subtitle: 'Koreksi EV & nada',
+        icon: Icons.auto_fix_high_rounded,
+        onTap: () => _openToolOnPhoto(
+          context,
+          ref,
+          tab: 'light',
+          autoLight: true,
+        ),
+      ),
+      (
+        title: 'Setel Warna',
+        subtitle: 'HSL & temperatur',
+        icon: Icons.palette_outlined,
+        onTap: () => _openToolOnPhoto(context, ref, tab: 'color'),
+      ),
+      (
+        title: 'Poles Wajah',
+        subtitle: 'Haluskan & cerahkan',
+        icon: Icons.face_retouching_natural_outlined,
+        onTap: () => _openToolOnPhoto(context, ref, tab: 'retouch'),
+      ),
+      (
+        title: 'Kelola Preset',
+        subtitle: '${library.allPresets.length} preset siap',
+        icon: Icons.style_outlined,
+        onTap: () => context.push('/tools/presets'),
+      ),
+      (
+        title: 'Hapus Objek',
+        subtitle: 'Kuas bersih otomatis',
+        icon: Icons.cleaning_services_outlined,
+        onTap: () => context.push('/tools/object-removal'),
+      ),
+    ];
 
     return Scaffold(
       appBar: AppBar(
         titleSpacing: FremSpacing.pageMargin,
-        title: const FremWordmark(fontSize: 22),
+        title: const FremLogo(height: 22),
         actions: [
           IconButton(
             tooltip: 'Import Foto',
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 22),
-            onPressed: () => _pickPhoto(context, ref),
+            onPressed: () async {
+              final imported = await ref
+                  .read(photoLibraryProvider.notifier)
+                  .importFromGallery();
+              if (imported != null && context.mounted) {
+                context.push('/editor/${imported.id}');
+              }
+            },
           ),
           const SizedBox(width: 4),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () => ref.read(deviceGalleryProvider.notifier).loadInitial(),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
-            FremSpacing.pageMargin,
-            FremSpacing.gutterSm,
-            FremSpacing.pageMargin,
-            FremSpacing.gutterLg,
-          ),
-          children: [
-            // Section 1: Recent Edit Hero (Empty State by default)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  l10n.recentEdits,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                if (featured != null)
-                  Text(
-                    _formatDate(featured.updatedAt),
-                    style: FremTypography.mono(
-                      fontSize: 11,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: FremSpacing.gutterSm),
-            if (featured != null)
-              _HeroRecentCard(
-                photo: featured,
-                config: library.configFor(featured.id),
-                dateText: _formatDate(featured.updatedAt),
-                editLabel: l10n.navEdit,
-                onOpenEditor: () => context.push('/editor/${featured.id}'),
-              )
-            else
-              _EmptyHeroCard(onPickPhoto: () => _pickPhoto(context, ref)),
-
-            const SizedBox(height: FremSpacing.gutterLg),
-
-            // Section 2: Real Latest Photos from Device Gallery
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  l10n.recentGalleryPhotos,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                GestureDetector(
-                  onTap: () => context.go('/gallery'),
-                  child: Text(
-                    l10n.viewAll,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: scheme.primary,
-                        ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: FremSpacing.gutterSm),
-            _buildDeviceGallerySection(context, ref, deviceGallery),
-          ],
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          FremSpacing.pageMargin,
+          FremSpacing.gutterSm,
+          FremSpacing.pageMargin,
+          FremSpacing.gutterLg,
         ),
+        children: [
+          // Section 1: Recent Edit Hero (empty default state)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                l10n.recentEdits,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              if (featured != null)
+                Text(
+                  _formatDate(featured.updatedAt),
+                  style: FremTypography.mono(
+                    fontSize: 11,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: FremSpacing.gutterSm),
+          if (featured != null)
+            _HeroRecentCard(
+              photo: featured,
+              config: library.configFor(featured.id),
+              dateText: _formatDate(featured.updatedAt),
+              editLabel: l10n.navEdit,
+              onOpenEditor: () => context.push('/editor/${featured.id}'),
+            )
+          else
+            _EmptyHeroCard(
+              onPickPhoto: () async {
+                final imported = await ref
+                    .read(photoLibraryProvider.notifier)
+                    .importFromGallery();
+                if (imported != null && context.mounted) {
+                  context.push('/editor/${imported.id}');
+                }
+              },
+            ),
+
+          const SizedBox(height: FremSpacing.gutterLg),
+
+          // Section 2: Studio Quick Features (6 tools)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Fitur Studio',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              Text(
+                '6 Alat',
+                style: FremTypography.mono(
+                  fontSize: 11,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: FremSpacing.gutterSm),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: FremSpacing.gutterSm,
+              crossAxisSpacing: FremSpacing.gutterSm,
+              childAspectRatio: 1.55,
+            ),
+            itemCount: studioFeatures.length,
+            itemBuilder: (context, index) {
+              final f = studioFeatures[index];
+              return _StudioFeatureCard(
+                icon: f.icon,
+                title: f.title,
+                subtitle: f.subtitle,
+                onTap: f.onTap,
+              );
+            },
+          ),
+        ],
       ),
     );
   }
+}
 
-  Widget _buildDeviceGallerySection(
-    BuildContext context,
-    WidgetRef ref,
-    DeviceGalleryState gallery,
-  ) {
+class _StudioFeatureCard extends StatelessWidget {
+  const _StudioFeatureCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-
-    if (gallery.status == GalleryAccessStatus.loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 32),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
-    }
-
-    if (gallery.status == GalleryAccessStatus.denied) {
-      return Container(
-        padding: const EdgeInsets.all(FremSpacing.gutterMd),
+    return InkWell(
+      borderRadius: BorderRadius.circular(FremRadius.lg),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(FremSpacing.gutterSm + 2),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(FremRadius.lg),
           border: Border.all(color: scheme.outlineVariant),
         ),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(
-              Icons.photo_library_outlined,
-              size: 28,
-              color: scheme.onSurfaceVariant,
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(FremRadius.base),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Icon(icon, size: 18, color: scheme.primary),
             ),
-            const SizedBox(height: FremSpacing.gutterXs),
-            Text(
-              'Izinkan akses galeri untuk menampilkan foto terbaru di perangkat Anda.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: FremSpacing.gutterSm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                FilledButton(
-                  onPressed: () =>
-                      ref.read(deviceGalleryProvider.notifier).loadInitial(),
-                  child: const Text('Beri Izin Galeri'),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: () => ref
-                      .read(deviceGalleryProvider.notifier)
-                      .openAppSettings(),
-                  child: const Text('Pengaturan'),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
           ],
         ),
-      );
-    }
-
-    if (gallery.assets.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(FremSpacing.gutterLg),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(FremRadius.lg),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Column(
-          children: [
-            Icon(
-              Icons.collections_outlined,
-              size: 28,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: FremSpacing.gutterXs),
-            Text(
-              'Belum ada foto ditemukan di galeri perangkat.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-      );
-    }
-
-    final previewItems = gallery.assets.take(6).toList();
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: FremSpacing.gutterSm,
-        crossAxisSpacing: FremSpacing.gutterSm,
-        childAspectRatio: 0.80,
       ),
-      itemCount: previewItems.length,
-      itemBuilder: (context, index) {
-        final entity = previewItems[index];
-        final title = (entity.title ?? 'Foto').replaceAll(RegExp(r'\.[^.]+$'), '');
-        return GestureDetector(
-          onTap: () => _openDeviceAsset(context, ref, entity),
-          child: Container(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(FremRadius.md),
-              border: Border.all(color: scheme.outlineVariant),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: DeviceAssetThumb(entity: entity, thumbSize: 320)),
-                Padding(
-                  padding: const EdgeInsets.all(FremSpacing.gutterXs + 2),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _formatDate(entity.createDateTime),
-                        style: FremTypography.mono(
-                          fontSize: 10,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }
@@ -321,7 +338,7 @@ class _EmptyHeroCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Pilih foto dari galeri perangkat atau ketuk salah satu foto terbaru di bawah untuk mulai mengedit.',
+            'Pilih foto dari perangkat atau gunakan salah satu fitur studio di bawah untuk memulai.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
