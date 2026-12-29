@@ -18,6 +18,7 @@ import '../../../core/services/photo_library_provider.dart';
 import '../../../core/services/share_service.dart';
 import '../../../core/widgets/copied_preset_banner.dart';
 import '../../../core/widgets/device_asset_thumb.dart';
+import '../../../core/widgets/frem_floating_action_dock.dart';
 import '../../../core/widgets/frem_justified_photo_grid.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 import '../../../core/widgets/preset_details_sheet.dart';
@@ -369,13 +370,17 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                 const SizedBox(width: 4),
               ],
             ),
-      body: Column(
+      body: Stack(
         children: [
-          if (_busyBatch) const LinearProgressIndicator(minHeight: 2),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: FremSpacing.gutterLg),
-              children: [
+          Column(
+            children: [
+              if (_busyBatch) const LinearProgressIndicator(minHeight: 2),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.only(
+                    bottom: _selecting ? 96 : FremSpacing.gutterLg,
+                  ),
+                  children: [
                 const CopiedPresetBanner(),
 
                 // Section 1: Recent Edits (up to 10 in Justified Grid + Hold-to-Select)
@@ -951,112 +956,58 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
               ],
             ),
           ),
+            ],
+          ),
 
-          // Bottom Hold-to-Select Action Bar (identical capabilities to Gallery -> Edit)
+          // Floating Capsule Action Dock during Hold-to-Select
           if (_selecting)
-            Container(
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLow,
-                border: Border(top: BorderSide(color: scheme.outlineVariant)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 8,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FremFloatingActionDock(
+                actions: [
+                  FremDockActionItem(
+                    icon: Icons.share_outlined,
+                    label: l10n.trShare,
+                    onTap: () => _shareSelected(recentEdits),
                   ),
-                  child: Row(
-                    children: [
-                      _HubSelectionAction(
-                        icon: Icons.share_outlined,
-                        label: l10n.trShare,
-                        onTap: () => _shareSelected(recentEdits),
-                      ),
-                      _HubSelectionAction(
-                        icon: Icons.download_outlined,
-                        label: l10n.trSave,
-                        onTap: () => _saveSelectedToGallery(recentEdits),
-                      ),
-                      _HubSelectionAction(
-                        icon: Icons.grid_view_outlined,
-                        label: l10n.trToolCollage,
-                        onTap: () => _openCollageSelected(recentEdits),
-                      ),
-                      _HubSelectionAction(
-                        icon: Icons.copy_rounded,
-                        label: l10n.trCopy,
-                        onTap: () => _copyFromSelected(recentEdits),
-                      ),
-                      _HubSelectionAction(
-                        icon: Icons.tune_rounded,
-                        label: l10n.trPasteEdits,
-                        highlighted: library.hasCopiedPreset,
-                        onTap: _pasteToSelected,
-                      ),
-                      _HubSelectionAction(
-                        icon: Icons.info_outline_rounded,
-                        label: l10n.trInfo,
-                        onTap: () => _showSelectedInfo(recentEdits),
-                      ),
-                      _HubSelectionAction(
-                        icon: Icons.delete_outline_rounded,
-                        label: l10n.trDelete,
-                        destructive: true,
-                        onTap: _confirmDeleteSelected,
-                      ),
-                    ],
+                  FremDockActionItem(
+                    icon: Icons.download_outlined,
+                    label: l10n.trSave,
+                    onTap: () => _saveSelectedToGallery(recentEdits),
                   ),
-                ),
+                  FremDockActionItem(
+                    icon: Icons.grid_view_outlined,
+                    label: l10n.trToolCollage,
+                    onTap: () => _openCollageSelected(recentEdits),
+                  ),
+                  FremDockActionItem(
+                    icon: Icons.copy_rounded,
+                    label: l10n.trCopy,
+                    onTap: () => _copyFromSelected(recentEdits),
+                  ),
+                  FremDockActionItem(
+                    icon: Icons.tune_rounded,
+                    label: l10n.trPasteEdits,
+                    highlighted: library.hasCopiedPreset,
+                    onTap: _pasteToSelected,
+                  ),
+                  FremDockActionItem(
+                    icon: Icons.info_outline_rounded,
+                    label: l10n.trInfo,
+                    onTap: () => _showSelectedInfo(recentEdits),
+                  ),
+                  FremDockActionItem(
+                    icon: Icons.delete_outline_rounded,
+                    label: l10n.trDelete,
+                    destructive: true,
+                    onTap: _confirmDeleteSelected,
+                  ),
+                ],
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _HubSelectionAction extends StatelessWidget {
-  const _HubSelectionAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.highlighted = false,
-    this.destructive = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool highlighted;
-  final bool destructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = destructive
-        ? scheme.error
-        : (highlighted ? const Color(0xFF1D6FE2) : scheme.onSurface);
-    return InkWell(
-      borderRadius: BorderRadius.circular(FremRadius.md),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
-                    color: color,
-                  ),
-            ),
-          ],
-        ),
       ),
     );
   }

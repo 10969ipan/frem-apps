@@ -16,6 +16,7 @@ import '../../../core/services/photo_library_provider.dart';
 import '../../../core/services/share_service.dart';
 import '../../../core/widgets/copied_preset_banner.dart';
 import '../../../core/widgets/device_asset_thumb.dart';
+import '../../../core/widgets/frem_floating_action_dock.dart';
 import '../../../core/widgets/frem_justified_photo_grid.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 import '../../editor/presentation/editor_workspace_screen.dart';
@@ -1337,26 +1338,38 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               ),
             ),
 
-          // Main Gallery Content
+          // Main Gallery Content + Floating Selection Dock
           Expanded(
-            child: _tab == _GalleryTab.device
-                ? _buildDeviceBody(context, deviceGallery, filteredDevice)
-                : _buildSavedBody(context, l10n, library, filteredSaved),
+            child: Stack(
+              children: [
+                _tab == _GalleryTab.device
+                    ? _buildDeviceBody(context, deviceGallery, filteredDevice)
+                    : _buildSavedBody(context, l10n, library, filteredSaved),
+                if (_selectingDevice && _selectedDeviceIds.isNotEmpty)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: _buildDeviceSelectionBottomBar(
+                      context,
+                      filteredDevice,
+                      library.hasCopiedPreset,
+                    ),
+                  ),
+                if (_selectingSaved && _selectedSavedIds.isNotEmpty)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: _buildSavedSelectionBottomBar(
+                      context,
+                      filteredSaved,
+                      library.hasCopiedPreset,
+                    ),
+                  ),
+              ],
+            ),
           ),
-
-          // Bottom Action Bars during Hold-to-Select (matching Reference Images 3 & 4!)
-          if (_selectingDevice && _selectedDeviceIds.isNotEmpty)
-            _buildDeviceSelectionBottomBar(
-              context,
-              filteredDevice,
-              library.hasCopiedPreset,
-            ),
-          if (_selectingSaved && _selectedSavedIds.isNotEmpty)
-            _buildSavedSelectionBottomBar(
-              context,
-              filteredSaved,
-              library.hasCopiedPreset,
-            ),
         ],
       ),
     );
@@ -1481,129 +1494,105 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     );
   }
 
-  /// Bottom action bar for Device Gallery Hold-to-Select (Reference Image 4 + Paste Preset!)
+  /// Floating capsule action dock for Device Gallery Hold-to-Select
   Widget _buildDeviceSelectionBottomBar(
     BuildContext context,
     List<AssetEntity> filteredDevice,
     bool hasCopiedPreset,
   ) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        border: Border(top: BorderSide(color: scheme.outlineVariant)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _SelectionActionBtn(
-              icon: Icons.move_to_inbox_rounded,
-              label: l10n.trImport,
-              onTap: () => _importSelectedDevicePhotos(filteredDevice),
-            ),
-            _SelectionActionBtn(
-              icon: Icons.tune_rounded,
-              label: l10n.trPastePreset,
-              highlighted: hasCopiedPreset,
-              onTap: () => _importSelectedDevicePhotos(
-                filteredDevice,
-                applyCopiedPreset: true,
-              ),
-            ),
-            _SelectionActionBtn(
-              icon: Icons.grid_view_outlined,
-              label: l10n.trToolCollage,
-              onTap: () => _openCollageFromDeviceSelection(filteredDevice),
-            ),
-            _SelectionActionBtn(
-              icon: Icons.share_outlined,
-              label: l10n.share,
-              onTap: () => _shareSelectedDevicePhotos(filteredDevice),
-            ),
-          ],
+    return FremFloatingActionDock(
+      actions: [
+        FremDockActionItem(
+          icon: Icons.move_to_inbox_rounded,
+          label: l10n.trImport,
+          onTap: () => _importSelectedDevicePhotos(filteredDevice),
         ),
-      ),
+        FremDockActionItem(
+          icon: Icons.tune_rounded,
+          label: l10n.trPastePreset,
+          highlighted: hasCopiedPreset,
+          onTap: () => _importSelectedDevicePhotos(
+            filteredDevice,
+            applyCopiedPreset: true,
+          ),
+        ),
+        FremDockActionItem(
+          icon: Icons.grid_view_outlined,
+          label: l10n.trToolCollage,
+          onTap: () => _openCollageFromDeviceSelection(filteredDevice),
+        ),
+        FremDockActionItem(
+          icon: Icons.share_outlined,
+          label: l10n.share,
+          onTap: () => _shareSelectedDevicePhotos(filteredDevice),
+        ),
+      ],
     );
   }
 
-  /// Bottom action bar for Edited/Studio Hold-to-Select (Reference Image 3!)
+  /// Floating capsule action dock for Edited/Studio Hold-to-Select
   Widget _buildSavedSelectionBottomBar(
     BuildContext context,
     List<PhotoAsset> filteredSaved,
     bool hasCopiedPreset,
   ) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        border: Border(top: BorderSide(color: scheme.outlineVariant)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _SelectionActionBtn(
-              icon: Icons.share_outlined,
-              label: l10n.share,
-              onTap: () {
-                final targets = filteredSaved
-                    .where((p) => _selectedSavedIds.contains(p.id))
-                    .toList();
-                _batchSavePhotosToGallery(targets, shareAfter: true);
-              },
-            ),
-            _SelectionActionBtn(
-              icon: Icons.download_done_rounded,
-              label: l10n.trSave,
-              onTap: () {
-                final targets = filteredSaved
-                    .where((p) => _selectedSavedIds.contains(p.id))
-                    .toList();
-                _batchSavePhotosToGallery(targets);
-              },
-            ),
-            _SelectionActionBtn(
-              icon: Icons.grid_view_outlined,
-              label: l10n.trToolCollage,
-              onTap: () {
-                final paths = filteredSaved
-                    .where((p) => _selectedSavedIds.contains(p.id))
-                    .take(4)
-                    .map((p) => p.filePath)
-                    .toList();
-                setState(_exitSelection);
-                if (paths.isNotEmpty) {
-                  context.push('/tools/collage', extra: paths);
-                }
-              },
-            ),
-            _SelectionActionBtn(
-              icon: Icons.tune_rounded,
-              label: l10n.trPasteEdits,
-              highlighted: hasCopiedPreset,
-              onTap: () => _pastePresetToSelectedSavedPhotos(filteredSaved),
-            ),
-            _SelectionActionBtn(
-              icon: Icons.info_outline_rounded,
-              label: l10n.trInfo,
-              onTap: () => _showSelectedSavedInfo(filteredSaved),
-            ),
-            _SelectionActionBtn(
-              icon: Icons.delete_outline_rounded,
-              label: l10n.trDelete,
-              danger: true,
-              onTap: _confirmDeleteSelectedSavedPhotos,
-            ),
-          ],
+    return FremFloatingActionDock(
+      actions: [
+        FremDockActionItem(
+          icon: Icons.share_outlined,
+          label: l10n.share,
+          onTap: () {
+            final targets = filteredSaved
+                .where((p) => _selectedSavedIds.contains(p.id))
+                .toList();
+            _batchSavePhotosToGallery(targets, shareAfter: true);
+          },
         ),
-      ),
+        FremDockActionItem(
+          icon: Icons.download_done_rounded,
+          label: l10n.trSave,
+          onTap: () {
+            final targets = filteredSaved
+                .where((p) => _selectedSavedIds.contains(p.id))
+                .toList();
+            _batchSavePhotosToGallery(targets);
+          },
+        ),
+        FremDockActionItem(
+          icon: Icons.grid_view_outlined,
+          label: l10n.trToolCollage,
+          onTap: () {
+            final paths = filteredSaved
+                .where((p) => _selectedSavedIds.contains(p.id))
+                .take(4)
+                .map((p) => p.filePath)
+                .toList();
+            setState(_exitSelection);
+            if (paths.isNotEmpty) {
+              context.push('/tools/collage', extra: paths);
+            }
+          },
+        ),
+        FremDockActionItem(
+          icon: Icons.tune_rounded,
+          label: l10n.trPasteEdits,
+          highlighted: hasCopiedPreset,
+          onTap: () => _pastePresetToSelectedSavedPhotos(filteredSaved),
+        ),
+        FremDockActionItem(
+          icon: Icons.info_outline_rounded,
+          label: l10n.trInfo,
+          onTap: () => _showSelectedSavedInfo(filteredSaved),
+        ),
+        FremDockActionItem(
+          icon: Icons.delete_outline_rounded,
+          label: l10n.trDelete,
+          destructive: true,
+          onTap: _confirmDeleteSelectedSavedPhotos,
+        ),
+      ],
     );
   }
 
@@ -2360,53 +2349,6 @@ class _NumberSelectionBadge extends StatelessWidget {
               ),
             )
           : null,
-    );
-  }
-}
-
-class _SelectionActionBtn extends StatelessWidget {
-  const _SelectionActionBtn({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.highlighted = false,
-    this.danger = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool highlighted;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = danger
-        ? scheme.error
-        : (highlighted ? const Color(0xFF3B82F6) : scheme.onSurface);
-    return InkWell(
-      borderRadius: BorderRadius.circular(FremRadius.md),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 21, color: color),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
-                    color: color,
-                  ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

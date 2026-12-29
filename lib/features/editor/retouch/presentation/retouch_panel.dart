@@ -56,77 +56,57 @@ class _RetouchPanelState extends ConsumerState<RetouchPanel> {
             ),
           ],
         ),
-        const SizedBox(height: FremSpacing.gutterXs),
-        Row(
-          children: [
-            Expanded(
-              child: FremSlider(
-                compact: true,
-                label: l10n.trSkinSmooth,
-                valueText: '${(r.skinSmooth * 100).round()}%',
-                value: r.skinSmooth,
-                min: 0.0,
-                max: 1.0,
-                onChangeStart: (_) => beginDrag(),
-                onChangeEnd: (_) => endDrag(),
-                onChanged: (v) => ctrl.preview(
-                  config.copyWith(retouch: r.copyWith(skinSmooth: v)),
-                ),
-              ),
-            ),
-            const SizedBox(width: FremSpacing.gutterSm),
-            Expanded(
-              child: FremSlider(
-                compact: true,
-                label: l10n.trFaceBrighten,
-                valueText: '${(r.faceBrighten * 100).round()}%',
-                value: r.faceBrighten,
-                min: 0.0,
-                max: 1.0,
-                onChangeStart: (_) => beginDrag(),
-                onChangeEnd: (_) => endDrag(),
-                onChanged: (v) => ctrl.preview(
-                  config.copyWith(retouch: r.copyWith(faceBrighten: v)),
-                ),
-              ),
-            ),
-          ],
+        const SizedBox(height: FremSpacing.gutterSm),
+        FremSlider(
+          label: l10n.trSkinSmooth,
+          valueText: '${(r.skinSmooth * 100).round()}%',
+          value: r.skinSmooth,
+          min: 0.0,
+          max: 1.0,
+          onChangeStart: (_) => beginDrag(),
+          onChangeEnd: (_) => endDrag(),
+          onChanged: (v) => ctrl.preview(
+            config.copyWith(retouch: r.copyWith(skinSmooth: v)),
+          ),
         ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Expanded(
-              child: FremSlider(
-                compact: true,
-                label: l10n.trWarmGlow,
-                valueText: '${(r.warmGlow * 100).round()}%',
-                value: r.warmGlow,
-                min: 0.0,
-                max: 1.0,
-                onChangeStart: (_) => beginDrag(),
-                onChangeEnd: (_) => endDrag(),
-                onChanged: (v) => ctrl.preview(
-                  config.copyWith(retouch: r.copyWith(warmGlow: v)),
-                ),
-              ),
-            ),
-            const SizedBox(width: FremSpacing.gutterSm),
-            Expanded(
-              child: FremSlider(
-                compact: true,
-                label: l10n.trSoftenShadows,
-                valueText: '${(r.softenShadows * 100).round()}%',
-                value: r.softenShadows,
-                min: 0.0,
-                max: 1.0,
-                onChangeStart: (_) => beginDrag(),
-                onChangeEnd: (_) => endDrag(),
-                onChanged: (v) => ctrl.preview(
-                  config.copyWith(retouch: r.copyWith(softenShadows: v)),
-                ),
-              ),
-            ),
-          ],
+        const SizedBox(height: 8),
+        FremSlider(
+          label: l10n.trFaceBrighten,
+          valueText: '${(r.faceBrighten * 100).round()}%',
+          value: r.faceBrighten,
+          min: 0.0,
+          max: 1.0,
+          onChangeStart: (_) => beginDrag(),
+          onChangeEnd: (_) => endDrag(),
+          onChanged: (v) => ctrl.preview(
+            config.copyWith(retouch: r.copyWith(faceBrighten: v)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FremSlider(
+          label: l10n.trWarmGlow,
+          valueText: '${(r.warmGlow * 100).round()}%',
+          value: r.warmGlow,
+          min: 0.0,
+          max: 1.0,
+          onChangeStart: (_) => beginDrag(),
+          onChangeEnd: (_) => endDrag(),
+          onChanged: (v) => ctrl.preview(
+            config.copyWith(retouch: r.copyWith(warmGlow: v)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FremSlider(
+          label: l10n.trSoftenShadows,
+          valueText: '${(r.softenShadows * 100).round()}%',
+          value: r.softenShadows,
+          min: 0.0,
+          max: 1.0,
+          onChangeStart: (_) => beginDrag(),
+          onChangeEnd: (_) => endDrag(),
+          onChanged: (v) => ctrl.preview(
+            config.copyWith(retouch: r.copyWith(softenShadows: v)),
+          ),
         ),
       ],
     );

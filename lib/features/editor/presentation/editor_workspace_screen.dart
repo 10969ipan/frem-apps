@@ -24,7 +24,6 @@ import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/services/share_service.dart';
 import '../../../core/widgets/device_asset_thumb.dart';
-import '../../../core/widgets/frame_sticker_overlay.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 import '../background_removal/presentation/background_removal_panel.dart';
 import '../color_hsl/presentation/color_hsl_panel.dart';
@@ -32,7 +31,6 @@ import '../crop/presentation/crop_overlay.dart';
 import '../crop/presentation/crop_panel.dart';
 import '../detail/presentation/detail_panel.dart';
 import '../effects/presentation/effects_panel.dart';
-import '../frame_sticker/presentation/frame_sticker_panel.dart';
 import '../lens_raw/presentation/lens_raw_panel.dart';
 import '../light_curve/presentation/light_curve_panel.dart';
 import '../masking/presentation/masking_panel.dart';
@@ -47,7 +45,6 @@ enum EditorToolTab {
   detail,
   crop,
   retouch,
-  frameSticker,
   masking,
   lens,
   presets,
@@ -113,8 +110,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   bool _showBackgroundRemoval = false;
   bool _showHistogram = true;
   bool _draggingHorizon = false;
-  bool _draggingSticker = false;
-  String? _selectedStickerId;
   late EditorGridMode _gridMode;
   bool _brushModeActive = false;
   bool _brushRestoreMode = true;
@@ -131,7 +126,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
   EditConfig? _lastHistConfig;
   EditConfig? _cropDragStart;
-  EditConfig? _stickerDragStart;
   HistogramData _cachedHistogram = HistogramData.empty;
 
   @override
@@ -145,7 +139,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       'detail' => EditorToolTab.detail,
       'crop' => EditorToolTab.crop,
       'retouch' => EditorToolTab.retouch,
-      'frame' || 'frameSticker' => EditorToolTab.frameSticker,
       'masking' => EditorToolTab.masking,
       'lens' => EditorToolTab.lens,
       _ => EditorToolTab.presets,
@@ -242,8 +235,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       _cachedHistogram = HistogramData.empty;
       _showBackgroundRemoval = false;
       _brushModeActive = false;
-      _selectedStickerId = null;
-      _draggingSticker = false;
     });
     oldMask?.dispose();
 
@@ -551,7 +542,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         }
 
       case _EditorMoreAction.resetEdits:
-        setState(() => _selectedStickerId = null);
         historyCtrl.update(
           const EditConfig(
             preset: PresetAdjustment(presetId: 'natural', intensity: 1.0),
@@ -673,8 +663,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     final canSwipePhotos = _slots.length > 1 &&
         _activeTab != EditorToolTab.crop &&
         !brushPaintingActive &&
-        !_draggingHorizon &&
-        !_draggingSticker;
+        !_draggingHorizon;
 
     return PopScope(
       onPopInvokedWithResult: (_, _) => _syncToLibrary(onlyIfModified: true),
@@ -842,81 +831,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                         final isActive = index == _currentIndex;
 
                         if (isActive && _proxy?.previewImage != null) {
-                          Widget? canvasOverlay;
-                          if (_activeTab == EditorToolTab.crop) {
-                            canvasOverlay = CropOverlay(
-                              crop: history.current.crop,
-                              imageAspect: (() {
-                                final img = _proxy!.previewImage;
-                                final odd =
-                                    (history.current.crop.quarterTurns % 2) ==
-                                        1;
-                                final w = odd ? img.height : img.width;
-                                final h = odd ? img.width : img.height;
-                                return w / (h > 0 ? h : 1);
-                              })(),
-                              onDragStart: () =>
-                                  _cropDragStart = history.current,
-                              onDragEnd: () {
-                                if (_cropDragStart != null) {
-                                  historyCtrl
-                                      .pushUndoSnapshot(_cropDragStart!);
-                                  _cropDragStart = null;
-                                }
-                              },
-                              onChanged: (nextCrop) => historyCtrl.preview(
-                                history.current.copyWith(crop: nextCrop),
-                              ),
-                            );
-                          } else if (!history.current.showOriginal &&
-                              history.current.frameSticker.isActive) {
-                            canvasOverlay = FrameStickerOverlay(
-                              adjustment: history.current.frameSticker,
-                              interactive:
-                                  _activeTab == EditorToolTab.frameSticker,
-                              selectedStickerId: _selectedStickerId,
-                              onSelectSticker: (id) =>
-                                  setState(() => _selectedStickerId = id),
-                              onDragStart: () {
-                                _stickerDragStart = history.current;
-                                setState(() => _draggingSticker = true);
-                              },
-                              onDragEnd: () {
-                                if (_stickerDragStart != null) {
-                                  historyCtrl
-                                      .pushUndoSnapshot(_stickerDragStart!);
-                                  _stickerDragStart = null;
-                                }
-                                setState(() => _draggingSticker = false);
-                              },
-                              onUpdateSticker: (updated) {
-                                final fs = history.current.frameSticker;
-                                final list = fs.stickers
-                                    .map((s) => s.id == updated.id ? updated : s)
-                                    .toList();
-                                historyCtrl.preview(
-                                  history.current.copyWith(
-                                    frameSticker: fs.copyWith(stickers: list),
-                                  ),
-                                );
-                              },
-                              onDeleteSticker: (id) {
-                                final fs = history.current.frameSticker;
-                                final list = fs.stickers
-                                    .where((s) => s.id != id)
-                                    .toList();
-                                if (_selectedStickerId == id) {
-                                  setState(() => _selectedStickerId = null);
-                                }
-                                historyCtrl.update(
-                                  history.current.copyWith(
-                                    frameSticker: fs.copyWith(stickers: list),
-                                  ),
-                                );
-                              },
-                            );
-                          }
-
                           return FremGpuPhotoView(
                             image: _proxy!.previewImage,
                             subjectMaskImage: _subjectMaskImage,
@@ -928,7 +842,33 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             brushActive: brushPaintingActive,
                             brushSizeNormalized: _brushSize,
                             onBrushStroke: _handleBrushStroke,
-                            overlay: canvasOverlay,
+                            overlay: _activeTab == EditorToolTab.crop
+                                ? CropOverlay(
+                                    crop: history.current.crop,
+                                    imageAspect: (() {
+                                      final img = _proxy!.previewImage;
+                                      final odd =
+                                          (history.current.crop.quarterTurns %
+                                                  2) ==
+                                              1;
+                                      final w = odd ? img.height : img.width;
+                                      final h = odd ? img.width : img.height;
+                                      return w / (h > 0 ? h : 1);
+                                    })(),
+                                    onDragStart: () =>
+                                        _cropDragStart = history.current,
+                                    onDragEnd: () {
+                                      if (_cropDragStart != null) {
+                                        historyCtrl
+                                            .pushUndoSnapshot(_cropDragStart!);
+                                        _cropDragStart = null;
+                                      }
+                                    },
+                                    onChanged: (nextCrop) => historyCtrl.preview(
+                                      history.current.copyWith(crop: nextCrop),
+                                    ),
+                                  )
+                                : null,
                           );
                         }
 
@@ -1275,14 +1215,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                 onTap: () => _selectTab(EditorToolTab.retouch),
                               ),
                               _ToolTabButton(
-                                icon: Icons.emoji_emotions_outlined,
-                                label: l10n.trTabFrame,
-                                selected:
-                                    _activeTab == EditorToolTab.frameSticker,
-                                onTap: () =>
-                                    _selectTab(EditorToolTab.frameSticker),
-                              ),
-                              _ToolTabButton(
                                 icon: Icons.layers_outlined,
                                 label: l10n.tabMasking,
                                 selected: _activeTab == EditorToolTab.masking,
@@ -1319,10 +1251,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     setState(() {
       _showBackgroundRemoval = false;
       _brushModeActive = false;
-      if (tab != EditorToolTab.frameSticker) {
-        _selectedStickerId = null;
-        _draggingSticker = false;
-      }
       _activeTab = tab;
     });
   }
@@ -1356,10 +1284,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           imageHeight: _proxy?.previewImage.height ?? photo.height,
         ),
       EditorToolTab.retouch => const RetouchPanel(),
-      EditorToolTab.frameSticker => FrameStickerPanel(
-          selectedStickerId: _selectedStickerId,
-          onSelectSticker: (id) => setState(() => _selectedStickerId = id),
-        ),
       EditorToolTab.masking => MaskingPanel(
           onOpenBackgroundRemoval: () => setState(() {
             _showBackgroundRemoval = true;

@@ -8,6 +8,7 @@ import 'package:frem/app/app.dart';
 import 'package:frem/core/l10n/app_localizations.dart';
 import 'package:frem/core/models/photo_asset.dart';
 import 'package:frem/core/services/photo_library_provider.dart';
+import 'package:frem/core/widgets/frem_floating_action_dock.dart';
 import 'package:frem/core/widgets/frem_photo_thumb.dart';
 import 'package:frem/features/editor/presentation/edit_hub_screen.dart';
 import 'package:frem/features/editor/presentation/editor_workspace_screen.dart';
@@ -30,24 +31,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pilih Bahasa'), findsOneWidget);
 
-    // 3. Home screen shows empty hero + 7 Before/After realistic studio feature sample cards
+    // 3. Home screen shows empty hero + 6 Before/After realistic studio feature sample cards
     await tester.tap(find.text('Lanjutkan ke Studio'));
     await tester.pumpAndSettle();
     expect(find.text('Belum ada hasil edit'), findsOneWidget);
     expect(find.text('Fitur Studio'), findsOneWidget);
+    expect(find.byType(StudioFeatureSampleCard), findsNWidgets(6));
     expect(find.text('Kolase'), findsOneWidget);
     expect(find.text('Cahaya Otomatis'), findsOneWidget);
     expect(find.text('Setel Warna'), findsOneWidget);
     expect(find.text('Poles Wajah'), findsOneWidget);
     expect(find.text('Kelola Preset'), findsOneWidget);
     expect(find.text('Hapus Objek'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Frame & Stiker'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Frame & Stiker'), findsOneWidget);
-    expect(find.byType(StudioFeatureSampleCard), findsNWidgets(7));
+    expect(find.text('Frame & Stiker'), findsNothing);
 
     // 4. Open Settings tab (clean segmented menu), enter Tampilan & Bahasa,
     //    and toggle Light -> Dark -> System without resetting route
@@ -89,9 +85,6 @@ void main() {
     // 7. Return to Home and verify English Studio Tools + Before/After labels
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
-    expect(find.text('Frame & Stickers'), findsOneWidget);
-    await tester.fling(find.byType(Scrollable).first, const Offset(0, 1400), 2500);
-    await tester.pumpAndSettle();
     expect(find.text('Studio Tools'), findsOneWidget);
     expect(find.text('Collage'), findsOneWidget);
     expect(find.text('Before'), findsWidgets);
@@ -99,7 +92,7 @@ void main() {
   });
 
   testWidgets(
-      'Editor supports left/right photo swipe, ⋮ copy/paste menu, Frame & Stickers, and no Pro badge',
+      'Editor supports left/right photo swipe, ⋮ copy/paste menu, and full-width vertical Efek & Detail sliders',
       (WidgetTester tester) async {
     final tmpDir = Directory.systemTemp.createTempSync('frem_editor_swipe_');
     addTearDown(() {
@@ -166,16 +159,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    // Photo counter badge shows 1 / 2, no "Kontrol Pro" badge, and Effects Basic sliders are visible
+    // Photo counter badge shows 1 / 2, no "Kontrol Pro" badge, and ALL 6 Effects sliders stacked vertically
     expect(find.text('1 / 2'), findsOneWidget);
     expect(find.text('Kontrol Pro'), findsNothing);
+    expect(find.text('Frame'), findsNothing);
     expect(find.text('Tekstur'), findsOneWidget);
     expect(find.text('Kejernihan'), findsOneWidget);
     expect(find.text('Efek Kabut'), findsOneWidget);
-
-    // Switch to Advanced Effects (Kompleks): Vignette, Grain, Sinar
-    await tester.tap(find.text('Kompleks'));
-    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Vignette'), findsOneWidget);
     expect(find.text('Grain'), findsOneWidget);
     expect(find.text('Sinar'), findsOneWidget);
@@ -198,16 +188,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(container.read(photoLibraryProvider).hasCopiedPreset, isTrue);
 
-    // Switch to Frame & Stiker tab -> add Polaroid frame + cute sticker
-    await tester.pump(const Duration(seconds: 3));
-    await tester.ensureVisible(find.text('Frame'));
-    await tester.tap(find.text('Frame'));
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Polaroid'), findsOneWidget);
-    await tester.tap(find.text('Stiker Lucu'));
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Kilau'), findsOneWidget);
-
     // Swipe left on the editor canvas PageView -> advances to photo 2 / 2
     await tester.fling(find.byType(PageView), const Offset(-500, 0), 1200);
     await tester.pump(const Duration(milliseconds: 500));
@@ -219,7 +199,7 @@ void main() {
     expect(find.text('1 / 2'), findsOneWidget);
   });
 
-  testWidgets('EditHubScreen supports Hold-to-Select with Gallery-style action bar',
+  testWidgets('EditHubScreen supports Hold-to-Select with floating action dock',
       (WidgetTester tester) async {
     final tmpDir = Directory.systemTemp.createTempSync('frem_hub_hold_');
     addTearDown(() {
@@ -267,11 +247,12 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 250));
 
-    // Long-press photo in Hasil Edit Terakhir -> enters selection mode (NOT just copy preset)
+    // Long-press photo in Hasil Edit Terakhir -> enters selection mode with floating dock
     await tester.longPress(find.byType(FremPhotoThumb).first);
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text('1 dipilih'), findsOneWidget);
+    expect(find.byType(FremFloatingActionDock), findsOneWidget);
     expect(find.text('Bagikan'), findsOneWidget);
     expect(find.text('Simpan'), findsOneWidget);
     expect(find.text('Kolase'), findsOneWidget);

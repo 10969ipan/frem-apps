@@ -151,83 +151,63 @@ class _ColorHslPanelState extends ConsumerState<ColorHslPanel> {
             },
           ),
         ),
-        const SizedBox(height: FremSpacing.gutterXs),
+        const SizedBox(height: FremSpacing.gutterSm),
 
         if (activeBand == null) ...[
-          Row(
-            children: [
-              Expanded(
-                child: FremSlider(
-                  compact: true,
-                  label: l10n.temperatureLabel,
-                  valueText: '${config.color.temperatureK}K',
-                  value: config.color.temperatureK.toDouble(),
-                  min: 2000,
-                  max: 10000,
-                  onChangeStart: (_) => beginDrag(),
-                  onChangeEnd: (_) => endDrag(),
-                  onChanged: (v) => ctrl.preview(
-                    config.copyWith(
-                      color: config.color.copyWith(temperatureK: v.round()),
-                    ),
-                  ),
-                ),
+          FremSlider(
+            label: l10n.temperatureLabel,
+            valueText: '${config.color.temperatureK}K',
+            value: config.color.temperatureK.toDouble(),
+            min: 2000,
+            max: 10000,
+            onChangeStart: (_) => beginDrag(),
+            onChangeEnd: (_) => endDrag(),
+            onChanged: (v) => ctrl.preview(
+              config.copyWith(
+                color: config.color.copyWith(temperatureK: v.round()),
               ),
-              const SizedBox(width: FremSpacing.gutterSm),
-              Expanded(
-                child: FremSlider(
-                  compact: true,
-                  label: 'Tint',
-                  valueText: _signedInt(config.color.tint),
-                  value: config.color.tint,
-                  min: -100,
-                  max: 100,
-                  onChangeStart: (_) => beginDrag(),
-                  onChangeEnd: (_) => endDrag(),
-                  onChanged: (v) => ctrl.preview(
-                    config.copyWith(color: config.color.copyWith(tint: v)),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: FremSlider(
-                  compact: true,
-                  label: 'Saturasi',
-                  valueText: _signedInt(config.color.saturation),
-                  value: config.color.saturation,
-                  min: -100,
-                  max: 100,
-                  onChangeStart: (_) => beginDrag(),
-                  onChangeEnd: (_) => endDrag(),
-                  onChanged: (v) => ctrl.preview(
-                    config.copyWith(
-                      color: config.color.copyWith(saturation: v),
-                    ),
-                  ),
-                ),
+          const SizedBox(height: 8),
+          FremSlider(
+            label: 'Tint',
+            valueText: _signedInt(config.color.tint),
+            value: config.color.tint,
+            min: -100,
+            max: 100,
+            onChangeStart: (_) => beginDrag(),
+            onChangeEnd: (_) => endDrag(),
+            onChanged: (v) => ctrl.preview(
+              config.copyWith(color: config.color.copyWith(tint: v)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FremSlider(
+            label: 'Saturasi',
+            valueText: _signedInt(config.color.saturation),
+            value: config.color.saturation,
+            min: -100,
+            max: 100,
+            onChangeStart: (_) => beginDrag(),
+            onChangeEnd: (_) => endDrag(),
+            onChanged: (v) => ctrl.preview(
+              config.copyWith(
+                color: config.color.copyWith(saturation: v),
               ),
-              const SizedBox(width: FremSpacing.gutterSm),
-              Expanded(
-                child: FremSlider(
-                  compact: true,
-                  label: 'Vibrance',
-                  valueText: _signedInt(config.color.vibrance),
-                  value: config.color.vibrance,
-                  min: -100,
-                  max: 100,
-                  onChangeStart: (_) => beginDrag(),
-                  onChangeEnd: (_) => endDrag(),
-                  onChanged: (v) => ctrl.preview(
-                    config.copyWith(color: config.color.copyWith(vibrance: v)),
-                  ),
-                ),
-              ),
-            ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          FremSlider(
+            label: 'Vibrance',
+            valueText: _signedInt(config.color.vibrance),
+            value: config.color.vibrance,
+            min: -100,
+            max: 100,
+            onChangeStart: (_) => beginDrag(),
+            onChangeEnd: (_) => endDrag(),
+            onChanged: (v) => ctrl.preview(
+              config.copyWith(color: config.color.copyWith(vibrance: v)),
+            ),
           ),
         ] else ...[
           _buildHslBandSliders(
@@ -255,7 +235,6 @@ class _ColorHslPanelState extends ConsumerState<ColorHslPanel> {
       mainAxisSize: MainAxisSize.min,
       children: [
         FremSlider(
-          compact: true,
           label: 'Hue',
           valueText: _signedInt(channel.hue),
           value: channel.hue,
@@ -269,51 +248,41 @@ class _ColorHslPanelState extends ConsumerState<ColorHslPanel> {
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Expanded(
-              child: FremSlider(
-                compact: true,
-                label: 'Saturasi',
-                valueText: _signedInt(channel.saturation),
-                value: channel.saturation,
-                min: -100,
-                max: 100,
-                onChangeStart: (_) => beginDrag(),
-                onChangeEnd: (_) => endDrag(),
-                onChanged: (v) => ctrl.preview(
-                  config.copyWith(
-                    color: config.color.withChannel(
-                      band,
-                      channel.copyWith(saturation: v),
-                    ),
-                  ),
-                ),
+        const SizedBox(height: 8),
+        FremSlider(
+          label: 'Saturasi',
+          valueText: _signedInt(channel.saturation),
+          value: channel.saturation,
+          min: -100,
+          max: 100,
+          onChangeStart: (_) => beginDrag(),
+          onChangeEnd: (_) => endDrag(),
+          onChanged: (v) => ctrl.preview(
+            config.copyWith(
+              color: config.color.withChannel(
+                band,
+                channel.copyWith(saturation: v),
               ),
             ),
-            const SizedBox(width: FremSpacing.gutterSm),
-            Expanded(
-              child: FremSlider(
-                compact: true,
-                label: 'Luminansi',
-                valueText: _signedInt(channel.luminance),
-                value: channel.luminance,
-                min: -100,
-                max: 100,
-                onChangeStart: (_) => beginDrag(),
-                onChangeEnd: (_) => endDrag(),
-                onChanged: (v) => ctrl.preview(
-                  config.copyWith(
-                    color: config.color.withChannel(
-                      band,
-                      channel.copyWith(luminance: v),
-                    ),
-                  ),
-                ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FremSlider(
+          label: 'Luminansi',
+          valueText: _signedInt(channel.luminance),
+          value: channel.luminance,
+          min: -100,
+          max: 100,
+          onChangeStart: (_) => beginDrag(),
+          onChangeEnd: (_) => endDrag(),
+          onChanged: (v) => ctrl.preview(
+            config.copyWith(
+              color: config.color.withChannel(
+                band,
+                channel.copyWith(luminance: v),
               ),
             ),
-          ],
+          ),
         ),
       ],
     );

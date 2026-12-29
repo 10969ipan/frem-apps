@@ -148,7 +148,7 @@ class _LightCurvePanelState extends ConsumerState<LightCurvePanel> {
               config.copyWith(light: config.light.copyWith(exposureEv: v)),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           FremSlider(
             label: l10n.contrastLabel,
             valueText: _signedInt(config.light.contrast),
@@ -161,43 +161,33 @@ class _LightCurvePanelState extends ConsumerState<LightCurvePanel> {
               config.copyWith(light: config.light.copyWith(contrast: v)),
             ),
           ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: FremSlider(
-                  compact: true,
-                  label: l10n.highlightsLabel,
-                  valueText: _signedInt(config.light.highlights),
-                  value: config.light.highlights,
-                  min: -100,
-                  max: 100,
-                  onChangeStart: (_) => beginDrag(),
-                  onChangeEnd: (_) => endDrag(),
-                  onChanged: (v) => ctrl.preview(
-                    config.copyWith(
-                      light: config.light.copyWith(highlights: v),
-                    ),
-                  ),
-                ),
+          const SizedBox(height: 8),
+          FremSlider(
+            label: l10n.highlightsLabel,
+            valueText: _signedInt(config.light.highlights),
+            value: config.light.highlights,
+            min: -100,
+            max: 100,
+            onChangeStart: (_) => beginDrag(),
+            onChangeEnd: (_) => endDrag(),
+            onChanged: (v) => ctrl.preview(
+              config.copyWith(
+                light: config.light.copyWith(highlights: v),
               ),
-              const SizedBox(width: FremSpacing.gutterSm),
-              Expanded(
-                child: FremSlider(
-                  compact: true,
-                  label: l10n.shadowsLabel,
-                  valueText: _signedInt(config.light.shadows),
-                  value: config.light.shadows,
-                  min: -100,
-                  max: 100,
-                  onChangeStart: (_) => beginDrag(),
-                  onChangeEnd: (_) => endDrag(),
-                  onChanged: (v) => ctrl.preview(
-                    config.copyWith(light: config.light.copyWith(shadows: v)),
-                  ),
-                ),
-              ),
-            ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          FremSlider(
+            label: l10n.shadowsLabel,
+            valueText: _signedInt(config.light.shadows),
+            value: config.light.shadows,
+            min: -100,
+            max: 100,
+            onChangeStart: (_) => beginDrag(),
+            onChangeEnd: (_) => endDrag(),
+            onChanged: (v) => ctrl.preview(
+              config.copyWith(light: config.light.copyWith(shadows: v)),
+            ),
           ),
         ],
       ],

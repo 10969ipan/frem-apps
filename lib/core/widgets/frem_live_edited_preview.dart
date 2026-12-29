@@ -9,7 +9,6 @@ import '../engine/subject_mask_engine.dart';
 import '../models/edit_config.dart';
 import '../models/photo_asset.dart';
 import '../services/photo_library_provider.dart';
-import 'frame_sticker_overlay.dart';
 import 'frem_photo_thumb.dart';
 
 /// Displays the true GPU-shaded edited preview of [asset] with [config]
@@ -110,12 +109,6 @@ class _FremLiveEditedPreviewState extends ConsumerState<FremLiveEditedPreview> {
       config: widget.config,
       borderRadius: widget.borderRadius,
       applyCrop: true,
-      overlay: widget.config.frameSticker.isActive
-          ? FrameStickerOverlay(
-              adjustment: widget.config.frameSticker,
-              interactive: false,
-            )
-          : null,
     );
   }
 }

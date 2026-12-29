@@ -11,7 +11,6 @@ class EditConfig {
     this.lens = const LensAdjustment(),
     this.crop = const CropAdjustment(),
     this.retouch = const RetouchAdjustment(),
-    this.frameSticker = const FrameStickerAdjustment(),
     this.preset = const PresetAdjustment(),
     this.masks = const <MaskLayer>[
       MaskLayer(
@@ -40,7 +39,6 @@ class EditConfig {
   final LensAdjustment lens;
   final CropAdjustment crop;
   final RetouchAdjustment retouch;
-  final FrameStickerAdjustment frameSticker;
   final PresetAdjustment preset;
   final List<MaskLayer> masks;
   final BackgroundRemovalAdjustment backgroundRemoval;
@@ -54,7 +52,6 @@ class EditConfig {
     LensAdjustment? lens,
     CropAdjustment? crop,
     RetouchAdjustment? retouch,
-    FrameStickerAdjustment? frameSticker,
     PresetAdjustment? preset,
     List<MaskLayer>? masks,
     BackgroundRemovalAdjustment? backgroundRemoval,
@@ -68,7 +65,6 @@ class EditConfig {
       lens: lens ?? this.lens,
       crop: crop ?? this.crop,
       retouch: retouch ?? this.retouch,
-      frameSticker: frameSticker ?? this.frameSticker,
       preset: preset ?? this.preset,
       masks: masks ?? this.masks,
       backgroundRemoval: backgroundRemoval ?? this.backgroundRemoval,
@@ -84,7 +80,6 @@ class EditConfig {
         'lens': lens.toJson(),
         'crop': crop.toJson(),
         'retouch': retouch.toJson(),
-        'frameSticker': frameSticker.toJson(),
         'preset': preset.toJson(),
         'masks': masks.map((m) => m.toJson()).toList(),
         'backgroundRemoval': backgroundRemoval.toJson(),
@@ -114,11 +109,6 @@ class EditConfig {
       retouch: json['retouch'] is Map<String, dynamic>
           ? RetouchAdjustment.fromJson(json['retouch'] as Map<String, dynamic>)
           : const RetouchAdjustment(),
-      frameSticker: json['frameSticker'] is Map<String, dynamic>
-          ? FrameStickerAdjustment.fromJson(
-              json['frameSticker'] as Map<String, dynamic>,
-            )
-          : const FrameStickerAdjustment(),
       preset: json['preset'] is Map<String, dynamic>
           ? PresetAdjustment.fromJson(json['preset'] as Map<String, dynamic>)
           : const PresetAdjustment(),
@@ -920,126 +910,6 @@ class RecentPresetUsage {
           : const EditConfig(),
       usedAt: DateTime.tryParse(json['usedAt'] as String? ?? '') ??
           DateTime.now(),
-    );
-  }
-}
-
-enum StudioFrameStyle {
-  none,
-  minimalWhite,
-  polaroid,
-  film35mm,
-  galleryBlack,
-  pastelCute,
-  instaxCream,
-}
-
-class StickerItem {
-  const StickerItem({
-    required this.id,
-    required this.stickerKey,
-    this.x = 0.5,
-    this.y = 0.5,
-    this.scale = 1.0,
-    this.rotation = 0.0,
-  });
-
-  final String id;
-  final String stickerKey;
-  final double x;
-  final double y;
-  final double scale;
-  final double rotation;
-
-  StickerItem copyWith({
-    String? id,
-    String? stickerKey,
-    double? x,
-    double? y,
-    double? scale,
-    double? rotation,
-  }) {
-    return StickerItem(
-      id: id ?? this.id,
-      stickerKey: stickerKey ?? this.stickerKey,
-      x: x ?? this.x,
-      y: y ?? this.y,
-      scale: scale ?? this.scale,
-      rotation: rotation ?? this.rotation,
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'stickerKey': stickerKey,
-        'x': x,
-        'y': y,
-        'scale': scale,
-        'rotation': rotation,
-      };
-
-  factory StickerItem.fromJson(Map<String, dynamic> json) {
-    return StickerItem(
-      id: json['id'] as String? ?? 'st',
-      stickerKey: json['stickerKey'] as String? ?? 'sparkle',
-      x: (json['x'] as num?)?.toDouble().clamp(0.05, 0.95) ?? 0.5,
-      y: (json['y'] as num?)?.toDouble().clamp(0.05, 0.95) ?? 0.5,
-      scale: (json['scale'] as num?)?.toDouble().clamp(0.35, 2.6) ?? 1.0,
-      rotation: (json['rotation'] as num?)?.toDouble() ?? 0.0,
-    );
-  }
-}
-
-class FrameStickerAdjustment {
-  const FrameStickerAdjustment({
-    this.frameStyle = StudioFrameStyle.none,
-    this.frameThickness = 0.055,
-    this.stickers = const <StickerItem>[],
-  });
-
-  final StudioFrameStyle frameStyle;
-
-  /// Relative border width (`0.02..0.14`).
-  final double frameThickness;
-  final List<StickerItem> stickers;
-
-  bool get isActive =>
-      frameStyle != StudioFrameStyle.none || stickers.isNotEmpty;
-
-  FrameStickerAdjustment copyWith({
-    StudioFrameStyle? frameStyle,
-    double? frameThickness,
-    List<StickerItem>? stickers,
-  }) {
-    return FrameStickerAdjustment(
-      frameStyle: frameStyle ?? this.frameStyle,
-      frameThickness: frameThickness ?? this.frameThickness,
-      stickers: stickers ?? this.stickers,
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-        'frameStyle': frameStyle.name,
-        'frameThickness': frameThickness,
-        'stickers': stickers.map((s) => s.toJson()).toList(),
-      };
-
-  factory FrameStickerAdjustment.fromJson(Map<String, dynamic> json) {
-    final rawStickers = json['stickers'] as List<dynamic>?;
-    return FrameStickerAdjustment(
-      frameStyle: StudioFrameStyle.values.firstWhere(
-        (f) => f.name == json['frameStyle'],
-        orElse: () => StudioFrameStyle.none,
-      ),
-      frameThickness:
-          (json['frameThickness'] as num?)?.toDouble().clamp(0.02, 0.14) ??
-              0.055,
-      stickers: rawStickers != null
-          ? rawStickers
-              .whereType<Map<String, dynamic>>()
-              .map(StickerItem.fromJson)
-              .toList()
-          : const <StickerItem>[],
     );
   }
 }

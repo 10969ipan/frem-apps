@@ -48,7 +48,7 @@ extension FremL10nExt on AppLocalizations {
 
   // Home Screen & 6 Studio Tools
   String get trStudioFeatures => _t(id: 'Fitur Studio', en: 'Studio Tools', ja: 'スタジオ機能', zh: '工作室工具', ko: '스튜디오 도구');
-  String get trSixTools => _t(id: '7 Alat', en: '7 Tools', ja: '7ツール', zh: '7项工具', ko: '7개 도구');
+  String get trSixTools => _t(id: '6 Alat', en: '6 Tools', ja: '6ツール', zh: '6项工具', ko: '6개 도구');
   String get trNoRecentEdits => _t(id: 'Belum ada hasil edit', en: 'No recent edits yet', ja: '最近の編集はありません', zh: '暂无最近编辑', ko: '최근 편집 항목 없음');
   String get trNoRecentEditsDesc => _t(
         id: 'Pilih foto dari perangkat atau gunakan salah satu fitur studio di bawah untuk memulai.',
@@ -72,8 +72,6 @@ extension FremL10nExt on AppLocalizations {
   String get trToolPresetsSub => _t(id: 'preset siap', en: 'presets ready', ja: '件利用可能', zh: '个可用预设', ko: '개 프리셋 준비됨');
   String get trToolObjectRemoval => _t(id: 'Hapus Objek', en: 'Object Removal', ja: 'オブジェクト消去', zh: '消除物体', ko: '개체 지우기');
   String get trToolObjectRemovalSub => _t(id: 'Kuas bersih otomatis', en: 'Smart clean brush', ja: 'スマート消去ブラシ', zh: '智能涂抹消除', ko: '스마트 지우개 브러시');
-  String get trToolFrameSticker => _t(id: 'Frame & Stiker', en: 'Frame & Stickers', ja: 'フレーム・スタンプ', zh: '相框与贴纸', ko: '프레임 & 스티커');
-  String get trToolFrameStickerSub => _t(id: 'Bingkai & stiker lucu', en: 'Cute frames & stickers', ja: '可愛い枠とスタンプ', zh: '可爱相框与贴纸', ko: '귀여운 액자와 스티커');
 
   // Copied Preset Banner
   String get trPresetCopiedPrefix => _t(id: 'Preset tersalin:', en: 'Preset copied:', ja: 'コピー済みプリセット:', zh: '已复制预设:', ko: '복사된 프리셋:');
@@ -148,21 +146,8 @@ extension FremL10nExt on AppLocalizations {
   // Editor & Presets
   String get trTabEffects => _t(id: 'Efek', en: 'Effects', ja: '効果', zh: '效果', ko: '효과');
   String get trTabDetail => _t(id: 'Detail', en: 'Detail', ja: 'ディテール', zh: '细节', ko: '세부');
-  String get trTabFrame => _t(id: 'Frame', en: 'Frame', ja: 'フレーム', zh: '相框', ko: '프레임');
   String get trTabCrop => _t(id: 'Crop', en: 'Crop', ja: '切り抜き', zh: '裁剪', ko: '자르기');
   String get trTabRetouch => _t(id: 'Poles', en: 'Retouch', ja: '美肌', zh: '润饰', ko: '보정');
-  String get trFramesLabel => _t(id: 'Bingkai', en: 'Frames', ja: 'フレーム', zh: '相框', ko: '프레임');
-  String get trStickersLabel => _t(id: 'Stiker Lucu', en: 'Cute Stickers', ja: 'かわいいスタンプ', zh: '可爱贴纸', ko: '귀여운 스티커');
-  String get trFrameThickness => _t(id: 'Ketebalan Bingkai', en: 'Frame Thickness', ja: 'フレームの太さ', zh: '相框宽度', ko: '프레임 두께');
-  String get trStickerSize => _t(id: 'Ukuran Stiker', en: 'Sticker Size', ja: 'スタンプサイズ', zh: '贴纸大小', ko: '스티커 크기');
-  String get trStickerRotate => _t(id: 'Putar Stiker', en: 'Rotate Sticker', ja: 'スタンプ回転', zh: '旋转贴纸', ko: '스티커 회전');
-  String get trStickerDragHint => _t(
-        id: 'Ketuk stiker untuk menambahkan, lalu geser langsung di foto',
-        en: 'Tap a sticker to add, then drag directly on the photo',
-        ja: 'スタンプをタップして追加し、写真上で自由にドラッグ',
-        zh: '点击添加贴纸，然后在照片上自由拖动',
-        ko: '스티커를 탭하여 추가하고 사진 위에서 자유롭게 드래그하세요',
-      );
   String get trSaveCopyToDevice => _t(id: 'Simpan salinan ke perangkat', en: 'Save copy to device', ja: '端末にコピーを保存', zh: '保存副本到设备', ko: '기기에 사본 저장');
   String get trShowOptions => _t(id: 'Tampilkan opsi', en: 'View options', ja: '表示オプション', zh: '显示选项', ko: '보기 옵션');
   String get trCreatePreset => _t(id: 'Buat Preset', en: 'Create Preset', ja: 'プリセットを作成', zh: '创建预设', ko: '프리셋 만들기');

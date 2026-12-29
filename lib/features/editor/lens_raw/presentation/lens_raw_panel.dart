@@ -105,9 +105,8 @@ class _LensRawPanelState extends ConsumerState<LensRawPanel> {
             ),
           ],
         ),
-        const SizedBox(height: FremSpacing.gutterXs),
+        const SizedBox(height: FremSpacing.gutterSm),
         FremSlider(
-          compact: true,
           label: l10n.horizonRotation,
           valueText: deg.abs() < 0.05
               ? '0.0° · ${l10n.straightLabel}'
@@ -137,7 +136,6 @@ class _LensRawPanelState extends ConsumerState<LensRawPanel> {
         ),
         if (lens.lensDistortionEnabled)
           FremSlider(
-            compact: true,
             label: 'Kekuatan Distorsi',
             valueText:
                 '${lens.distortionStrength >= 0 ? '+' : ''}${lens.distortionStrength.round()}',
@@ -151,7 +149,6 @@ class _LensRawPanelState extends ConsumerState<LensRawPanel> {
             ),
           ),
         FremSlider(
-          compact: true,
           label: 'Vignette Lensa',
           valueText:
               '${lens.vignetteCorrection >= 0 ? '+' : ''}${lens.vignetteCorrection.round()}',

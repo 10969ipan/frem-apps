@@ -61,9 +61,8 @@ class _DetailPanelState extends ConsumerState<DetailPanel> {
             ),
           ],
         ),
-        const SizedBox(height: FremSpacing.gutterXs),
+        const SizedBox(height: FremSpacing.gutterSm),
         FremSlider(
-          compact: true,
           label: l10n.trSharpen,
           valueText: '${d.sharpen.round()}',
           value: d.sharpen,
@@ -75,9 +74,8 @@ class _DetailPanelState extends ConsumerState<DetailPanel> {
             config.copyWith(detail: d.copyWith(sharpen: v)),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 10),
         FremSlider(
-          compact: true,
           label: l10n.trNoiseReduction,
           valueText: '${d.noiseReduction.round()}',
           value: d.noiseReduction,
@@ -89,9 +87,8 @@ class _DetailPanelState extends ConsumerState<DetailPanel> {
             config.copyWith(detail: d.copyWith(noiseReduction: v)),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 10),
         FremSlider(
-          compact: true,
           label: l10n.trColorNoiseReduction,
           valueText: '${d.colorNoiseReduction.round()}',
           value: d.colorNoiseReduction,

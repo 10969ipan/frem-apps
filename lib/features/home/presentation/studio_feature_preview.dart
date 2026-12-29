@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
-import '../../../core/models/edit_config.dart';
-import '../../../core/widgets/frame_sticker_overlay.dart';
 
 enum StudioFeatureSampleKind {
   collage,
@@ -14,7 +12,6 @@ enum StudioFeatureSampleKind {
   retouch,
   presets,
   objectRemoval,
-  frameSticker,
 }
 
 /// Realistic Photography Studio Feature Card featuring Frem's distinct
@@ -224,7 +221,7 @@ class StudioFeatureSampleCard extends StatelessWidget {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(4),
                         child: SizedBox.expand(
-                          child: _samplePhoto('assets/samples/sample_frame.jpg'),
+                          child: _samplePhoto('assets/samples/sample_light.jpg'),
                         ),
                       ),
                     ),
@@ -267,55 +264,6 @@ class StudioFeatureSampleCard extends StatelessWidget {
             _samplePhoto('assets/samples/sample_object.jpg'),
             CustomPaint(
               painter: _ObjectRemovalSampleOverlayPainter(isAfter: isAfter),
-            ),
-          ],
-        );
-
-      case StudioFeatureSampleKind.frameSticker:
-        if (!isAfter) {
-          return _samplePhoto('assets/samples/sample_frame.jpg');
-        }
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            _samplePhoto(
-              'assets/samples/sample_frame.jpg',
-              filter: _brightBalancedFilter,
-            ),
-            const IgnorePointer(
-              child: CustomPaint(
-                painter: FrameStickerPainter(
-                  adjustment: FrameStickerAdjustment(
-                    frameStyle: StudioFrameStyle.pastelCute,
-                    frameThickness: 0.08,
-                    stickers: [
-                      StickerItem(
-                        id: 's1',
-                        stickerKey: 'sparkle',
-                        x: 0.78,
-                        y: 0.28,
-                        scale: 0.85,
-                      ),
-                      StickerItem(
-                        id: 's2',
-                        stickerKey: 'heart',
-                        x: 0.67,
-                        y: 0.72,
-                        scale: 0.72,
-                        rotation: -0.18,
-                      ),
-                      StickerItem(
-                        id: 's3',
-                        stickerKey: 'strawberry',
-                        x: 0.85,
-                        y: 0.68,
-                        scale: 0.78,
-                        rotation: 0.14,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             ),
           ],
         );
