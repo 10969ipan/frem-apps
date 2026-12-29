@@ -24,7 +24,7 @@ class DecodedPhotoProxy {
 
 /// Entry-level memory-safe image loader with bounded LRU eviction.
 class PhotoProxyLoader {
-  PhotoProxyLoader({this.maxPreviewEdgePx = 1280, this.maxCachedProxies = 3});
+  PhotoProxyLoader({this.maxPreviewEdgePx = 1080, this.maxCachedProxies = 1});
 
   final int maxPreviewEdgePx;
   final int maxCachedProxies;
