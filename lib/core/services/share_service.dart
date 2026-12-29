@@ -8,6 +8,8 @@ import 'package:share_plus/share_plus.dart';
 import '../../app/theme/frem_tokens.dart';
 import '../../app/theme/frem_typography.dart';
 import '../engine/export_pipeline.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/frem_l10n_ext.dart';
 import '../models/edit_config.dart';
 import '../models/export_options.dart';
 import '../models/photo_asset.dart';
@@ -181,6 +183,7 @@ class _PhotoShareBottomSheetState extends State<_PhotoShareBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
 
     return SafeArea(
@@ -204,7 +207,7 @@ class _PhotoShareBottomSheetState extends State<_PhotoShareBottomSheet> {
             Row(
               children: [
                 Text(
-                  'Bagikan',
+                  l10n.share,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const Spacer(),
@@ -217,11 +220,6 @@ class _PhotoShareBottomSheetState extends State<_PhotoShareBottomSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              'Kirim foto hasil edit atau tautan preset ke WhatsApp, Instagram, Telegram, dan aplikasi lainnya.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
             const SizedBox(height: 14),
 
             if (_preparing) ...[
@@ -233,7 +231,7 @@ class _PhotoShareBottomSheetState extends State<_PhotoShareBottomSheet> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Menyiapkan foto untuk dibagikan...',
+                          '${l10n.share}...',
                           style: Theme.of(context).textTheme.labelMedium,
                         ),
                         Text(
@@ -259,29 +257,29 @@ class _PhotoShareBottomSheetState extends State<_PhotoShareBottomSheet> {
             ] else ...[
               _ShareActionTile(
                 icon: Icons.send_rounded,
-                title: 'Bagikan Foto ke Sosmed / Aplikasi',
-                subtitle: 'WhatsApp, Instagram, Telegram, X, Nearby Share, dll.',
+                title: l10n.trSharePhotoToApps,
+                subtitle: 'WhatsApp, Instagram, Telegram, X, Nearby Share',
                 highlighted: true,
                 onTap: _sharePhotoToApps,
               ),
               const SizedBox(height: 8),
               _ShareActionTile(
                 icon: Icons.link_rounded,
-                title: 'Bagikan Tautan Preset & Aplikasi',
-                subtitle: 'Kirim link preset "${widget.photo.presetLabel}" via chat atau sosmed',
+                title: l10n.trSharePresetLink,
+                subtitle: widget.photo.presetLabel,
                 onTap: () async {
                   Navigator.of(context).pop();
                   await FremShareService.shareLink(
                     subject: 'Preset ${widget.photo.presetLabel} — Frem Studio',
                     text:
-                        'Coba preset "${widget.photo.presetLabel}" dari Frem Studio!\n${widget.presetLink}',
+                        '${widget.photo.presetLabel} — Frem Studio\n${widget.presetLink}',
                   );
                 },
               ),
               const SizedBox(height: 8),
               _ShareActionTile(
                 icon: Icons.copy_rounded,
-                title: 'Salin Tautan',
+                title: l10n.trCopyLink,
                 subtitle: FremShareService.appShareUrl,
                 onTap: () async {
                   await Clipboard.setData(

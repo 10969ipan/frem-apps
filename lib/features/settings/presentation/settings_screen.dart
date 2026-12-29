@@ -1,19 +1,18 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/l10n/frem_l10n_ext.dart';
 import '../../../core/models/export_options.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
+import '../../../core/services/preset_io_service.dart';
 import '../../../core/services/share_service.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 import '../../../core/widgets/frem_slider.dart';
@@ -88,15 +87,15 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Icons.tune_rounded,
                 title: l10n.exportAndColor,
                 subtitle:
-                    '${_SettingsLabels.formatShort(prefs.defaultExportFormat)} · ${_SettingsLabels.resolutionShort(prefs.defaultExportResolution)} · ${prefs.defaultCompressionQuality}% · Album ${prefs.saveAlbumName}',
+                    '${_SettingsLabels.formatShort(prefs.defaultExportFormat)} · ${_SettingsLabels.resolutionShort(prefs.defaultExportResolution, l10n)} · ${prefs.defaultCompressionQuality}% · ${prefs.saveAlbumName}',
                 onTap: () => openSegment(_SettingsSegment.exportAndColor),
               ),
               const Divider(),
               _SegmentMenuRow(
                 icon: Icons.branding_watermark_outlined,
-                title: 'Watermark & Komposisi',
+                title: l10n.trSegWatermarkGrid,
                 subtitle:
-                    '${prefs.watermarkEnabled ? (prefs.watermarkType == WatermarkType.image && prefs.hasWatermarkImage ? 'Watermark Logo/Foto' : 'Watermark "${prefs.watermarkText}"') : 'Watermark mati'} · Grid ${_SettingsLabels.gridShort(prefs.defaultGridMode)}',
+                    '${prefs.watermarkEnabled ? (prefs.watermarkType == WatermarkType.image && prefs.hasWatermarkImage ? l10n.trPhotoLogoLabel : '"${prefs.watermarkText}"') : l10n.trGridOff} · Grid ${_SettingsLabels.gridShort(prefs.defaultGridMode, l10n)}',
                 onTap: () => openSegment(_SettingsSegment.watermarkAndGrid),
               ),
               const Divider(),
@@ -104,16 +103,16 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Icons.memory_rounded,
                 title: l10n.aiAndAutomation,
                 subtitle: prefs.lowRamPreviewMode
-                    ? 'Mode Hemat RAM 720p · ${prefs.autoDetectSubject ? 'Deteksi Subjek' : 'Manual'}'
-                    : 'Pratinjau GPU 1080p · ${prefs.autoDetectSubject ? 'Deteksi Subjek' : 'Manual'}',
+                    ? '720p RAM · ${l10n.autoDetectSubject}'
+                    : '1080p GPU · ${l10n.autoDetectSubject}',
                 onTap: () => openSegment(_SettingsSegment.aiAndPerformance),
               ),
               const Divider(),
               _SegmentMenuRow(
                 icon: Icons.style_outlined,
-                title: 'Preset & Cadangan',
+                title: l10n.trSegPresetsBackup,
                 subtitle:
-                    '${library.customPresets.length} preset kustom · Backup & Impor JSON',
+                    '${library.customPresets.length} ${l10n.trCustomPresets} · .json / .xmp',
                 onTap: () => openSegment(_SettingsSegment.presetsAndBackup),
               ),
             ],
@@ -123,7 +122,7 @@ class SettingsScreen extends ConsumerWidget {
             children: [
               _SegmentMenuRow(
                 icon: Icons.palette_outlined,
-                title: 'Tampilan & Bahasa',
+                title: l10n.trSegAppearanceLang,
                 subtitle: '$themeText · $langText',
                 onTap: () =>
                     openSegment(_SettingsSegment.appearanceAndLanguage),
@@ -131,16 +130,16 @@ class SettingsScreen extends ConsumerWidget {
               const Divider(),
               _SegmentMenuRow(
                 icon: Icons.storage_outlined,
-                title: 'Penyimpanan & Privasi',
+                title: l10n.trSegStoragePrivacy,
                 subtitle:
-                    'Cache ${prefs.formattedCacheSize} · ${library.photos.length} riwayat edit',
+                    '${l10n.previewCache} ${prefs.formattedCacheSize} · ${library.photos.length} ${l10n.trPhotos}',
                 onTap: () => openSegment(_SettingsSegment.storageAndPrivacy),
               ),
               const Divider(),
               _SegmentMenuRow(
                 icon: Icons.info_outline_rounded,
-                title: 'Tentang & Utilitas',
-                subtitle: 'Versi 1.0 · Tentang Frem · Bagikan & Reset',
+                title: l10n.trSegAboutUtil,
+                subtitle: '${l10n.trVersion10} · ${l10n.share} · ${l10n.trReset}',
                 onTap: () => openSegment(_SettingsSegment.aboutAndUtilities),
               ),
             ],
@@ -165,12 +164,12 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
 
     final title = switch (segment) {
       _SettingsSegment.exportAndColor => l10n.exportAndColor,
-      _SettingsSegment.watermarkAndGrid => 'Watermark & Komposisi',
+      _SettingsSegment.watermarkAndGrid => l10n.trSegWatermarkGrid,
       _SettingsSegment.aiAndPerformance => l10n.aiAndAutomation,
-      _SettingsSegment.presetsAndBackup => 'Preset & Cadangan',
-      _SettingsSegment.appearanceAndLanguage => 'Tampilan & Bahasa',
-      _SettingsSegment.storageAndPrivacy => 'Penyimpanan & Privasi',
-      _SettingsSegment.aboutAndUtilities => 'Tentang & Utilitas',
+      _SettingsSegment.presetsAndBackup => l10n.trSegPresetsBackup,
+      _SettingsSegment.appearanceAndLanguage => l10n.trSegAppearanceLang,
+      _SettingsSegment.storageAndPrivacy => l10n.trSegStoragePrivacy,
+      _SettingsSegment.aboutAndUtilities => l10n.trSegAboutUtil,
     };
 
     return Scaffold(
@@ -241,20 +240,20 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
           ),
           const Divider(),
           _NavRow(
-            label: 'Resolusi Ekspor Default',
-            value: _SettingsLabels.resolutionLong(prefs.defaultExportResolution),
-            onTap: () => _pickDefaultResolution(context, prefs, controller),
+            label: l10n.trDefaultResolution,
+            value: _SettingsLabels.resolutionLong(prefs.defaultExportResolution, l10n),
+            onTap: () => _pickDefaultResolution(context, prefs, controller, l10n),
           ),
           const Divider(),
           _NavRow(
-            label: 'Kualitas Kompresi Default',
+            label: l10n.trDefaultQuality,
             value: '${prefs.defaultCompressionQuality}%',
             onTap: () => _pickDefaultQuality(context, prefs, controller),
           ),
           const Divider(),
           _NavRow(
-            label: 'Folder Tujuan Simpan',
-            subtitle: 'Album galeri tempat hasil ekspor & kolase disimpan',
+            label: l10n.trSaveAlbumFolder,
+            subtitle: l10n.trSaveAlbumSub,
             value: prefs.saveAlbumName,
             highlightValue: true,
             onTap: () => _pickSaveAlbum(context, prefs, controller),
@@ -262,9 +261,6 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
           const Divider(),
           _NavRow(
             label: l10n.colorSpaceLabel,
-            subtitle: prefs.defaultColorSpace == ExportColorSpace.displayP3
-                ? 'Rentang warna lebih luas (~25% di layar OLED/iPhone)'
-                : 'Standar universal aman untuk semua HP & media sosial',
             value: _SettingsLabels.colorSpace(prefs.defaultColorSpace),
             onTap: () => controller.setDefaultColorSpace(
               prefs.defaultColorSpace == ExportColorSpace.displayP3
@@ -274,10 +270,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
           ),
           const Divider(),
           _SwitchRow(
-            label: 'Sertakan Metadata EXIF (Privasi)',
-            subtitle: prefs.defaultIncludeExif
-                ? 'Info kamera & tanggal tetap tersimpan di foto ekspor'
-                : 'Hapus metadata EXIF/GPS otomatis untuk privasi sosmed',
+            label: l10n.trExifPrivacy,
             value: prefs.defaultIncludeExif,
             onChanged: controller.setDefaultIncludeExif,
           ),
@@ -297,28 +290,25 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
     AppPreferencesState prefs,
     AppPreferencesController controller,
   ) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return [
       _GroupedCard(
         children: [
           _SwitchRow(
-            label: 'Watermark / Tanda Air Otomatis',
-            subtitle: prefs.watermarkEnabled
-                ? 'Aktif · disematkan otomatis saat ekspor & kolase'
-                : 'Tambahkan tanda air teks atau foto/logo pada hasil ekspor',
+            label: l10n.trAutoWatermark,
             value: prefs.watermarkEnabled,
             onChanged: controller.setWatermarkEnabled,
           ),
           if (prefs.watermarkEnabled) ...[
             const Divider(),
-            // Type selector: Text vs Photo/Logo Design (any format)
             Padding(
               padding: const EdgeInsets.all(FremSpacing.gutterSm),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Jenis Watermark',
+                    l10n.trWatermarkTypeLabel,
                     style: Theme.of(context).textTheme.labelMedium,
                   ),
                   const SizedBox(height: FremSpacing.gutterXs),
@@ -332,14 +322,14 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                       children: [
                         _ModePill(
                           icon: Icons.text_fields_rounded,
-                          label: 'Teks',
+                          label: l10n.trTextLabel,
                           selected: prefs.watermarkType == WatermarkType.text,
                           onTap: () =>
                               controller.setWatermarkType(WatermarkType.text),
                         ),
                         _ModePill(
                           icon: Icons.image_outlined,
-                          label: 'Foto / Logo',
+                          label: l10n.trPhotoLogoLabel,
                           selected: prefs.watermarkType == WatermarkType.image,
                           onTap: () =>
                               controller.setWatermarkType(WatermarkType.image),
@@ -353,7 +343,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
             const Divider(),
             if (prefs.watermarkType == WatermarkType.text)
               _NavRow(
-                label: 'Teks Watermark',
+                label: l10n.trWatermarkTextLabel,
                 value: prefs.watermarkText,
                 highlightValue: true,
                 onTap: () => _editWatermarkText(context, prefs, controller),
@@ -389,14 +379,12 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            prefs.hasWatermarkImage
-                                ? 'Desain / Logo Terpasang'
-                                : 'Belum Ada Foto / Logo',
+                            l10n.trPhotoLogoLabel,
                             style: Theme.of(context).textTheme.labelMedium,
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Mendukung PNG transparan, JPG, WebP, HEIC & format gambar lainnya',
+                            'PNG, JPG, WebP, HEIC',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -419,14 +407,14 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                           await controller.setWatermarkImageFile(picked.path);
                         }
                       },
-                      child: Text(prefs.hasWatermarkImage ? 'Ganti' : 'Pilih'),
+                      child: Text(
+                        prefs.hasWatermarkImage ? l10n.trChange : l10n.trPick,
+                      ),
                     ),
                   ],
                 ),
               ),
             const Divider(),
-
-            // Interactive Free-Drag Watermark Canvas
             Padding(
               padding: const EdgeInsets.all(FremSpacing.gutterSm),
               child: Column(
@@ -436,7 +424,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Posisi & Pratinjau (Geser Bebas)',
+                        l10n.trWatermarkPosPreview,
                         style: Theme.of(context).textTheme.labelMedium,
                       ),
                       Text(
@@ -454,29 +442,28 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                     onMoved: (x, y) => controller.setWatermarkOffset(x, y),
                   ),
                   const SizedBox(height: 8),
-                  // Quick position snap pills
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: [
                       _QuickPosChip(
-                        label: 'Kiri Atas',
+                        label: '↖',
                         onTap: () => controller.setWatermarkOffset(0.18, 0.14),
                       ),
                       _QuickPosChip(
-                        label: 'Kanan Atas',
+                        label: '↗',
                         onTap: () => controller.setWatermarkOffset(0.82, 0.14),
                       ),
                       _QuickPosChip(
-                        label: 'Tengah',
+                        label: '•',
                         onTap: () => controller.setWatermarkOffset(0.50, 0.50),
                       ),
                       _QuickPosChip(
-                        label: 'Kiri Bawah',
+                        label: '↙',
                         onTap: () => controller.setWatermarkOffset(0.18, 0.88),
                       ),
                       _QuickPosChip(
-                        label: 'Kanan Bawah',
+                        label: '↘',
                         onTap: () => controller.setWatermarkOffset(0.82, 0.88),
                       ),
                     ],
@@ -489,7 +476,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
               child: FremSlider(
                 compact: true,
-                label: 'Ukuran Watermark',
+                label: l10n.trWatermarkSize,
                 valueText: '${(prefs.watermarkScale * 100).round()}%',
                 value: prefs.watermarkScale,
                 min: 0.08,
@@ -501,7 +488,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
               child: FremSlider(
                 compact: true,
-                label: 'Opasitas Watermark',
+                label: l10n.trWatermarkOpacity,
                 valueText: '${(prefs.watermarkOpacity * 100).round()}%',
                 value: prefs.watermarkOpacity,
                 min: 0.15,
@@ -512,10 +499,9 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
           ],
           const Divider(),
           _NavRow(
-            label: 'Grid Komposisi Default Editor',
-            subtitle: 'Garis panduan pembingkaian otomatis saat membuka editor',
-            value: _SettingsLabels.gridLong(prefs.defaultGridMode),
-            onTap: () => _pickGridMode(context, prefs, controller),
+            label: l10n.trDefaultGrid,
+            value: _SettingsLabels.gridLong(prefs.defaultGridMode, l10n),
+            onTap: () => _pickGridMode(context, prefs, controller, l10n),
           ),
         ],
       ),
@@ -543,10 +529,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
           ),
           const Divider(),
           _SwitchRow(
-            label: 'Mode Hemat RAM (HP Entry-Level)',
-            subtitle: prefs.lowRamPreviewMode
-                ? 'Aktif · Pratinjau 720p untuk kelancaran maksimal di RAM 2–3 GB'
-                : 'Standar · Pratinjau tajam 1080p real-time GPU',
+            label: l10n.trLowRamMode,
             value: prefs.lowRamPreviewMode,
             onChanged: controller.setLowRamPreviewMode,
           ),
@@ -560,31 +543,38 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
     WidgetRef ref,
     PhotoLibraryState library,
   ) {
+    final l10n = AppLocalizations.of(context);
     return [
       _GroupedCard(
         children: [
           _NavRow(
-            label: 'Kelola Preset Studio',
+            label: l10n.trToolPresets,
             subtitle:
-                '${library.allPresets.length} total preset (${library.customPresets.length} kustom)',
-            value: 'Buka',
+                '${library.allPresets.length} (${library.customPresets.length} ${l10n.filterCustom})',
+            value: l10n.trOpen,
             onTap: () => context.push('/tools/presets'),
           ),
           const Divider(),
           _NavRow(
-            label: 'Backup Preset Kustom (.frempreset)',
-            subtitle:
-                '${library.customPresets.length} preset kustom siap dicadangkan / dibagikan',
-            value: 'Ekspor',
+            label: l10n.trBackupPresetsTitle,
+            subtitle: l10n.trBackupPresetsSub,
+            value: l10n.trExport,
             highlightValue: true,
-            onTap: () => _backupPresets(context, ref),
+            onTap: () => FremPresetIoService.showSelectiveBackupDialog(
+              context,
+              ref,
+            ),
           ),
           const Divider(),
           _NavRow(
-            label: 'Impor Preset dari JSON / Clipboard',
-            subtitle: 'Pulihkan preset kustom dari cadangan atau kiriman teman',
-            value: 'Impor',
-            onTap: () => _importPresetsDialog(context, ref),
+            label: l10n.trImportPresetFileTitle,
+            subtitle: l10n.trImportPresetFileSub,
+            value: l10n.trImport,
+            highlightValue: true,
+            onTap: () => FremPresetIoService.importPresetFromFile(
+              context,
+              ref,
+            ),
           ),
         ],
       ),
@@ -743,8 +733,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
       _GroupedCard(
         children: [
           _SwitchRow(
-            label: 'Auto-Hapus Riwayat Lama (> 30 Hari)',
-            subtitle: 'Jaga ruang penyimpanan tetap lega secara otomatis',
+            label: l10n.trAutoClean30Days,
             value: prefs.autoCleanHistory30Days,
             onChanged: controller.setAutoCleanHistory30Days,
           ),
@@ -763,7 +752,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${prefs.formattedCacheSize} terpakai · ${library.photos.length} riwayat edit',
+                        '${prefs.formattedCacheSize} · ${library.photos.length} ${l10n.trPhotos}',
                         style: FremTypography.mono(
                           fontSize: 11,
                           color: scheme.onSurfaceVariant,
@@ -797,6 +786,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
     BuildContext context,
     AppPreferencesController controller,
   ) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return [
       _GroupedCard(
@@ -821,7 +811,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                         border: Border.all(color: scheme.outlineVariant),
                       ),
                       child: Text(
-                        'Versi 1.0',
+                        l10n.trVersion10,
                         style: FremTypography.mono(
                           fontSize: 11,
                           color: scheme.primary,
@@ -832,7 +822,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Frem adalah studio edit foto minimalis untuk Android dan iOS yang dirancang ringan untuk segala jenis smartphone. Dilengkapi penyesuaian cahaya, kurva warna RGB, HSL, crop berbagai ukuran, hapus & ganti latar belakang, kolase foto, serta preset kustom non-destruktif.',
+                  l10n.trAboutDescription,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         height: 1.5,
                         color: scheme.onSurfaceVariant,
@@ -843,29 +833,23 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
           ),
           const Divider(),
           _NavRow(
-            label: 'Bagikan Aplikasi Frem',
-            subtitle:
-                'Kirim tautan Frem ke WhatsApp, Telegram, atau sosmed lain',
-            value: 'Bagikan',
+            label: l10n.trShareAppTitle,
+            value: l10n.share,
             highlightValue: true,
             onTap: () => FremShareService.shareLink(
-              subject: 'Frem — Studio Edit Foto Ringan',
-              text:
-                  'Edit foto profesional ringan untuk Android & iOS dengan Frem Studio!\n${FremShareService.appShareUrl}',
+              subject: 'Frem Studio',
+              text: 'Frem Studio\n${FremShareService.appShareUrl}',
             ),
           ),
           const Divider(),
           _NavRow(
-            label: 'Reset Pengaturan ke Default',
-            subtitle: 'Kembalikan format ekspor, watermark, & preferensi awal',
-            value: 'Reset',
+            label: l10n.trResetSettingsTitle,
+            value: l10n.trReset,
             onTap: () async {
               await controller.resetDefaults();
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Pengaturan dikembalikan ke bawaan.'),
-                  ),
+                  SnackBar(content: Text(l10n.trResetSettingsTitle)),
                 );
               }
             },
@@ -910,6 +894,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
     BuildContext context,
     AppPreferencesState prefs,
     AppPreferencesController controller,
+    AppLocalizations l10n,
   ) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -919,7 +904,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
           children: [
             for (final res in ExportResolution.values)
               ListTile(
-                title: Text(_SettingsLabels.resolutionLong(res)),
+                title: Text(_SettingsLabels.resolutionLong(res, l10n)),
                 trailing: prefs.defaultExportResolution == res
                     ? Icon(
                         Icons.check_rounded,
@@ -1046,6 +1031,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
     BuildContext context,
     AppPreferencesState prefs,
     AppPreferencesController controller,
+    AppLocalizations l10n,
   ) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -1061,7 +1047,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                       : Icons.grid_on_rounded,
                   size: 20,
                 ),
-                title: Text(_SettingsLabels.gridLong(mode)),
+                title: Text(_SettingsLabels.gridLong(mode, l10n)),
                 trailing: prefs.defaultGridMode == mode
                     ? Icon(
                         Icons.check_rounded,
@@ -1077,72 +1063,6 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _backupPresets(BuildContext context, WidgetRef ref) async {
-    final library = ref.read(photoLibraryProvider);
-    if (library.customPresets.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Belum ada preset kustom untuk dicadangkan.'),
-        ),
-      );
-      return;
-    }
-
-    final jsonStr =
-        ref.read(photoLibraryProvider.notifier).exportCustomPresetsJson();
-    await Clipboard.setData(ClipboardData(text: jsonStr));
-
-    try {
-      final dir = await getTemporaryDirectory();
-      final outFile = File(
-        '${dir.path}${Platform.pathSeparator}frem_presets_backup.frempreset.json',
-      );
-      await outFile.writeAsString(jsonStr, flush: true);
-      await Share.shareXFiles(
-        [XFile(outFile.path)],
-        subject: 'Backup Preset Frem Studio',
-        text:
-            'Cadangan ${library.customPresets.length} preset kustom Frem Studio (.frempreset.json)',
-      );
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('JSON backup preset berhasil disalin ke clipboard.'),
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _importPresetsDialog(BuildContext context, WidgetRef ref) async {
-    final raw = await showDialog<String>(
-      context: context,
-      builder: (_) => const _ImportPresetsJsonDialog(),
-    );
-    if (raw == null || raw.trim().isEmpty || !context.mounted) return;
-    try {
-      final count = ref
-          .read(photoLibraryProvider.notifier)
-          .importCustomPresetsJson(raw.trim());
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            count > 0
-                ? '$count preset kustom berhasil diimpor!'
-                : 'Semua preset pada cadangan tersebut sudah ada.',
-          ),
-        ),
-      );
-    } catch (_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Format JSON cadangan preset tidak valid.'),
-        ),
-      );
-    }
   }
 
   Future<void> _confirmClearStorage(BuildContext context, WidgetRef ref) async {
@@ -1224,15 +1144,17 @@ abstract final class _SettingsLabels {
         ExportFormat.webp => 'WebP',
       };
 
-  static String resolutionShort(ExportResolution r) => switch (r) {
-        ExportResolution.original => 'Asli',
+  static String resolutionShort(ExportResolution r, AppLocalizations l10n) =>
+      switch (r) {
+        ExportResolution.original => l10n.originalLabel,
         ExportResolution.uhd4k => '4K',
         ExportResolution.qhd2k => '2K',
         ExportResolution.web => 'Web',
       };
 
-  static String resolutionLong(ExportResolution r) => switch (r) {
-        ExportResolution.original => 'Asli',
+  static String resolutionLong(ExportResolution r, AppLocalizations l10n) =>
+      switch (r) {
+        ExportResolution.original => l10n.originalLabel,
         ExportResolution.uhd4k => '4K (3840px)',
         ExportResolution.qhd2k => '2K (2560px)',
         ExportResolution.web => 'Web (1600px)',
@@ -1243,15 +1165,17 @@ abstract final class _SettingsLabels {
         ExportColorSpace.srgb => 'sRGB',
       };
 
-  static String gridShort(EditorGridMode mode) => switch (mode) {
-        EditorGridMode.off => 'Mati',
+  static String gridShort(EditorGridMode mode, AppLocalizations l10n) =>
+      switch (mode) {
+        EditorGridMode.off => l10n.trGridOff,
         EditorGridMode.ruleOfThirds => '3×3',
         EditorGridMode.goldenRatio => 'Golden',
         EditorGridMode.diagonal => 'Diagonal',
       };
 
-  static String gridLong(EditorGridMode mode) => switch (mode) {
-        EditorGridMode.off => 'Mati',
+  static String gridLong(EditorGridMode mode, AppLocalizations l10n) =>
+      switch (mode) {
+        EditorGridMode.off => l10n.trGridOff,
         EditorGridMode.ruleOfThirds => 'Rule of Thirds (3×3)',
         EditorGridMode.goldenRatio => 'Golden Ratio',
         EditorGridMode.diagonal => 'Diagonal',
@@ -1540,67 +1464,6 @@ class _TextInputDialogState extends State<_TextInputDialog> {
   }
 }
 
-class _ImportPresetsJsonDialog extends StatefulWidget {
-  const _ImportPresetsJsonDialog();
-
-  @override
-  State<_ImportPresetsJsonDialog> createState() =>
-      _ImportPresetsJsonDialogState();
-}
-
-class _ImportPresetsJsonDialogState extends State<_ImportPresetsJsonDialog> {
-  final TextEditingController _ctrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Impor Preset JSON'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _ctrl,
-            maxLines: 5,
-            decoration: const InputDecoration(
-              hintText: 'Tempel isi file .frempreset.json di sini...',
-            ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () async {
-                final data = await Clipboard.getData(Clipboard.kTextPlain);
-                if (data?.text != null && mounted) {
-                  _ctrl.text = data!.text!;
-                }
-              },
-              icon: const Icon(Icons.content_paste_rounded, size: 16),
-              label: const Text('Tempel dari Clipboard'),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_ctrl.text),
-          child: const Text('Impor'),
-        ),
-      ],
-    );
-  }
-}
-
 class _GroupedCard extends StatelessWidget {
   const _GroupedCard({required this.children});
   final List<Widget> children;
@@ -1694,11 +1557,9 @@ class _SwitchRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
-    this.subtitle,
   });
 
   final String label;
-  final String? subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -1712,16 +1573,7 @@ class _SwitchRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: Theme.of(context).textTheme.labelMedium),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ],
-            ),
+            child: Text(label, style: Theme.of(context).textTheme.labelMedium),
           ),
           const SizedBox(width: 8),
           Switch(value: value, onChanged: onChanged),

@@ -14,6 +14,7 @@ import '../../../core/engine/histogram_analyzer.dart';
 import '../../../core/engine/photo_proxy_loader.dart';
 import '../../../core/engine/subject_mask_engine.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/l10n/frem_l10n_ext.dart';
 import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/app_preferences_provider.dart';
@@ -623,7 +624,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             ),
                             _ToolTabButton(
                               icon: Icons.crop_rounded,
-                              label: 'Crop',
+                              label: l10n.trTabCrop,
                               selected: _activeTab == EditorToolTab.crop,
                               onTap: () => setState(() {
                                 _showBackgroundRemoval = false;
@@ -633,7 +634,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             ),
                             _ToolTabButton(
                               icon: Icons.face_retouching_natural_outlined,
-                              label: 'Poles',
+                              label: l10n.trTabRetouch,
                               selected: _activeTab == EditorToolTab.retouch,
                               onTap: () => setState(() {
                                 _showBackgroundRemoval = false;

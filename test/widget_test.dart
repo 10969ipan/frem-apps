@@ -55,12 +55,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mode Tampilan'), findsOneWidget);
 
+    // 5. Switch language to English and verify full UI translation
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(find.text('Appearance & Language'), findsOneWidget);
+
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
+    expect(find.text('Export & Color'), findsOneWidget);
 
-    // 5. Open Gallery tab (Lightroom-style clean dropdown header)
-    await tester.tap(find.text('Galeri'));
+    // 6. Open Gallery tab in English
+    await tester.tap(find.text('Gallery'));
     await tester.pumpAndSettle();
-    expect(find.text('Foto di perangkat'), findsOneWidget);
+    expect(find.text('Device photos'), findsOneWidget);
+
+    // 7. Return to Home and verify English Studio Tools
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Studio Tools'), findsOneWidget);
+    expect(find.text('Collage'), findsOneWidget);
   });
 }

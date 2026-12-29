@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/frem_tokens.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/frem_l10n_ext.dart';
 import '../services/photo_library_provider.dart';
 
 /// Slim non-intrusive top banner shown whenever the user has copied a preset:
 /// `Preset tersalin: <Name>` with a single `×` dismiss button (never navigates away).
 class CopiedPresetBanner extends ConsumerWidget {
   const CopiedPresetBanner({
-    this.subtitle = 'Tahan foto di Galeri atau Hasil Edit untuk menempelkan preset',
+    this.subtitle,
     this.margin = const EdgeInsets.fromLTRB(
       FremSpacing.pageMargin,
       4,
@@ -18,11 +20,12 @@ class CopiedPresetBanner extends ConsumerWidget {
     super.key,
   });
 
-  final String subtitle;
+  final String? subtitle;
   final EdgeInsetsGeometry margin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final library = ref.watch(photoLibraryProvider);
     if (!library.hasCopiedPreset) return const SizedBox.shrink();
 
@@ -50,7 +53,7 @@ class CopiedPresetBanner extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Preset tersalin: ${library.copiedPresetName ?? 'Kustom'}',
+                    '${l10n.trPresetCopiedPrefix} ${library.copiedPresetName ?? l10n.filterCustom}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -58,7 +61,7 @@ class CopiedPresetBanner extends ConsumerWidget {
                         ),
                   ),
                   Text(
-                    subtitle,
+                    subtitle ?? l10n.trPresetCopiedHint,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context)

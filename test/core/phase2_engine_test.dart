@@ -8,6 +8,7 @@ import 'package:frem/core/engine/dng_raw_decoder.dart';
 import 'package:frem/core/engine/export_pipeline.dart';
 import 'package:frem/core/engine/gpu_shader_renderer.dart';
 import 'package:frem/core/engine/icc_exif_writer.dart';
+import 'package:frem/core/engine/lightroom_xmp_codec.dart';
 import 'package:frem/core/models/edit_config.dart';
 import 'package:frem/core/models/export_options.dart';
 import 'package:frem/core/models/photo_asset.dart';
@@ -388,6 +389,55 @@ void main() {
       expect(decodedOut.getPixel(60, 60).r, greaterThan(200));
       // Corner pixel (2, 2) should remain dark!
       expect(decodedOut.getPixel(2, 2).r, lessThan(40));
+    });
+
+    test('LightroomXmpPresetCodec roundtrips Adobe Lightroom .xmp presets & selective JSON backup', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final ctrl = container.read(photoLibraryProvider.notifier);
+
+      final p1 = ctrl.saveCustomPreset(
+        'Cinematix',
+        const EditConfig(
+          light: LightAdjustment(exposureEv: 0.35, contrast: 22, shadows: 18),
+          color: ColorAdjustment(
+            temperatureK: 6100,
+            tint: 6,
+            saturation: 12,
+            hsl: {
+              HslColorBand.orange: HslChannelAdjustment(hue: -5, saturation: 14, luminance: 8),
+            },
+          ),
+          preset: PresetAdjustment(presetId: 'teal_orange', intensity: 0.9, shaderIndex: 11),
+        ),
+      );
+      ctrl.saveCustomPreset(
+        'Monochrome X',
+        const EditConfig(
+          preset: PresetAdjustment(presetId: 'noir', intensity: 1.0, shaderIndex: 2),
+        ),
+      );
+
+      // Selective JSON backup exports ONLY p1
+      final selectiveJson = ctrl.exportCustomPresetsJson(onlyIds: {p1.id});
+      expect(selectiveJson, contains('Cinematix'));
+      expect(selectiveJson, isNot(contains('Monochrome X')));
+
+      // Export p1 to standard Adobe Lightroom .xmp and parse it back
+      final xmp = LightroomXmpPresetCodec.exportPresetToXmp(p1);
+      expect(xmp, contains('crs:PresetType="Normal"'));
+      expect(xmp, contains('crs:Exposure2012="0.35"'));
+      expect(xmp, contains('crs:HueAdjustmentOrange="-5"'));
+
+      final parsed = LightroomXmpPresetCodec.parseXmpToPreset(xmp);
+      expect(parsed.name, 'Cinematix');
+      expect(parsed.customConfig!.light.exposureEv, closeTo(0.35, 1e-4));
+      expect(parsed.customConfig!.light.contrast, closeTo(22, 1e-4));
+      expect(parsed.customConfig!.color.temperatureK, 6100);
+      expect(
+        parsed.customConfig!.color.channelFor(HslColorBand.orange).saturation,
+        closeTo(14, 1e-4),
+      );
     });
   });
 }

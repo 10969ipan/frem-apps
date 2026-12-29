@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
+import '../../../core/l10n/app_localizations.dart';
+import '../../../core/l10n/frem_l10n_ext.dart';
 import '../../../core/models/edit_config.dart';
 import '../../../core/models/preset_change_summary.dart';
 import '../../../core/services/photo_library_provider.dart';
+import '../../../core/services/preset_io_service.dart';
 import '../../../core/widgets/preset_details_sheet.dart';
 
 /// Preset Manager screen (`/tools/presets`) — manage Custom Presets (rename,
@@ -17,6 +19,7 @@ class PresetManagerScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
     final custom = library.customPresets;
@@ -24,75 +27,19 @@ class PresetManagerScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kelola Preset'),
+        title: Text(l10n.trToolPresets),
         actions: [
           IconButton(
-            tooltip: 'Backup Preset (Salin JSON)',
+            tooltip: l10n.trBackupPresetsTitle,
             icon: const Icon(Icons.upload_file_outlined, size: 20),
-            onPressed: () async {
-              if (custom.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Belum ada preset kustom untuk dibackup.'),
-                  ),
-                );
-                return;
-              }
-              final jsonStr = ref
-                  .read(photoLibraryProvider.notifier)
-                  .exportCustomPresetsJson();
-              await Clipboard.setData(ClipboardData(text: jsonStr));
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Backup ${custom.length} preset kustom disalin ke clipboard.',
-                    ),
-                  ),
-                );
-              }
-            },
+            onPressed: () =>
+                FremPresetIoService.showSelectiveBackupDialog(context, ref),
           ),
           IconButton(
-            tooltip: 'Impor Preset dari Clipboard',
+            tooltip: l10n.trImportPresetFileTitle,
             icon: const Icon(Icons.download_outlined, size: 20),
-            onPressed: () async {
-              final clip = await Clipboard.getData(Clipboard.kTextPlain);
-              if (clip?.text == null || clip!.text!.trim().isEmpty) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Clipboard kosong. Salin JSON backup dulu.'),
-                    ),
-                  );
-                }
-                return;
-              }
-              try {
-                final count = ref
-                    .read(photoLibraryProvider.notifier)
-                    .importCustomPresetsJson(clip.text!.trim());
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        count > 0
-                            ? '$count preset kustom berhasil diimpor!'
-                            : 'Semua preset pada cadangan sudah tersedia.',
-                      ),
-                    ),
-                  );
-                }
-              } catch (_) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Isi clipboard bukan JSON preset Frem.'),
-                    ),
-                  );
-                }
-              }
-            },
+            onPressed: () =>
+                FremPresetIoService.importPresetFromFile(context, ref),
           ),
         ],
       ),
@@ -103,11 +50,11 @@ class PresetManagerScreen extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Preset Kustom',
+                l10n.trCustomPresets,
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               Text(
-                '${custom.length} Preset',
+                '${custom.length} ${l10n.tabPreset}',
                 style: FremTypography.mono(
                   fontSize: 11,
                   color: scheme.onSurfaceVariant,
@@ -258,7 +205,7 @@ class PresetManagerScreen extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Preset Bawaan Studio',
+                l10n.trBuiltInPresets,
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               Text(

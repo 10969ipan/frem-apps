@@ -7,6 +7,8 @@ import '../../../../app/theme/frem_tokens.dart';
 import '../../../../app/theme/frem_typography.dart';
 import '../../../../core/engine/edit_history_controller.dart';
 import '../../../../core/engine/gpu_shader_renderer.dart';
+import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/l10n/frem_l10n_ext.dart';
 import '../../../../core/models/edit_config.dart';
 import '../../../../core/models/photo_asset.dart';
 import 'crop_overlay.dart';
@@ -27,6 +29,7 @@ class CropPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final config = ref.watch(editHistoryProvider).current;
     final ctrl = ref.read(editHistoryProvider.notifier);
@@ -130,7 +133,7 @@ class CropPanel extends ConsumerWidget {
                   border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: Text(
-                  'Reset',
+                  l10n.trReset,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: crop.isModified
                             ? scheme.onSurface
@@ -145,7 +148,7 @@ class CropPanel extends ConsumerWidget {
 
         // Hint line
         Text(
-          'Geser sudut/sisi di foto untuk crop manual atau pilih rasio platform:',
+          l10n.trCropHint,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
         ),
         const SizedBox(height: FremSpacing.gutterXs),

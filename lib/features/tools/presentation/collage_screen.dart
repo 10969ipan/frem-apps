@@ -10,6 +10,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
+import '../../../core/l10n/app_localizations.dart';
+import '../../../core/l10n/frem_l10n_ext.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/gallery_saver_service.dart';
@@ -438,19 +440,20 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kolase Foto'),
+        title: Text(l10n.trToolCollage),
         actions: [
           IconButton(
-            tooltip: 'Pilih Beberapa Foto Sekaligus',
+            tooltip: l10n.trChoosePhoto,
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
             onPressed: _pickMultiFromSystem,
           ),
           IconButton(
-            tooltip: 'Bagikan ke Sosmed / Aplikasi',
+            tooltip: l10n.share,
             icon: const Icon(Icons.share_outlined, size: 19),
             onPressed: _exporting ? null : _shareCollage,
           ),
@@ -464,7 +467,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
                       height: 14,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Simpan'),
+                  : Text(l10n.trSave),
             ),
           ),
         ],

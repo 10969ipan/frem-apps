@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/dng_raw_decoder.dart';
 import '../engine/exif_reader.dart';
 import '../engine/export_pipeline.dart';
+import '../engine/lightroom_xmp_codec.dart';
 import '../engine/photo_proxy_loader.dart';
 import '../models/edit_config.dart';
 import '../models/export_options.dart';
@@ -497,7 +498,8 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
   }
 
   StudioPreset saveCustomPreset(String name, EditConfig config) {
-    final id = 'custom-${DateTime.now().millisecondsSinceEpoch}';
+    final id =
+        'custom-${DateTime.now().microsecondsSinceEpoch}-${state.customPresets.length}';
     final resolvedShader = config.preset.resolvedShaderIndex;
     final normalizedConfig = config.copyWith(
       preset: config.preset.copyWith(
@@ -554,14 +556,48 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     _persistRecentPresets();
   }
 
-  /// Exports all custom presets as a portable JSON backup string (`.frempreset.json`).
-  String exportCustomPresetsJson() {
+  /// Exports selected (or all) custom presets as a portable JSON backup string.
+  String exportCustomPresetsJson({Set<String>? onlyIds}) {
+    final chosen = (onlyIds == null || onlyIds.isEmpty)
+        ? state.customPresets
+        : state.customPresets.where((p) => onlyIds.contains(p.id)).toList();
     final payload = {
       'format': 'frem_presets_v1',
       'exportedAt': DateTime.now().toIso8601String(),
-      'presets': state.customPresets.map((p) => p.toJson()).toList(),
+      'presets': chosen.map((p) => p.toJson()).toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  /// Exports a single preset to standard Adobe Lightroom `.xmp` format.
+  String exportPresetToLightroomXmp(StudioPreset preset) =>
+      LightroomXmpPresetCodec.exportPresetToXmp(preset);
+
+  /// Imports presets from either a Frem `.json` backup OR an Adobe Lightroom `.xmp` file.
+  int importPresetFileContent({
+    required String content,
+    String? fileName,
+  }) {
+    final trimmed = content.trim();
+    final lowerName = (fileName ?? '').toLowerCase();
+    if (lowerName.endsWith('.xmp') ||
+        trimmed.startsWith('<') ||
+        trimmed.contains('x:xmpmeta') ||
+        trimmed.contains('crs:Exposure2012')) {
+      final parsed = LightroomXmpPresetCodec.parseXmpToPreset(
+        trimmed,
+        fallbackName: fileName,
+      );
+      final existingNames =
+          state.customPresets.map((p) => p.name.toLowerCase()).toSet();
+      if (existingNames.contains(parsed.name.toLowerCase())) {
+        return 0;
+      }
+      state = state.copyWith(customPresets: [...state.customPresets, parsed]);
+      _persistCustomPresets();
+      return 1;
+    }
+    return importCustomPresetsJson(trimmed);
   }
 
   /// Imports custom presets from a JSON backup string, returning how many were added.

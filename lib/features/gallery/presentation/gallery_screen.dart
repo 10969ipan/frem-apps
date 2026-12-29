@@ -7,6 +7,7 @@ import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/engine/export_pipeline.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/l10n/frem_l10n_ext.dart';
 import '../../../core/models/export_options.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/app_preferences_provider.dart';
@@ -148,10 +149,10 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     }
   }
 
-  String _segmentByText() => switch (_segmentBy) {
-        _SegmentBy.day => 'Segmen menurut Hari',
-        _SegmentBy.week => 'Segmen menurut Minggu',
-        _SegmentBy.month => 'Segmen menurut Bulan',
+  String _segmentByText(AppLocalizations l10n) => switch (_segmentBy) {
+        _SegmentBy.day => l10n.trSegmentByDay,
+        _SegmentBy.week => l10n.trSegmentByWeek,
+        _SegmentBy.month => l10n.trSegmentByMonth,
       };
 
   String _formatDateTime(DateTime dt) {
@@ -414,20 +415,20 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   }
 
   Future<void> _confirmDeleteSelectedSavedPhotos() async {
+    final l10n = AppLocalizations.of(context);
     final ids = _selectedSavedIds.toSet();
     if (ids.isEmpty) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus dari Daftar Edit?'),
+        title: Text(l10n.trDeleteFromEditsTitle),
         content: Text(
-          'Hapus ${ids.length} foto salinan dari daftar Edit Frem?\n\n'
-          'File asli / RAW di galeri perangkat Anda tetap aman dan tidak akan terhapus.',
+          '${ids.length} ${l10n.trPhotos}\n\n${l10n.trDeleteRawSafeNote}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
+            child: Text(l10n.trCancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -435,7 +436,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Hapus'),
+            child: Text(l10n.trDelete),
           ),
         ],
       ),
@@ -612,6 +613,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
 
   /// Filter bottom sheet (checkboxes)
   void _showFilterSheet(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
@@ -635,7 +637,10 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 18, 12, 10),
                   child: Row(
                     children: [
-                      Text('Filter', style: Theme.of(ctx).textTheme.titleMedium),
+                      Text(
+                        l10n.trFilterTitle,
+                        style: Theme.of(ctx).textTheme.titleMedium,
+                      ),
                       const Spacer(),
                       if (_hasActiveFilter)
                         TextButton(
@@ -646,7 +651,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                             _filterLandscape = true;
                             _customDateRange = null;
                           }),
-                          child: const Text('Reset'),
+                          child: Text(l10n.trReset),
                         ),
                     ],
                   ),
@@ -660,29 +665,29 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ),
                 CheckboxListTile(
                   secondary: const Icon(Icons.raw_on_outlined, size: 22),
-                  title: const Text('Mentah (RAW / DNG)'),
+                  title: Text(l10n.trRawFiles),
                   value: _filterRaw,
                   onChanged: (v) => toggle(() => _filterRaw = v ?? true),
                 ),
                 CheckboxListTile(
                   secondary: const Icon(Icons.crop_portrait_rounded, size: 22),
-                  title: const Text('Foto Potret'),
+                  title: Text(l10n.trPortraitPhotos),
                   value: _filterPortrait,
                   onChanged: (v) => toggle(() => _filterPortrait = v ?? true),
                 ),
                 CheckboxListTile(
                   secondary: const Icon(Icons.crop_landscape_rounded, size: 22),
-                  title: const Text('Foto Lanskap'),
+                  title: Text(l10n.trLandscapePhotos),
                   value: _filterLandscape,
                   onChanged: (v) => toggle(() => _filterLandscape = v ?? true),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.date_range_rounded, size: 22),
-                  title: const Text('Rentang Tanggal Kustom'),
+                  title: Text(l10n.trCustomDateRange),
                   subtitle: Text(
                     _customDateRange == null
-                        ? 'Semua tanggal'
+                        ? l10n.trAllDates
                         : '${_monthsShort[_customDateRange!.start.month - 1]} ${_customDateRange!.start.day}, ${_customDateRange!.start.year} – ${_monthsShort[_customDateRange!.end.month - 1]} ${_customDateRange!.end.day}, ${_customDateRange!.end.year}',
                     style: FremTypography.mono(
                       fontSize: 11,
@@ -728,6 +733,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     BuildContext context,
     List<PhotoAsset> filteredSaved,
   ) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
@@ -750,7 +756,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
                   child: Text(
-                    'EDIT BATCH',
+                    l10n.trEditBatch,
                     style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
                           letterSpacing: 1.0,
                           color: scheme.onSurfaceVariant,
@@ -759,13 +765,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ),
                 ListTile(
                   leading: const Icon(Icons.library_add_check_outlined),
-                  title: const Text('Pilih'),
-                  subtitle: Text(
-                    _tab == _GalleryTab.savedEdits
-                        ? 'Pilih foto edit untuk simpan galeri, tempel preset, atau hapus'
-                        : 'Pilih foto galeri untuk impor ke Edit atau tempel preset',
-                    style: Theme.of(ctx).textTheme.bodySmall,
-                  ),
+                  title: Text(l10n.trPick),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     setState(() {
@@ -782,7 +782,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   ListTile(
                     leading: const Icon(Icons.download_done_rounded),
                     title: Text(
-                      'Simpan Semua ke Galeri (${filteredSaved.length})',
+                      '${l10n.trSaveAllToGallery} (${filteredSaved.length})',
                     ),
                     onTap: () {
                       Navigator.of(ctx).pop();
@@ -793,7 +793,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
                   child: Text(
-                    'LIHAT OPSI',
+                    l10n.trViewOptions,
                     style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
                           letterSpacing: 1.0,
                           color: scheme.onSurfaceVariant,
@@ -808,7 +808,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                         : scheme.onSurfaceVariant,
                   ),
                   title: Text(
-                    'Kisi persegi',
+                    l10n.trSquareGrid,
                     style: TextStyle(
                       color: _activeViewMode == _GalleryViewMode.squareGrid
                           ? scheme.primary
@@ -829,7 +829,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                         : scheme.onSurfaceVariant,
                   ),
                   title: Text(
-                    'Kisi Rata kiri-kanan',
+                    l10n.trJustifiedGrid,
                     style: TextStyle(
                       color: _activeViewMode == _GalleryViewMode.justifiedGrid
                           ? scheme.primary
@@ -851,7 +851,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                         : scheme.onSurfaceVariant,
                   ),
                   title: Text(
-                    'Tampilan Daftar (List)',
+                    l10n.trListView,
                     style: TextStyle(
                       color: _activeViewMode == _GalleryViewMode.list
                           ? scheme.primary
@@ -866,14 +866,14 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ),
                 SwitchListTile(
                   secondary: const Icon(Icons.view_agenda_outlined),
-                  title: const Text('Segmentasi kisi'),
+                  title: Text(l10n.trGridSegmentation),
                   value: _segmentGrid,
                   onChanged: (v) => update(() => _segmentGrid = v),
                 ),
                 ListTile(
                   enabled: _segmentGrid,
                   leading: const Icon(Icons.calendar_month_outlined),
-                  title: Text(_segmentByText()),
+                  title: Text(_segmentByText(l10n)),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     Navigator.of(ctx).pop();
@@ -890,6 +890,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   }
 
   void _showSegmentBySheet(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
@@ -905,7 +906,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
               child: Text(
-                'Segmen Kisi Menurut Waktu',
+                l10n.trGridSegmentation,
                 style: Theme.of(ctx).textTheme.titleMedium,
               ),
             ),
@@ -924,9 +925,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ),
                 title: Text(
                   switch (mode) {
-                    _SegmentBy.day => 'Per Hari',
-                    _SegmentBy.week => 'Per Minggu',
-                    _SegmentBy.month => 'Per Bulan',
+                    _SegmentBy.day => l10n.trByDay,
+                    _SegmentBy.week => l10n.trByWeek,
+                    _SegmentBy.month => l10n.trByMonth,
                   },
                 ),
                 trailing: _segmentBy == mode
@@ -952,6 +953,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     BuildContext context,
     DeviceGalleryState gallery,
   ) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
@@ -979,7 +981,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      'Pilih Sumber & Album',
+                      l10n.trChooseSourceAlbum,
                       style: Theme.of(ctx).textTheme.titleMedium,
                     ),
                   ],
@@ -988,7 +990,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
                 child: Text(
-                  'BUKA DARI',
+                  l10n.trOpenFrom,
                   style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
                         letterSpacing: 1.0,
                         color: scheme.onSurfaceVariant,
@@ -1002,7 +1004,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   children: [
                     _QuickSourceIcon(
                       icon: Icons.photo_library_outlined,
-                      label: 'Galeri Sistem',
+                      label: l10n.trSystemGallery,
                       onTap: () async {
                         Navigator.of(ctx).pop();
                         final imported = await ref
@@ -1015,7 +1017,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     ),
                     _QuickSourceIcon(
                       icon: Icons.auto_fix_high_outlined,
-                      label: 'Semua Edit',
+                      label: l10n.trAllEdits,
                       onTap: () {
                         Navigator.of(ctx).pop();
                         setState(() {
@@ -1026,7 +1028,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     ),
                     _QuickSourceIcon(
                       icon: Icons.grid_view_rounded,
-                      label: 'Kolase',
+                      label: l10n.trToolCollage,
                       onTap: () {
                         Navigator.of(ctx).pop();
                         context.push('/tools/collage');
@@ -1040,7 +1042,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
                 child: Text(
-                  'Album',
+                  l10n.trAlbums,
                   style: Theme.of(ctx).textTheme.titleSmall,
                 ),
               ),
@@ -1154,8 +1156,10 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     final filteredSaved = _filterSavedPhotos(library.photos);
 
     final activeAlbumLabel = _tab == _GalleryTab.device
-        ? (deviceGallery.selectedAlbum?.name ?? 'Foto di perangkat')
-        : 'Semua foto';
+        ? ((deviceGallery.selectedAlbum?.entity.isAll ?? true)
+            ? l10n.trDevicePhotos
+            : deviceGallery.selectedAlbum!.name)
+        : l10n.trAllPhotos;
 
     return Scaffold(
       appBar: _isSelecting
@@ -1167,7 +1171,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 onPressed: () => setState(_exitSelection),
               ),
               title: Text(
-                '$_selectedCount dipilih',
+                '$_selectedCount ${l10n.trSelectedCountSuffix}',
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium
@@ -1177,7 +1181,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 if (_tab == _GalleryTab.savedEdits &&
                     _selectedSavedIds.isNotEmpty)
                   IconButton(
-                    tooltip: 'Salin Preset dari Foto Terpilih',
+                    tooltip: l10n.trCopyPreset,
                     icon: const Icon(Icons.copy_rounded,
                         size: 20, color: Colors.white),
                     onPressed: () {
@@ -1221,7 +1225,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _CompactModeChip(
-                          label: 'Perangkat',
+                          label: l10n.trTabDevice,
                           selected: _tab == _GalleryTab.device,
                           onTap: () => setState(() {
                             _tab = _GalleryTab.device;
@@ -1229,7 +1233,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                           }),
                         ),
                         _CompactModeChip(
-                          label: 'Edit (${library.photos.length})',
+                          label: '${l10n.trTabEdits} (${library.photos.length})',
                           selected: _tab == _GalleryTab.savedEdits,
                           onTap: () => setState(() {
                             _tab = _GalleryTab.savedEdits;
@@ -1255,7 +1259,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 }
               },
               icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
-              label: const Text('Impor'),
+              label: Text(l10n.trImport),
             )
           : null,
       body: Column(
@@ -1449,7 +1453,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           ),
           Expanded(
             child: Text(
-              isDevice ? 'Foto di perangkat' : 'Semua foto',
+              isDevice
+                  ? AppLocalizations.of(context).trDevicePhotos
+                  : AppLocalizations.of(context).trAllPhotos,
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
@@ -1469,6 +1475,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     List<AssetEntity> filteredDevice,
     bool hasCopiedPreset,
   ) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -1483,12 +1490,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           children: [
             _SelectionActionBtn(
               icon: Icons.move_to_inbox_rounded,
-              label: 'Impor',
+              label: l10n.trImport,
               onTap: () => _importSelectedDevicePhotos(filteredDevice),
             ),
             _SelectionActionBtn(
               icon: Icons.tune_rounded,
-              label: 'Tempel preset',
+              label: l10n.trPastePreset,
               highlighted: hasCopiedPreset,
               onTap: () => _importSelectedDevicePhotos(
                 filteredDevice,
@@ -1497,12 +1504,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
             ),
             _SelectionActionBtn(
               icon: Icons.grid_view_outlined,
-              label: 'Kolase',
+              label: l10n.trToolCollage,
               onTap: () => _openCollageFromDeviceSelection(filteredDevice),
             ),
             _SelectionActionBtn(
               icon: Icons.share_outlined,
-              label: 'Bagikan',
+              label: l10n.share,
               onTap: () => _shareSelectedDevicePhotos(filteredDevice),
             ),
           ],
@@ -1517,6 +1524,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     List<PhotoAsset> filteredSaved,
     bool hasCopiedPreset,
   ) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -1531,7 +1539,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           children: [
             _SelectionActionBtn(
               icon: Icons.share_outlined,
-              label: 'Bagikan',
+              label: l10n.share,
               onTap: () {
                 final targets = filteredSaved
                     .where((p) => _selectedSavedIds.contains(p.id))
@@ -1541,7 +1549,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
             ),
             _SelectionActionBtn(
               icon: Icons.download_done_rounded,
-              label: 'Simpan',
+              label: l10n.trSave,
               onTap: () {
                 final targets = filteredSaved
                     .where((p) => _selectedSavedIds.contains(p.id))
@@ -1551,7 +1559,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
             ),
             _SelectionActionBtn(
               icon: Icons.grid_view_outlined,
-              label: 'Kolase',
+              label: l10n.trToolCollage,
               onTap: () {
                 final paths = filteredSaved
                     .where((p) => _selectedSavedIds.contains(p.id))
@@ -1566,18 +1574,18 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
             ),
             _SelectionActionBtn(
               icon: Icons.tune_rounded,
-              label: 'Tempelkan',
+              label: l10n.trPasteEdits,
               highlighted: hasCopiedPreset,
               onTap: () => _pastePresetToSelectedSavedPhotos(filteredSaved),
             ),
             _SelectionActionBtn(
               icon: Icons.info_outline_rounded,
-              label: 'Info',
+              label: l10n.trInfo,
               onTap: () => _showSelectedSavedInfo(filteredSaved),
             ),
             _SelectionActionBtn(
               icon: Icons.delete_outline_rounded,
-              label: 'Hapus',
+              label: l10n.trDelete,
               danger: true,
               onTap: _confirmDeleteSelectedSavedPhotos,
             ),

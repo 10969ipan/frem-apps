@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/frem_tokens.dart';
 import '../../../../core/engine/edit_history_controller.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/l10n/frem_l10n_ext.dart';
 import '../../../../core/models/edit_config.dart';
 import '../../../../core/models/photo_asset.dart';
 import '../../../../core/models/preset_change_summary.dart';
@@ -71,14 +72,14 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                     ),
                     const SizedBox(width: 6),
                     _CategoryPill(
-                      label: 'Potret',
+                      label: l10n.trCategoryPortrait,
                       selected: _category == PresetCategory.portrait,
                       onTap: () =>
                           setState(() => _category = PresetCategory.portrait),
                     ),
                     const SizedBox(width: 6),
                     _CategoryPill(
-                      label: 'Sinema',
+                      label: l10n.trCategoryCinema,
                       selected: _category == PresetCategory.cinema,
                       onTap: () =>
                           setState(() => _category = PresetCategory.cinema),
@@ -301,7 +302,7 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'Detail',
+                  l10n.trDetail,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         fontSize: 10.5,
                         color: scheme.primary,
