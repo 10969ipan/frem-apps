@@ -21,6 +21,9 @@ class BackgroundRemovalPanel extends ConsumerStatefulWidget {
     required this.onToggleRestoreErase,
     required this.onBrushSizeChanged,
     required this.onClose,
+    this.aiEngineLabel = 'ML Kit AI',
+    this.cloudBusy = false,
+    this.onRunCloudAiCutout,
     super.key,
   });
 
@@ -31,6 +34,9 @@ class BackgroundRemovalPanel extends ConsumerStatefulWidget {
   final ValueChanged<bool> onToggleRestoreErase;
   final ValueChanged<double> onBrushSizeChanged;
   final VoidCallback onClose;
+  final String aiEngineLabel;
+  final bool cloudBusy;
+  final VoidCallback? onRunCloudAiCutout;
 
   @override
   ConsumerState<BackgroundRemovalPanel> createState() =>
@@ -78,15 +84,59 @@ class _BackgroundRemovalPanelState
             ),
             const SizedBox(width: 4),
             Text(
-              'Hapus Latar Otomatis',
+              'Hapus Latar',
               style: Theme.of(context).textTheme.labelLarge,
             ),
             const SizedBox(width: 6),
-            Text(
-              'AI',
-              style: FremTypography.mono(fontSize: 11, color: scheme.primary),
+            Flexible(
+              child: Text(
+                widget.aiEngineLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: FremTypography.mono(fontSize: 10.5, color: scheme.primary),
+              ),
             ),
             const Spacer(),
+            if (widget.onRunCloudAiCutout != null) ...[
+              InkWell(
+                borderRadius: BorderRadius.circular(FremRadius.full),
+                onTap: widget.cloudBusy ? null : widget.onRunCloudAiCutout,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(FremRadius.full),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.cloudBusy)
+                        const SizedBox(
+                          width: 11,
+                          height: 11,
+                          child: CircularProgressIndicator(strokeWidth: 1.8),
+                        )
+                      else
+                        Icon(
+                          Symbols.auto_awesome_rounded,
+                          size: 12,
+                          color: scheme.primary,
+                        ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Cloud HD',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              fontSize: 10,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             GestureDetector(
               onTap: () {
                 widget.onToggleBrushMode(false);

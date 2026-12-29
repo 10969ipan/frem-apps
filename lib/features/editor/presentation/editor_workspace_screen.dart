@@ -25,6 +25,7 @@ import '../../../core/models/photo_asset.dart';
 import '../../../core/models/preset_change_summary.dart';
 import '../../../core/services/ai_text_edit_service.dart';
 import '../../../core/services/app_preferences_provider.dart';
+import '../../../core/services/cloud_studio_ai_service.dart';
 import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/edited_thumb_cache.dart';
 import '../../../core/services/photo_library_provider.dart';
@@ -144,6 +145,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   DecodedPhotoProxy? _proxy;
   Uint8List? _baseSubjectMatte;
   bool _usedMlKitMask = false;
+  String _segmentationEngineLabel = 'Studio AI';
+  bool _runningCloudBg = false;
   List<Rect> _detectedFaces = const <Rect>[];
   FremSceneAnalysis? _sceneAnalysis;
   ui.Image? _subjectMaskImage;
@@ -283,6 +286,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       _proxy = null;
       _baseSubjectMatte = null;
       _usedMlKitMask = false;
+      _segmentationEngineLabel = 'Studio AI';
+      _runningCloudBg = false;
       _detectedFaces = const <Rect>[];
       _sceneAnalysis = null;
       _subjectMaskImage = null;
@@ -393,6 +398,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     setState(() {
       _baseSubjectMatte = seg.matte;
       _usedMlKitMask = seg.usedMlKit;
+      _segmentationEngineLabel = seg.engineLabel;
       _detectedFaces = faceRes.faces;
       _sceneAnalysis = refinedScene;
     });
@@ -401,6 +407,79 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       ref.read(editHistoryProvider).current.backgroundRemoval.brushStrokes,
       generation: gen,
     );
+  }
+
+  Future<void> _runCloudBgCutout(PhotoAsset photo) async {
+    final prefs = ref.read(appPreferencesProvider);
+    if (!prefs.hasCloudBgRemovalKey) {
+      final ctrl = TextEditingController();
+      final key = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Cloud AI Studio Cutout'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Saat ini Frem memakai ML Kit Subject AI gratis di perangkat. Untuk potongan helai rambut tingkat studio (Cloud HD), masukkan API key Remove.bg (atau atur ClipDrop di Pengaturan → AI & Otomatisasi).',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  hintText: 'Remove.bg API Key...',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+              child: const Text('Simpan & Jalankan'),
+            ),
+          ],
+        ),
+      );
+      ctrl.dispose();
+      if (key == null || key.trim().isEmpty || !mounted) return;
+      ref.read(appPreferencesProvider.notifier).setRemoveBgApiKey(key.trim());
+    }
+
+    if (!mounted || _runningCloudBg) return;
+    final activePrefs = ref.read(appPreferencesProvider);
+    final gen = _loadGeneration;
+    setState(() => _runningCloudBg = true);
+    try {
+      final res = await FremCloudStudioAiService.segmentWithCloudAi(
+        filePath: photo.filePath,
+        removeBgApiKey: activePrefs.removeBgApiKey,
+        clipDropApiKey: activePrefs.clipDropApiKey,
+      );
+      if (!mounted || gen != _loadGeneration) return;
+      if (res.matte != null) {
+        setState(() {
+          _baseSubjectMatte = res.matte;
+          _usedMlKitMask = true;
+          _segmentationEngineLabel = res.providerName;
+        });
+        await _rebuildMaskTexture(
+          ref.read(editHistoryProvider).current.backgroundRemoval.brushStrokes,
+          generation: gen,
+        );
+        _showFloatingNotice('Potongan latar ditingkatkan dengan ${res.providerName}.');
+      } else if (res.errorMessage != null) {
+        _showFloatingNotice(res.errorMessage!);
+      }
+    } finally {
+      if (mounted) setState(() => _runningCloudBg = false);
+    }
   }
 
   Future<void> _rebuildMaskTexture(
@@ -1748,6 +1827,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         brushModeActive: _brushModeActive,
         brushRestoreMode: _brushRestoreMode,
         brushSize: _brushSize,
+        aiEngineLabel: _segmentationEngineLabel,
+        cloudBusy: _runningCloudBg,
+        onRunCloudAiCutout:
+            photo.isAsset ? null : () => _runCloudBgCutout(photo),
         onToggleBrushMode: (active) {
           if (active) _resetZoom();
           setState(() => _brushModeActive = active);

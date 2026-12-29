@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../app/theme/frem_tokens.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/app_preferences_provider.dart';
+import '../../../core/services/cloud_studio_ai_service.dart';
 import '../../../core/services/gallery_saver_service.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/widgets/frem_slider.dart';
@@ -64,6 +65,61 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
   final List<_RemovalStroke> _strokes = [];
   double _brushSize = 0.06;
   bool _processing = false;
+  bool _preferCloudAi = true;
+
+  Future<void> _configureClipDropKey() async {
+    final prefs = ref.read(appPreferencesProvider);
+    final ctrl = TextEditingController(text: prefs.clipDropApiKey);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cloud AI LaMa (ClipDrop)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Opsional: isi API key dari clipdrop.co/apis untuk menghapus objek besar/orang secara fotorealistis (model LaMa). Kosongkan untuk tetap memakai AI Offline gratis.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                hintText: 'ClipDrop API Key...',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (prefs.hasClipDropApiKey)
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(''),
+              child: Text(
+                'Hapus',
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+              ),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (result != null) {
+      ref.read(appPreferencesProvider.notifier).setClipDropApiKey(result);
+      if (mounted && result.trim().isNotEmpty) {
+        setState(() => _preferCloudAi = true);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -126,13 +182,54 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
       final strokeData = _strokes
           .map((s) => <double>[s.x, s.y, s.radius])
           .toList(growable: false);
-      final result = await runFremObjectRemovalInpaint(bytes, strokeData);
+
+      final prefs = ref.read(appPreferencesProvider);
+      Uint8List? result;
+      var usedCloud = false;
+      String? cloudNote;
+
+      if (_preferCloudAi && prefs.hasClipDropApiKey) {
+        final cloud = await FremCloudStudioAiService.cleanupObjectWithClipDrop(
+          imageBytes: bytes,
+          imageWidth: _imgWidth,
+          imageHeight: _imgHeight,
+          strokes: strokeData,
+          apiKey: prefs.clipDropApiKey,
+        );
+        if (cloud.bytes != null) {
+          result = cloud.bytes;
+          usedCloud = true;
+        } else {
+          cloudNote = cloud.errorMessage;
+        }
+      }
+
+      result ??= await runFremObjectRemovalInpaint(bytes, strokeData);
       if (!mounted) return;
       setState(() {
         _undoBytes.add(bytes);
         _currentBytes = result;
         _strokes.clear();
       });
+      if (usedCloud) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              duration: Duration(seconds: 2),
+              content: Text('Objek dihapus dengan Cloud AI LaMa (HD).'),
+            ),
+          );
+      } else if (cloudNote != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 3),
+              content: Text('$cloudNote — diproses dengan AI Offline.'),
+            ),
+          );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -200,6 +297,8 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final prefs = ref.watch(appPreferencesProvider);
+    final cloudActive = _preferCloudAi && prefs.hasClipDropApiKey;
     final imgAspect = (_imgWidth / math.max(1, _imgHeight)).clamp(0.2, 5.0);
 
     return Scaffold(
@@ -340,11 +439,75 @@ class _ObjectRemovalScreenState extends ConsumerState<ObjectRemovalScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    _workingPath == null
-                        ? 'Pilih foto lalu usap objek yang ingin dihapus'
-                        : 'Usap objek yang ingin dihapus, lalu tekan Hapus Objek',
-                    style: Theme.of(context).textTheme.bodySmall,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _workingPath == null
+                              ? 'Pilih foto lalu usap objek yang ingin dihapus'
+                              : 'Usap objek yang ingin dihapus, lalu tekan Hapus Objek',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(FremRadius.full),
+                        onTap: () {
+                          if (prefs.hasClipDropApiKey) {
+                            setState(() => _preferCloudAi = !_preferCloudAi);
+                          } else {
+                            _configureClipDropKey();
+                          }
+                        },
+                        onLongPress: _configureClipDropKey,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cloudActive
+                                ? scheme.primaryContainer
+                                : scheme.surfaceContainer,
+                            borderRadius: BorderRadius.circular(FremRadius.full),
+                            border: Border.all(
+                              color: cloudActive
+                                  ? scheme.primary
+                                  : scheme.outlineVariant,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                cloudActive
+                                    ? Symbols.cloud_done_rounded
+                                    : Symbols.auto_awesome_rounded,
+                                size: 12,
+                                color: cloudActive
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                cloudActive ? 'Cloud LaMa' : 'AI Offline',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      fontSize: 10.5,
+                                      color: cloudActive
+                                          ? scheme.onPrimaryContainer
+                                          : scheme.onSurface,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: FremSpacing.gutterXs),
                   FremSlider(

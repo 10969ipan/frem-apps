@@ -19,6 +19,7 @@ import 'package:frem/core/models/photo_asset.dart';
 import 'package:frem/core/models/preset_change_summary.dart';
 import 'package:frem/core/services/ai_text_edit_service.dart';
 import 'package:frem/core/services/app_preferences_provider.dart';
+import 'package:frem/core/services/cloud_studio_ai_service.dart';
 import 'package:frem/core/services/edited_thumb_cache.dart';
 import 'package:frem/core/services/photo_library_provider.dart';
 import 'package:frem/core/services/share_service.dart';
@@ -813,6 +814,56 @@ void main() {
         FremEditedThumbCache.keyFor('p1', bgCfg),
         FremEditedThumbCache.keyFor('p1', bgCfg.copyWith(showOriginal: true)),
       );
+
+      // 5. Cloud Studio AI helpers (ClipDrop LaMa mask PNG & Remove.bg alpha matte extraction)
+      final maskPng = await FremCloudStudioAiService.buildBinaryMaskPng(
+        width: 80,
+        height: 60,
+        strokes: const [
+          [0.5, 0.5, 0.15],
+        ],
+      );
+      final decodedMask = img.decodePng(maskPng)!;
+      expect(decodedMask.width, 80);
+      expect(decodedMask.height, 60);
+      expect(decodedMask.getPixel(40, 30).r, 255); // White masked center
+      expect(decodedMask.getPixel(2, 2).r, 0); // Black unmasked corner
+
+      final cutPngImg = img.Image(width: 64, height: 64, numChannels: 4);
+      img.fill(cutPngImg, color: img.ColorRgba8(0, 0, 0, 0));
+      for (var y = 16; y < 48; y++) {
+        for (var x = 16; x < 48; x++) {
+          cutPngImg.setPixelRgba(x, y, 200, 180, 160, 255);
+        }
+      }
+      final extractedMatte =
+          await FremCloudStudioAiService.extractAlphaMatteFromPng(
+        Uint8List.fromList(img.encodePng(cutPngImg)),
+      );
+      expect(extractedMatte, isNotNull);
+      expect(
+        extractedMatte!.length,
+        SubjectMaskEngine.maskSize * SubjectMaskEngine.maskSize,
+      );
+      expect(extractedMatte[4 * SubjectMaskEngine.maskSize + 4], 0);
+      expect(
+        extractedMatte[(SubjectMaskEngine.maskSize ~/ 2) *
+                SubjectMaskEngine.maskSize +
+            (SubjectMaskEngine.maskSize ~/ 2)],
+        255,
+      );
+
+      // 6. Optional ClipDrop & Remove.bg API keys in AppPreferencesController
+      final prefsContainer = ProviderContainer();
+      addTearDown(prefsContainer.dispose);
+      final pCtrl = prefsContainer.read(appPreferencesProvider.notifier);
+      pCtrl.setClipDropApiKey('cd_test_key');
+      pCtrl.setRemoveBgApiKey('rbg_test_key');
+      final pState = prefsContainer.read(appPreferencesProvider);
+      expect(pState.hasClipDropApiKey, isTrue);
+      expect(pState.hasRemoveBgApiKey, isTrue);
+      expect(pState.hasCloudBgRemovalKey, isTrue);
+      expect(pState.hasAnyCloudAiKey, isTrue);
     });
   });
 }

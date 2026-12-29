@@ -1,12 +1,17 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:google_mlkit_selfie_segmentation/google_mlkit_selfie_segmentation.dart';
+import 'package:google_mlkit_subject_segmentation/google_mlkit_subject_segmentation.dart';
+import 'package:image/image.dart' as img;
+import 'package:path_provider/path_provider.dart';
 
 import '../models/edit_config.dart';
+import '../services/cloud_studio_ai_service.dart';
 import 'histogram_analyzer.dart';
 import 'subject_mask_engine.dart';
 
@@ -40,28 +45,51 @@ class FremSceneAnalysis {
 }
 
 /// Entry-level On-Device AI Engine combining:
-/// 1. Google ML Kit Selfie Segmentation (hair/subject accurate alpha matte)
-/// 2. Google ML Kit Face Detection (face-aware retouch & Smart Crop)
-/// 3. Zero-lag On-Device Scene Classifier & Top-3 Preset Recommender
-/// 4. Rule-of-Thirds AI Smart Crop calculator
+/// 1. Google ML Kit Subject Segmentation (Android Play Services, 0 MB APK bloat —
+///    segments ANY subject: humans, pets, products, food, vehicles!)
+/// 2. Google ML Kit Selfie Segmentation (portrait fallback on iOS & Android)
+/// 3. Google ML Kit Face Detection (face-aware retouch & Smart Crop)
+/// 4. Zero-lag On-Device Scene Classifier & Top-3 Preset Recommender
+/// 5. Rule-of-Thirds AI Smart Crop calculator
 ///
 /// Automatically falls back cleanly to pure-Dart algorithms on desktop/VM tests
-/// or non-portrait scenes so it never crashes or blocks the UI thread.
+/// so it never crashes or blocks the UI thread.
 abstract final class FremOnDeviceAiEngine {
   static bool get _isMobilePlatform => Platform.isAndroid || Platform.isIOS;
 
-  /// Computes a `192×192` subject matte (`0..255`).
-  /// Uses Google ML Kit Selfie Segmentation on Android/iOS when a human subject
-  /// is detected, seamlessly falling back to [SubjectMaskEngine] for objects/products.
-  static Future<({Uint8List matte, bool usedMlKit})> segmentSubjectMatte({
+  /// Computes a `320×320` subject matte (`0..255`).
+  ///
+  /// 3-tier automatic cascade:
+  /// - **Tier 1 (Android):** Google ML Kit Subject Segmentation (segments humans,
+  ///   pets, products, objects — 0 MB APK bloat via Play Services) + RGB Defringe.
+  /// - **Tier 2 (iOS & Android fallback):** Google ML Kit Selfie Segmentation + RGB Defringe.
+  /// - **Tier 3 (Offline/Desktop fallback):** Pure-Dart RGB-guided [SubjectMaskEngine].
+  static Future<({Uint8List matte, bool usedMlKit, String engineLabel})>
+      segmentSubjectMatte({
     required String filePath,
     required Uint8List fallbackMaskRgba192,
   }) async {
     final fallback = SubjectMaskEngine.computeBaseMatte(fallbackMaskRgba192);
     if (!_isMobilePlatform || filePath.isEmpty || !File(filePath).existsSync()) {
-      return (matte: fallback, usedMlKit: false);
+      return (matte: fallback, usedMlKit: false, engineLabel: 'Studio AI');
     }
 
+    // Tier 1: Google ML Kit Subject Segmentation (Android — supports ANY object & humans!)
+    if (Platform.isAndroid) {
+      final subjMatte = await _tryMlKitSubjectSegmentation(
+        filePath: filePath,
+        rgbProxy: fallbackMaskRgba192,
+      );
+      if (subjMatte != null) {
+        return (
+          matte: subjMatte,
+          usedMlKit: true,
+          engineLabel: 'ML Kit Subject AI',
+        );
+      }
+    }
+
+    // Tier 2: Google ML Kit Selfie Segmentation (iOS + Android fallback)
     SelfieSegmenter? segmenter;
     try {
       segmenter = SelfieSegmenter(
@@ -71,7 +99,7 @@ abstract final class FremOnDeviceAiEngine {
       final inputImage = InputImage.fromFilePath(filePath);
       final mask = await segmenter.processImage(inputImage);
       if (mask == null || mask.width <= 0 || mask.height <= 0) {
-        return (matte: fallback, usedMlKit: false);
+        return (matte: fallback, usedMlKit: false, engineLabel: 'Studio AI');
       }
 
       // Check whether ML Kit actually found a human subject (> 4% foreground pixels)
@@ -82,7 +110,7 @@ abstract final class FremOnDeviceAiEngine {
       }
       final fgRatio = fgCount / math.max(1, conf.length);
       if (fgRatio < 0.04 || fgRatio > 0.97) {
-        return (matte: fallback, usedMlKit: false);
+        return (matte: fallback, usedMlKit: false, engineLabel: 'Studio AI');
       }
 
       const dstSize = SubjectMaskEngine.maskSize;
@@ -113,12 +141,79 @@ abstract final class FremOnDeviceAiEngine {
         out,
         fallbackMaskRgba192,
       );
-      return (matte: refined, usedMlKit: true);
+      return (
+        matte: refined,
+        usedMlKit: true,
+        engineLabel: 'ML Kit Selfie AI',
+      );
     } catch (_) {
-      return (matte: fallback, usedMlKit: false);
+      return (matte: fallback, usedMlKit: false, engineLabel: 'Studio AI');
     } finally {
       try {
         await segmenter?.close();
+      } catch (_) {}
+    }
+  }
+
+  /// Runs Google ML Kit Subject Segmentation on a lightweight `<= 768px` proxy
+  /// image (preventing Android Binder IPC OOM on 12–50MP camera photos), extracts
+  /// the smooth PNG alpha matte, and applies RGB-guided defringing.
+  static Future<Uint8List?> _tryMlKitSubjectSegmentation({
+    required String filePath,
+    required Uint8List rgbProxy,
+  }) async {
+    SubjectSegmenter? segmenter;
+    File? tempProxyFile;
+    try {
+      // Prepare compact <= 768px proxy file with EXIF orientation baked
+      final rawBytes = await File(filePath).readAsBytes();
+      final proxyBytes = await Isolate.run(() => _makeMlKitProxyJpeg(rawBytes));
+      final tmpDir = await getTemporaryDirectory();
+      tempProxyFile = File(
+        '${tmpDir.path}${Platform.pathSeparator}frem_mlkit_subj_${DateTime.now().microsecondsSinceEpoch}.jpg',
+      );
+      await tempProxyFile.writeAsBytes(proxyBytes, flush: true);
+
+      segmenter = SubjectSegmenter(
+        options: SubjectSegmenterOptions(
+          enableForegroundBitmap: true,
+          enableForegroundConfidenceMask: false,
+          enableMultipleSubjects: SubjectResultOptions(
+            enableConfidenceMask: false,
+            enableSubjectBitmap: false,
+          ),
+        ),
+      );
+
+      final result = await segmenter.processImage(
+        InputImage.fromFilePath(tempProxyFile.path),
+      );
+      final fgPng = result.foregroundBitmap;
+      if (fgPng == null || fgPng.isEmpty) return null;
+
+      final rawMatte =
+          await FremCloudStudioAiService.extractAlphaMatteFromPng(fgPng);
+      if (rawMatte == null) return null;
+
+      // Reject degenerate empty/full masks so Selfie Segmenter can take over
+      var fgCount = 0;
+      for (var i = 0; i < rawMatte.length; i++) {
+        if (rawMatte[i] > 128) fgCount++;
+      }
+      final fgRatio = fgCount / math.max(1, rawMatte.length);
+      if (fgRatio < 0.03 || fgRatio > 0.97) return null;
+
+      return SubjectMaskEngine.refineMlKitMatte(rawMatte, rgbProxy);
+    } catch (_) {
+      return null;
+    } finally {
+      try {
+        await segmenter?.close();
+      } catch (_) {}
+      try {
+        if (tempProxyFile != null && await tempProxyFile.exists()) {
+          await tempProxyFile.delete();
+        }
       } catch (_) {}
     }
   }
@@ -477,4 +572,19 @@ abstract final class FremOnDeviceAiEngine {
     }
     return Rect.fromLTRB(minX / n, minY / n, maxX / n, maxY / n);
   }
+}
+
+/// Top-level Isolate helper producing a fast `<= 768px` EXIF-oriented JPEG
+/// for ML Kit Subject Segmentation so 12–50MP camera photos never trigger
+/// Android Binder IPC OOM on entry-level phones.
+Uint8List _makeMlKitProxyJpeg(Uint8List rawBytes) {
+  final decoded = img.decodeImage(rawBytes);
+  if (decoded == null) return rawBytes;
+  var working = img.bakeOrientation(decoded);
+  if (working.width > 768 || working.height > 768) {
+    working = working.width >= working.height
+        ? img.copyResize(working, width: 768)
+        : img.copyResize(working, height: 768);
+  }
+  return Uint8List.fromList(img.encodeJpg(working, quality: 90));
 }

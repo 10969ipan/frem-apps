@@ -40,6 +40,8 @@ class AppPreferencesState {
     this.defaultGridMode = EditorGridMode.off,
     this.autoCleanHistory30Days = false,
     this.geminiApiKey = '',
+    this.clipDropApiKey = '',
+    this.removeBgApiKey = '',
     this.previewCacheBytes = 0,
   });
 
@@ -79,9 +81,20 @@ class AppPreferencesState {
   /// Optional user Gemini API key for Cloud AI Text-to-Edit (empty = offline AI engine).
   final String geminiApiKey;
 
+  /// Optional user ClipDrop API key for Cloud AI LaMa Object Removal & Remove Background.
+  final String clipDropApiKey;
+
+  /// Optional user Remove.bg API key for Studio hair-strand Cloud Background Removal.
+  final String removeBgApiKey;
+
   final int previewCacheBytes;
 
   bool get hasGeminiApiKey => geminiApiKey.trim().isNotEmpty;
+  bool get hasClipDropApiKey => clipDropApiKey.trim().isNotEmpty;
+  bool get hasRemoveBgApiKey => removeBgApiKey.trim().isNotEmpty;
+  bool get hasCloudBgRemovalKey => hasRemoveBgApiKey || hasClipDropApiKey;
+  bool get hasAnyCloudAiKey =>
+      hasGeminiApiKey || hasClipDropApiKey || hasRemoveBgApiKey;
 
   bool get hasWatermarkImage =>
       watermarkImagePath != null &&
@@ -123,6 +136,8 @@ class AppPreferencesState {
     EditorGridMode? defaultGridMode,
     bool? autoCleanHistory30Days,
     String? geminiApiKey,
+    String? clipDropApiKey,
+    String? removeBgApiKey,
     int? previewCacheBytes,
   }) {
     return AppPreferencesState(
@@ -155,6 +170,8 @@ class AppPreferencesState {
       autoCleanHistory30Days:
           autoCleanHistory30Days ?? this.autoCleanHistory30Days,
       geminiApiKey: geminiApiKey ?? this.geminiApiKey,
+      clipDropApiKey: clipDropApiKey ?? this.clipDropApiKey,
+      removeBgApiKey: removeBgApiKey ?? this.removeBgApiKey,
       previewCacheBytes: previewCacheBytes ?? this.previewCacheBytes,
     );
   }
@@ -245,6 +262,10 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
         autoCleanHistory30Days: prefs.getBool('frem_auto_clean_30d') ??
             state.autoCleanHistory30Days,
         geminiApiKey: prefs.getString('frem_gemini_api_key') ?? state.geminiApiKey,
+        clipDropApiKey:
+            prefs.getString('frem_clipdrop_api_key') ?? state.clipDropApiKey,
+        removeBgApiKey:
+            prefs.getString('frem_removebg_api_key') ?? state.removeBgApiKey,
         previewCacheBytes: cacheBytes,
       );
     } catch (_) {}
@@ -442,6 +463,18 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
     final trimmed = key.trim();
     state = state.copyWith(geminiApiKey: trimmed);
     _save((p) => p.setString('frem_gemini_api_key', trimmed));
+  }
+
+  void setClipDropApiKey(String key) {
+    final trimmed = key.trim();
+    state = state.copyWith(clipDropApiKey: trimmed);
+    _save((p) => p.setString('frem_clipdrop_api_key', trimmed));
+  }
+
+  void setRemoveBgApiKey(String key) {
+    final trimmed = key.trim();
+    state = state.copyWith(removeBgApiKey: trimmed);
+    _save((p) => p.setString('frem_removebg_api_key', trimmed));
   }
 
   Future<void> clearPreviewCache() async {

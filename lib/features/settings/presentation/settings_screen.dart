@@ -103,9 +103,9 @@ class SettingsScreen extends ConsumerWidget {
               _SegmentMenuRow(
                 icon: Symbols.memory_rounded,
                 title: l10n.aiAndAutomation,
-                subtitle: prefs.hasGeminiApiKey
-                    ? '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · Cloud AI'
-                    : '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ${l10n.autoDetectSubject}',
+                subtitle: prefs.hasAnyCloudAiKey
+                    ? '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit + Cloud AI'
+                    : '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit On-Device',
                 onTap: () => openSegment(_SettingsSegment.aiAndPerformance),
               ),
               const Divider(),
@@ -542,7 +542,44 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
             subtitle: l10n.trGeminiKeySub,
             value: prefs.hasGeminiApiKey ? 'Aktif (••••)' : 'AI Offline',
             highlightValue: prefs.hasGeminiApiKey,
-            onTap: () => _editGeminiApiKey(context, l10n, prefs, controller),
+            onTap: () => _editApiKey(
+              context,
+              title: l10n.trGeminiKeyTitle,
+              hint: 'AIza...',
+              currentValue: prefs.geminiApiKey,
+              hasValue: prefs.hasGeminiApiKey,
+              onSave: controller.setGeminiApiKey,
+            ),
+          ),
+          const Divider(),
+          _NavRow(
+            label: l10n.trClipDropKeyTitle,
+            subtitle: l10n.trClipDropKeySub,
+            value: prefs.hasClipDropApiKey ? 'Aktif (••••)' : 'AI Offline',
+            highlightValue: prefs.hasClipDropApiKey,
+            onTap: () => _editApiKey(
+              context,
+              title: l10n.trClipDropKeyTitle,
+              hint: 'API key dari clipdrop.co/apis',
+              currentValue: prefs.clipDropApiKey,
+              hasValue: prefs.hasClipDropApiKey,
+              onSave: controller.setClipDropApiKey,
+            ),
+          ),
+          const Divider(),
+          _NavRow(
+            label: l10n.trRemoveBgKeyTitle,
+            subtitle: l10n.trRemoveBgKeySub,
+            value: prefs.hasRemoveBgApiKey ? 'Aktif (••••)' : 'ML Kit AI',
+            highlightValue: prefs.hasRemoveBgApiKey,
+            onTap: () => _editApiKey(
+              context,
+              title: l10n.trRemoveBgKeyTitle,
+              hint: 'API key dari remove.bg/api',
+              currentValue: prefs.removeBgApiKey,
+              hasValue: prefs.hasRemoveBgApiKey,
+              onSave: controller.setRemoveBgApiKey,
+            ),
           ),
         ],
       ),
@@ -1022,24 +1059,26 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _editGeminiApiKey(
-    BuildContext context,
-    AppLocalizations l10n,
-    AppPreferencesState prefs,
-    AppPreferencesController controller,
-  ) async {
+  Future<void> _editApiKey(
+    BuildContext context, {
+    required String title,
+    required String hint,
+    required String currentValue,
+    required bool hasValue,
+    required ValueChanged<String> onSave,
+  }) async {
     final key = await showDialog<String>(
       context: context,
       builder: (_) => _TextInputDialog(
-        title: l10n.trGeminiKeyTitle,
-        hint: 'AIza...',
-        initialValue: prefs.geminiApiKey,
+        title: title,
+        hint: hint,
+        initialValue: currentValue,
         obscureText: true,
-        allowClear: prefs.hasGeminiApiKey,
+        allowClear: hasValue,
       ),
     );
     if (key != null) {
-      controller.setGeminiApiKey(key);
+      onSave(key);
     }
   }
 
