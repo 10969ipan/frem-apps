@@ -36,7 +36,9 @@ enum _CollageRatio {
 /// proportional cells, in-app Album photo picker per slot (plus system picker),
 /// aspect ratio choices, and distortion-free center-crop cover export.
 class CollageScreen extends ConsumerStatefulWidget {
-  const CollageScreen({super.key});
+  const CollageScreen({this.initialPaths, super.key});
+
+  final List<String>? initialPaths;
 
   @override
   ConsumerState<CollageScreen> createState() => _CollageScreenState();
@@ -52,6 +54,24 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
   int _bgColor = 0xFF0A0A0A;
   bool _exporting = false;
   bool _picking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialPaths;
+    if (initial != null && initial.isNotEmpty) {
+      for (var i = 0; i < 4 && i < initial.length; i++) {
+        _slots[i] = initial[i];
+      }
+      if (initial.length >= 4) {
+        _layout = _CollageLayout.fourGrid;
+      } else if (initial.length == 3) {
+        _layout = _CollageLayout.threeGrid;
+      } else {
+        _layout = _CollageLayout.splitVertical;
+      }
+    }
+  }
 
   static const _bgOptions = [
     0xFF0A0A0A,

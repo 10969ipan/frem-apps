@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
-import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/photo_library_provider.dart';
+import '../../../core/widgets/copied_preset_banner.dart';
+import '../../../core/widgets/device_asset_thumb.dart';
+import '../../../core/widgets/frem_justified_photo_grid.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -142,234 +144,230 @@ class HomeScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          FremSpacing.pageMargin,
-          FremSpacing.gutterSm,
-          FremSpacing.pageMargin,
-          FremSpacing.gutterLg,
-        ),
+        padding: const EdgeInsets.only(bottom: FremSpacing.gutterLg),
         children: [
-          // Section 1: Recent Edits (up to 10 photos with dates + "Lihat Selengkapnya" if > 10)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                l10n.recentEdits,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              if (hasMoreThan10)
-                GestureDetector(
-                  onTap: () => context.go('/gallery?tab=saved'),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Lihat Selengkapnya (${library.photos.length})',
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: scheme.primary,
-                            ),
-                      ),
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        size: 16,
-                        color: scheme.primary,
-                      ),
-                    ],
-                  ),
-                )
-              else if (featured != null)
-                Text(
-                  '${recentPhotos.length} Foto · ${_formatDate(featured.updatedAt)}',
-                  style: FremTypography.mono(
-                    fontSize: 11,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: FremSpacing.gutterSm),
-          if (featured != null) ...[
-            _HeroRecentCard(
-              photo: featured,
-              config: library.configFor(featured.id),
-              dateText: _formatDate(featured.updatedAt),
-              editLabel: l10n.navEdit,
-              onOpenEditor: () => context.push('/editor/${featured.id}'),
+          const CopiedPresetBanner(),
+
+          // Section 1: Recent Edits in clean Justified Grid layout (Reference Image 2)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              FremSpacing.pageMargin,
+              FremSpacing.gutterSm,
+              FremSpacing.pageMargin,
+              FremSpacing.gutterXs,
             ),
-            if (recentPhotos.length > 1) ...[
-              const SizedBox(height: FremSpacing.gutterSm),
-              SizedBox(
-                height: 152,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount:
-                      (recentPhotos.length - 1) + (hasMoreThan10 ? 1 : 0),
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(width: FremSpacing.gutterXs),
-                  itemBuilder: (context, idx) {
-                    if (idx >= recentPhotos.length - 1) {
-                      return GestureDetector(
-                        onTap: () => context.go('/gallery?tab=saved'),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  l10n.recentEdits,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                if (hasMoreThan10)
+                  GestureDetector(
+                    onTap: () => context.go('/gallery?tab=saved'),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Lihat Selengkapnya (${library.photos.length})',
+                          style:
+                              Theme.of(context).textTheme.labelMedium?.copyWith(
+                                    color: scheme.primary,
+                                  ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 16,
+                          color: scheme.primary,
+                        ),
+                      ],
+                    ),
+                  )
+                else if (featured != null)
+                  GestureDetector(
+                    onTap: () => context.go('/gallery?tab=saved'),
+                    child: Text(
+                      '${recentPhotos.length} Foto · ${_formatDate(featured.updatedAt)}',
+                      style: FremTypography.mono(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          if (recentPhotos.isNotEmpty) ...[
+            FremJustifiedPhotoGrid<PhotoAsset>(
+              items: recentPhotos,
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              targetRowHeight: 148,
+              spacing: 3,
+              aspectRatioOf: (p) =>
+                  p.width > 0 && p.height > 0 ? p.width / p.height : 0.8,
+              itemBuilder: (context, item, _) {
+                return GestureDetector(
+                  onTap: () => context.push('/editor/${item.id}'),
+                  onLongPress: () {
+                    ref
+                        .read(photoLibraryProvider.notifier)
+                        .copyPresetToClipboard(
+                          library.configFor(item.id),
+                          label: item.presetLabel,
+                        );
+                  },
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      FremPhotoThumb(
+                        asset: item,
+                        cacheWidth: 420,
+                        config: library.configFor(item.id),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
                         child: Container(
-                          width: 112,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(FremRadius.md),
-                            border: Border.all(color: scheme.outlineVariant),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.72),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                          child: Row(
                             children: [
-                              Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 22,
-                                color: scheme.primary,
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Lihat Selengkapnya',
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelMedium
-                                    ?.copyWith(color: scheme.primary),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '+${library.photos.length - 10} lainnya',
-                                style: FremTypography.mono(
-                                  fontSize: 10,
-                                  color: scheme.onSurfaceVariant,
+                              Expanded(
+                                child: Text(
+                                  DeviceAssetThumb.formatShortDate(
+                                    item.updatedAt,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: FremTypography.mono(
+                                    fontSize: 9.5,
+                                    color: Colors.white.withValues(alpha: 0.92),
+                                  ),
                                 ),
                               ),
+                              if (item.presetLabel.toLowerCase() != 'natural')
+                                Text(
+                                  item.presetLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelSmall
+                                      ?.copyWith(
+                                        fontSize: 9.5,
+                                        color: Colors.white70,
+                                      ),
+                                ),
                             ],
                           ),
                         ),
-                      );
-                    }
-                    final item = recentPhotos[idx + 1];
-                    return GestureDetector(
-                      onTap: () => context.push('/editor/${item.id}'),
-                      child: Container(
-                        width: 112,
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(FremRadius.md),
-                          border: Border.all(color: scheme.outlineVariant),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: FremPhotoThumb(
-                                asset: item,
-                                cacheWidth: 240,
-                                config: library.configFor(item.id),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(7, 5, 7, 6),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.fileName
-                                        .replaceAll(RegExp(r'\.[^.]+$'), ''),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(fontSize: 11),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _formatDate(item.updatedAt),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: FremTypography.mono(
-                                      fontSize: 9.5,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
-                    );
-                  },
+                    ],
+                  ),
+                );
+              },
+            ),
+            if (hasMoreThan10)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  FremSpacing.pageMargin,
+                  8,
+                  FremSpacing.pageMargin,
+                  0,
                 ),
-              ),
-            ],
-            if (hasMoreThan10) ...[
-              const SizedBox(height: FremSpacing.gutterXs),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => context.go('/gallery?tab=saved'),
-                  icon: const Icon(Icons.collections_outlined, size: 16),
-                  label: Text(
-                    'Lihat Selengkapnya (${library.photos.length} foto)',
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => context.go('/gallery?tab=saved'),
+                    icon: const Icon(Icons.collections_outlined, size: 16),
+                    label: Text(
+                      'Lihat Selengkapnya (${library.photos.length} foto)',
+                    ),
                   ),
                 ),
               ),
-            ],
           ] else
-            _EmptyHeroCard(
-              onPickPhoto: () async {
-                final imported = await ref
-                    .read(photoLibraryProvider.notifier)
-                    .importFromGallery();
-                if (imported != null && context.mounted) {
-                  context.push('/editor/${imported.id}');
-                }
-              },
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: FremSpacing.pageMargin,
+              ),
+              child: _EmptyHeroCard(
+                onPickPhoto: () async {
+                  final imported = await ref
+                      .read(photoLibraryProvider.notifier)
+                      .importFromGallery();
+                  if (imported != null && context.mounted) {
+                    context.push('/editor/${imported.id}');
+                  }
+                },
+              ),
             ),
 
           const SizedBox(height: FremSpacing.gutterLg),
 
           // Section 2: Studio Quick Features (6 tools)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Fitur Studio',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              Text(
-                '6 Alat',
-                style: FremTypography.mono(
-                  fontSize: 11,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: FremSpacing.gutterSm),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: FremSpacing.gutterSm,
-              crossAxisSpacing: FremSpacing.gutterSm,
-              childAspectRatio: 1.55,
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: FremSpacing.pageMargin,
             ),
-            itemCount: studioFeatures.length,
-            itemBuilder: (context, index) {
-              final f = studioFeatures[index];
-              return _StudioFeatureCard(
-                icon: f.icon,
-                title: f.title,
-                subtitle: f.subtitle,
-                onTap: f.onTap,
-              );
-            },
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Fitur Studio',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Text(
+                      '6 Alat',
+                      style: FremTypography.mono(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: FremSpacing.gutterSm),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: FremSpacing.gutterSm,
+                    crossAxisSpacing: FremSpacing.gutterSm,
+                    childAspectRatio: 1.55,
+                  ),
+                  itemCount: studioFeatures.length,
+                  itemBuilder: (context, index) {
+                    final f = studioFeatures[index];
+                    return _StudioFeatureCard(
+                      icon: f.icon,
+                      title: f.title,
+                      subtitle: f.subtitle,
+                      onTap: f.onTap,
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -500,97 +498,6 @@ class _EmptyHeroCard extends StatelessWidget {
             label: const Text('Pilih Foto'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _HeroRecentCard extends StatelessWidget {
-  const _HeroRecentCard({
-    required this.photo,
-    required this.config,
-    required this.dateText,
-    required this.editLabel,
-    required this.onOpenEditor,
-  });
-
-  final PhotoAsset photo;
-  final EditConfig config;
-  final String dateText;
-  final String editLabel;
-  final VoidCallback onOpenEditor;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return GestureDetector(
-      onTap: onOpenEditor,
-      child: Container(
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(FremRadius.lg),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AspectRatio(
-              aspectRatio: 16 / 10,
-              child: FremPhotoThumb(
-                asset: photo,
-                cacheWidth: 720,
-                config: config,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(FremSpacing.gutterSm),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          photo.fileName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Preset ${photo.presetLabel} · $dateText',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: FremTypography.mono(
-                            fontSize: 11,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: FremSpacing.gutterXs),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(FremRadius.full),
-                      ),
-                    ),
-                    onPressed: onOpenEditor,
-                    icon: const Icon(Icons.tune_rounded, size: 16),
-                    label: Text(editLabel),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -8,7 +8,6 @@ import '../../features/editor/presentation/editor_workspace_screen.dart';
 import '../../features/export/presentation/export_done_screen.dart';
 import '../../features/export/presentation/export_options_screen.dart';
 import '../../features/export/presentation/export_progress_screen.dart';
-import '../../features/gallery/presentation/batch_edit_screen.dart';
 import '../../features/gallery/presentation/gallery_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/onboarding/presentation/language_selection_screen.dart';
@@ -63,9 +62,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(
                     path: 'batch',
-                    builder: (context, state) => BatchEditScreen(
-                      pasteMode: state.uri.queryParameters['pasteMode'] == '1',
-                    ),
+                    redirect: (context, state) => '/gallery',
                   ),
                 ],
               ),
@@ -93,7 +90,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/tools/collage',
-        builder: (context, state) => const CollageScreen(),
+        builder: (context, state) => CollageScreen(
+          initialPaths:
+              state.extra is List<String> ? state.extra as List<String> : null,
+        ),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,

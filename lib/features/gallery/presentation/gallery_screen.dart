@@ -13,7 +13,9 @@ import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/services/share_service.dart';
+import '../../../core/widgets/copied_preset_banner.dart';
 import '../../../core/widgets/device_asset_thumb.dart';
+import '../../../core/widgets/frem_justified_photo_grid.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 
 enum _GalleryTab { device, savedEdits }
@@ -22,13 +24,14 @@ enum _GalleryViewMode { squareGrid, justifiedGrid, list }
 
 enum _SegmentBy { day, week, month }
 
-/// Clean, Lightroom-inspired Gallery screen (`galeri_frem`) featuring:
-/// - Single clean toolbar (`Album ⌄`, Filter funnel, Sort, View Options `⋮`)
+/// Lightroom-inspired Gallery (`galeri_frem`) matching the user's 4 reference layouts:
+/// - Clean single toolbar (`Foto di perangkat ⌄` / `Semua foto ⌄`, Filter, Sort, `⋮`)
 /// - Full 3-column Album Grid Sheet with real cover thumbnails
-/// - Clean Checkbox Filter Sheet (`JPG/PNG`, `Mentah (RAW)`, `Potret`, `Lanskap`)
-/// - View Options Sheet (`Kisi persegi`, `Kisi Rata kiri-kanan`, `Daftar`,
-///   `Segmentasi kisi` toggle, and `Segmen menurut Hari / Minggu / Bulan` + custom date range)
-/// - Multi-photo Batch Save to Gallery (`Simpan Semua` / `Pilih Banyak`).
+/// - Hold-to-Select directly in `Foto di perangkat` (RAW/Device) with numbered circles,
+///   per-day checkboxes, and bottom bar: `Impor`, `Tempel`, `Kolase`, `Bagikan`
+/// - Justified Grid (`Kisi Rata kiri-kanan`) & Hold-to-Select in `Edit` (Studio copies)
+///   with bottom bar: `Bagikan`, `Simpan`, `Kolase`, `Tempelkan`, `Info`, `Hapus`
+///   (deletes Studio copies ONLY without touching original RAW/Gallery files).
 class GalleryScreen extends ConsumerStatefulWidget {
   const GalleryScreen({this.initialTab, super.key});
 
@@ -39,14 +42,17 @@ class GalleryScreen extends ConsumerStatefulWidget {
 }
 
 class _GalleryScreenState extends ConsumerState<GalleryScreen> {
+  static const Color _selectionBlue = Color(0xFF1D6FE2);
+
   late _GalleryTab _tab;
-  _GalleryViewMode _viewMode = _GalleryViewMode.squareGrid;
+  _GalleryViewMode _deviceViewMode = _GalleryViewMode.squareGrid;
+  _GalleryViewMode _savedViewMode = _GalleryViewMode.justifiedGrid;
   bool _segmentGrid = true;
   _SegmentBy _segmentBy = _SegmentBy.day;
   bool _newestFirst = true;
   DateTimeRange? _customDateRange;
 
-  // Checkbox filters (like screenshot 1)
+  // Checkbox filters
   bool _filterJpgPng = true;
   bool _filterRaw = true;
   bool _filterPortrait = true;
@@ -55,9 +61,14 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   // Collapsed date-segment headers
   final Set<String> _collapsedSegments = {};
 
-  // Multi-select state for batch saving >1 edited photos to gallery
-  bool _multiSelectSaved = false;
-  final Set<String> _selectedSavedIds = {};
+  // Ordered Hold-to-Select lists so numbered badges (1, 2, 3...) stay deterministic
+  bool _selectingDevice = false;
+  final List<String> _selectedDeviceIds = [];
+
+  bool _selectingSaved = false;
+  final List<String> _selectedSavedIds = [];
+
+  bool _busyBatch = false;
 
   static const _monthsFull = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -86,8 +97,34 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         _tab = widget.initialTab == 'saved'
             ? _GalleryTab.savedEdits
             : _GalleryTab.device;
+        _exitSelection();
       });
     }
+  }
+
+  _GalleryViewMode get _activeViewMode =>
+      _tab == _GalleryTab.device ? _deviceViewMode : _savedViewMode;
+
+  void _setActiveViewMode(_GalleryViewMode mode) {
+    if (_tab == _GalleryTab.device) {
+      _deviceViewMode = mode;
+    } else {
+      _savedViewMode = mode;
+    }
+  }
+
+  bool get _isSelecting =>
+      _tab == _GalleryTab.device ? _selectingDevice : _selectingSaved;
+
+  int get _selectedCount => _tab == _GalleryTab.device
+      ? _selectedDeviceIds.length
+      : _selectedSavedIds.length;
+
+  void _exitSelection() {
+    _selectingDevice = false;
+    _selectedDeviceIds.clear();
+    _selectingSaved = false;
+    _selectedSavedIds.clear();
   }
 
   bool get _hasActiveFilter =>
@@ -190,16 +227,275 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         .toList(growable: false);
   }
 
-  Future<void> _openDeviceAsset(AssetEntity entity) async {
+  void _toggleDeviceSelection(String id) {
+    setState(() {
+      _selectingDevice = true;
+      if (_selectedDeviceIds.contains(id)) {
+        _selectedDeviceIds.remove(id);
+        if (_selectedDeviceIds.isEmpty) _selectingDevice = false;
+      } else {
+        _selectedDeviceIds.add(id);
+      }
+    });
+  }
+
+  void _toggleSavedSelection(String id) {
+    setState(() {
+      _selectingSaved = true;
+      if (_selectedSavedIds.contains(id)) {
+        _selectedSavedIds.remove(id);
+        if (_selectedSavedIds.isEmpty) _selectingSaved = false;
+      } else {
+        _selectedSavedIds.add(id);
+      }
+    });
+  }
+
+  /// Opens a single device photo as an independent Studio copy so RAW/gallery stays untouched.
+  Future<void> _openDeviceAssetAsStudioCopy(AssetEntity entity) async {
     final resolved = await ref
         .read(deviceGalleryProvider.notifier)
         .resolveToPhotoAsset(entity);
     if (resolved == null || !mounted) return;
-    final registered =
-        ref.read(photoLibraryProvider.notifier).registerDevicePhoto(resolved);
+    final studioCopy = await ref
+        .read(photoLibraryProvider.notifier)
+        .importDevicePhotoAsStudioCopy(resolved);
     if (mounted) {
-      context.push('/editor/${registered.id}');
+      context.push('/editor/${studioCopy.id}');
     }
+  }
+
+  /// Imports selected device photos into Frem's Studio (`Edit`) as separate files,
+  /// optionally applying the copied preset from clipboard at the same time!
+  Future<void> _importSelectedDevicePhotos(
+    List<AssetEntity> allFiltered, {
+    bool applyCopiedPreset = false,
+  }) async {
+    final library = ref.read(photoLibraryProvider);
+    if (applyCopiedPreset && !library.hasCopiedPreset) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Belum ada preset yang disalin. Salin preset dulu di menu Edit atau Hasil Edit.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final targets = allFiltered
+        .where((e) => _selectedDeviceIds.contains(e.id))
+        .toList();
+    if (targets.isEmpty) return;
+
+    setState(() => _busyBatch = true);
+    var importedCount = 0;
+    try {
+      final devCtrl = ref.read(deviceGalleryProvider.notifier);
+      final libCtrl = ref.read(photoLibraryProvider.notifier);
+      for (final entity in targets) {
+        final resolved = await devCtrl.resolveToPhotoAsset(entity);
+        if (resolved == null) continue;
+        await libCtrl.importDevicePhotoAsStudioCopy(
+          resolved,
+          initialConfig: applyCopiedPreset ? library.copiedPresetConfig : null,
+          presetLabel: applyCopiedPreset ? library.copiedPresetName : null,
+        );
+        importedCount++;
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busyBatch = false;
+          _exitSelection();
+        });
+      }
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          applyCopiedPreset
+              ? '$importedCount foto diimpor & ditempel preset "${library.copiedPresetName}".'
+              : '$importedCount foto diimpor ke Edit (terpisah dari file asli galeri).',
+        ),
+        action: SnackBarAction(
+          label: 'Lihat Edit',
+          onPressed: () => setState(() => _tab = _GalleryTab.savedEdits),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCollageFromDeviceSelection(
+    List<AssetEntity> allFiltered,
+  ) async {
+    final targets = allFiltered
+        .where((e) => _selectedDeviceIds.contains(e.id))
+        .take(4)
+        .toList();
+    if (targets.isEmpty) return;
+    setState(() => _busyBatch = true);
+    final paths = <String>[];
+    try {
+      for (final e in targets) {
+        final f = await e.originFile ?? await e.file;
+        if (f != null) paths.add(f.path);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busyBatch = false;
+          _exitSelection();
+        });
+      }
+    }
+    if (paths.isNotEmpty && mounted) {
+      context.push('/tools/collage', extra: paths);
+    }
+  }
+
+  Future<void> _shareSelectedDevicePhotos(List<AssetEntity> allFiltered) async {
+    final targets = allFiltered
+        .where((e) => _selectedDeviceIds.contains(e.id))
+        .toList();
+    if (targets.isEmpty) return;
+    setState(() => _busyBatch = true);
+    final paths = <String>[];
+    try {
+      for (final e in targets) {
+        final f = await e.originFile ?? await e.file;
+        if (f != null) paths.add(f.path);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busyBatch = false;
+          _exitSelection();
+        });
+      }
+    }
+    if (paths.isNotEmpty) {
+      await FremShareService.shareMultipleFiles(paths);
+    }
+  }
+
+  void _pastePresetToSelectedSavedPhotos(List<PhotoAsset> filteredSaved) {
+    final library = ref.read(photoLibraryProvider);
+    if (!library.hasCopiedPreset) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Belum ada preset yang disalin. Salin preset dari salah satu foto terlebih dahulu.',
+          ),
+        ),
+      );
+      return;
+    }
+    final ids = _selectedSavedIds.toSet();
+    if (ids.isEmpty) return;
+
+    ref.read(photoLibraryProvider.notifier).batchApplyConfig(
+          ids,
+          library.copiedPresetConfig!,
+          adaptRawTone: true,
+          presetLabel: library.copiedPresetName,
+        );
+    final count = ids.length;
+    setState(_exitSelection);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Preset "${library.copiedPresetName}" ditempelkan ke $count foto.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteSelectedSavedPhotos() async {
+    final ids = _selectedSavedIds.toSet();
+    if (ids.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus dari Daftar Edit?'),
+        content: Text(
+          'Hapus ${ids.length} foto salinan dari daftar Edit Frem?\n\n'
+          'File asli / RAW di galeri perangkat Anda tetap aman dan tidak akan terhapus.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final removed =
+        await ref.read(photoLibraryProvider.notifier).deleteStudioPhotos(ids);
+    if (mounted) {
+      setState(_exitSelection);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '$removed salinan edit dihapus. Foto asli di galeri tetap aman.',
+          ),
+        ),
+      );
+    }
+  }
+
+  void _showSelectedSavedInfo(List<PhotoAsset> filteredSaved) {
+    final first = filteredSaved
+        .where((p) => _selectedSavedIds.contains(p.id))
+        .firstOrNull;
+    if (first == null) return;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(FremRadius.lg)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Info Foto Studio',
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              _InfoRow('Nama Berkas', first.fileName),
+              _InfoRow('Dimensi', '${first.width} × ${first.height} px'),
+              _InfoRow('Preset Aktif', first.presetLabel),
+              _InfoRow('Format', first.exportFormatTag),
+              _InfoRow('Kamera / Lensa', '${first.lensModel} · ISO ${first.iso} · ${first.aperture}'),
+              _InfoRow('Terakhir Diedit', _formatDateTime(first.updatedAt)),
+              _InfoRow(
+                'Penyimpanan',
+                first.filePath.contains('frem_studio_copies')
+                    ? 'Salinan Studio (terpisah dari file RAW/Galeri)'
+                    : 'Berkas Lokal',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _batchSavePhotosToGallery(
@@ -290,10 +586,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       Navigator.of(context, rootNavigator: true).pop();
 
       final savedCount = results.where((r) => r.savedToDeviceGallery).length;
-      setState(() {
-        _multiSelectSaved = false;
-        _selectedSavedIds.clear();
-      });
+      setState(_exitSelection);
 
       if (shareAfter) {
         await FremShareService.shareMultipleFiles(
@@ -319,7 +612,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     }
   }
 
-  /// Screenshot 1 style: Clean Checkbox Filter bottom sheet
+  /// Filter bottom sheet (checkboxes)
   void _showFilterSheet(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
@@ -344,10 +637,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 18, 12, 10),
                   child: Row(
                     children: [
-                      Text(
-                        'Filter',
-                        style: Theme.of(ctx).textTheme.titleMedium,
-                      ),
+                      Text('Filter', style: Theme.of(ctx).textTheme.titleMedium),
                       const Spacer(),
                       if (_hasActiveFilter)
                         TextButton(
@@ -435,7 +725,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     );
   }
 
-  /// Screenshot 2 style: Clean `EDIT BATCH` & `LIHAT OPSI` bottom sheet
+  /// View Options & Batch Selection sheet (`EDIT BATCH` + `LIHAT OPSI`)
   void _showViewOptionsSheet(
     BuildContext context,
     List<PhotoAsset> filteredSaved,
@@ -474,17 +764,19 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   title: const Text('Pilih'),
                   subtitle: Text(
                     _tab == _GalleryTab.savedEdits
-                        ? 'Pilih banyak hasil edit untuk disimpan ke galeri'
-                        : 'Pilih beberapa foto untuk tempel preset & simpan massal',
+                        ? 'Pilih foto edit untuk simpan galeri, tempel preset, atau hapus'
+                        : 'Pilih foto galeri untuk impor ke Edit atau tempel preset',
                     style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                   onTap: () {
                     Navigator.of(ctx).pop();
-                    if (_tab == _GalleryTab.savedEdits) {
-                      setState(() => _multiSelectSaved = true);
-                    } else {
-                      context.push('/gallery/batch');
-                    }
+                    setState(() {
+                      if (_tab == _GalleryTab.device) {
+                        _selectingDevice = true;
+                      } else {
+                        _selectingSaved = true;
+                      }
+                    });
                   },
                 ),
                 if (_tab == _GalleryTab.savedEdits &&
@@ -513,64 +805,66 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ListTile(
                   leading: Icon(
                     Icons.grid_view_rounded,
-                    color: _viewMode == _GalleryViewMode.squareGrid
+                    color: _activeViewMode == _GalleryViewMode.squareGrid
                         ? scheme.primary
                         : scheme.onSurfaceVariant,
                   ),
                   title: Text(
                     'Kisi persegi',
                     style: TextStyle(
-                      color: _viewMode == _GalleryViewMode.squareGrid
+                      color: _activeViewMode == _GalleryViewMode.squareGrid
                           ? scheme.primary
                           : scheme.onSurface,
                     ),
                   ),
-                  trailing: _viewMode == _GalleryViewMode.squareGrid
+                  trailing: _activeViewMode == _GalleryViewMode.squareGrid
                       ? Icon(Icons.check_rounded, color: scheme.primary)
                       : null,
                   onTap: () =>
-                      update(() => _viewMode = _GalleryViewMode.squareGrid),
+                      update(() => _setActiveViewMode(_GalleryViewMode.squareGrid)),
                 ),
                 ListTile(
                   leading: Icon(
                     Icons.dashboard_outlined,
-                    color: _viewMode == _GalleryViewMode.justifiedGrid
+                    color: _activeViewMode == _GalleryViewMode.justifiedGrid
                         ? scheme.primary
                         : scheme.onSurfaceVariant,
                   ),
                   title: Text(
                     'Kisi Rata kiri-kanan',
                     style: TextStyle(
-                      color: _viewMode == _GalleryViewMode.justifiedGrid
+                      color: _activeViewMode == _GalleryViewMode.justifiedGrid
                           ? scheme.primary
                           : scheme.onSurface,
                     ),
                   ),
-                  trailing: _viewMode == _GalleryViewMode.justifiedGrid
+                  trailing: _activeViewMode == _GalleryViewMode.justifiedGrid
                       ? Icon(Icons.check_rounded, color: scheme.primary)
                       : null,
-                  onTap: () =>
-                      update(() => _viewMode = _GalleryViewMode.justifiedGrid),
+                  onTap: () => update(
+                    () => _setActiveViewMode(_GalleryViewMode.justifiedGrid),
+                  ),
                 ),
                 ListTile(
                   leading: Icon(
                     Icons.view_list_rounded,
-                    color: _viewMode == _GalleryViewMode.list
+                    color: _activeViewMode == _GalleryViewMode.list
                         ? scheme.primary
                         : scheme.onSurfaceVariant,
                   ),
                   title: Text(
                     'Tampilan Daftar (List)',
                     style: TextStyle(
-                      color: _viewMode == _GalleryViewMode.list
+                      color: _activeViewMode == _GalleryViewMode.list
                           ? scheme.primary
                           : scheme.onSurface,
                     ),
                   ),
-                  trailing: _viewMode == _GalleryViewMode.list
+                  trailing: _activeViewMode == _GalleryViewMode.list
                       ? Icon(Icons.check_rounded, color: scheme.primary)
                       : null,
-                  onTap: () => update(() => _viewMode = _GalleryViewMode.list),
+                  onTap: () =>
+                      update(() => _setActiveViewMode(_GalleryViewMode.list)),
                 ),
                 SwitchListTile(
                   secondary: const Icon(Icons.view_agenda_outlined),
@@ -655,7 +949,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     );
   }
 
-  /// Screenshot 3 style: Clean full-height 3-column Album Grid Sheet with real covers!
+  /// 3-column Album Grid Sheet with real cover thumbnails
   void _showAlbumGridSheet(
     BuildContext context,
     DeviceGalleryState gallery,
@@ -677,7 +971,6 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top bar with X button
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
                 child: Row(
@@ -694,7 +987,6 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   ],
                 ),
               ),
-              // Section: BUKA DARI (3 clean circular quick actions like Screenshot 3)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
                 child: Text(
@@ -725,18 +1017,21 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     ),
                     _QuickSourceIcon(
                       icon: Icons.auto_fix_high_outlined,
-                      label: 'Hasil Edit',
+                      label: 'Semua Edit',
                       onTap: () {
                         Navigator.of(ctx).pop();
-                        setState(() => _tab = _GalleryTab.savedEdits);
+                        setState(() {
+                          _tab = _GalleryTab.savedEdits;
+                          _exitSelection();
+                        });
                       },
                     ),
                     _QuickSourceIcon(
-                      icon: Icons.checklist_rounded,
-                      label: 'Pilih Massal',
+                      icon: Icons.grid_view_rounded,
+                      label: 'Kolase',
                       onTap: () {
                         Navigator.of(ctx).pop();
-                        context.push('/gallery/batch');
+                        context.push('/tools/collage');
                       },
                     ),
                   ],
@@ -777,7 +1072,10 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                           return GestureDetector(
                             onTap: () {
                               Navigator.of(ctx).pop();
-                              setState(() => _tab = _GalleryTab.device);
+                              setState(() {
+                                _tab = _GalleryTab.device;
+                                _exitSelection();
+                              });
                               ref
                                   .read(deviceGalleryProvider.notifier)
                                   .selectAlbum(album);
@@ -854,202 +1152,130 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
     final deviceGallery = ref.watch(deviceGalleryProvider);
+    final filteredDevice = _filterDeviceAssets(deviceGallery.assets);
     final filteredSaved = _filterSavedPhotos(library.photos);
 
     final activeAlbumLabel = _tab == _GalleryTab.device
         ? (deviceGallery.selectedAlbum?.name ?? 'Foto di perangkat')
-        : '${l10n.savedEdits} (${library.photos.length})';
+        : 'Semua foto';
 
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: FremSpacing.pageMargin,
-        title: Text(
-          l10n.navGallery,
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        actions: [
-          // Clean pill to switch between Device Photos & Saved Studio Edits
-          Padding(
-            padding: const EdgeInsets.only(right: FremSpacing.gutterSm),
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(FremRadius.full),
-                border: Border.all(color: scheme.outlineVariant),
+      appBar: _isSelecting
+          ? AppBar(
+              backgroundColor: _selectionBlue,
+              foregroundColor: Colors.white,
+              leading: IconButton(
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                onPressed: () => setState(_exitSelection),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _CompactModeChip(
-                    label: 'Perangkat',
-                    selected: _tab == _GalleryTab.device,
-                    onTap: () => setState(() {
-                      _tab = _GalleryTab.device;
-                      _multiSelectSaved = false;
-                      _selectedSavedIds.clear();
-                    }),
-                  ),
-                  _CompactModeChip(
-                    label: 'Edit (${library.photos.length})',
-                    selected: _tab == _GalleryTab.savedEdits,
-                    onTap: () => setState(() => _tab = _GalleryTab.savedEdits),
-                  ),
-                ],
+              title: Text(
+                '$_selectedCount dipilih',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(color: Colors.white),
               ),
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Copied preset quick-paste banner (only when clipboard has a preset)
-          if (library.hasCopiedPreset)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                FremSpacing.pageMargin,
-                4,
-                FremSpacing.pageMargin,
-                4,
-              ),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(FremRadius.md),
-                  border: Border.all(color: scheme.primary),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.content_paste_rounded,
-                      size: 16,
-                      color: scheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Preset disalin: ${library.copiedPresetName ?? 'Kustom'}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium,
-                      ),
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        minimumSize: const Size(0, 28),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: () =>
-                          context.push('/gallery/batch?pasteMode=1'),
-                      child: const Text('Tempel'),
-                    ),
-                    const SizedBox(width: 4),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(FremRadius.full),
-                      onTap: () => ref
+              actions: [
+                if (_tab == _GalleryTab.savedEdits &&
+                    _selectedSavedIds.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Salin Preset dari Foto Terpilih',
+                    icon: const Icon(Icons.copy_rounded,
+                        size: 20, color: Colors.white),
+                    onPressed: () {
+                      final first = filteredSaved
+                          .where((p) => p.id == _selectedSavedIds.first)
+                          .firstOrNull;
+                      if (first == null) return;
+                      ref
                           .read(photoLibraryProvider.notifier)
-                          .clearCopiedPreset(),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          // SINGLE CLEAN TOOLBAR (persis Screenshot 1 & 2: Album Dropdown kiri + Filter/Sort/More kanan)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              FremSpacing.pageMargin,
-              4,
-              8,
-              4,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(FremRadius.md),
-                    onTap: () => _showAlbumGridSheet(context, deviceGallery),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              activeAlbumLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.keyboard_arrow_down_rounded, size: 22),
-                        ],
-                      ),
-                    ),
+                          .copyPresetToClipboard(
+                            library.configFor(first.id),
+                            label: first.presetLabel,
+                          );
+                      setState(_exitSelection);
+                    },
                   ),
-                ),
                 IconButton(
-                  tooltip: 'Filter',
-                  icon: Icon(
-                    _hasActiveFilter
-                        ? Icons.filter_alt_rounded
-                        : Icons.filter_alt_outlined,
-                    size: 21,
-                    color: _hasActiveFilter
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
-                  ),
-                  onPressed: () => _showFilterSheet(context),
-                ),
-                IconButton(
-                  tooltip: _newestFirst ? 'Urut: Terbaru' : 'Urut: Terlama',
-                  icon: Icon(
-                    Icons.sort_rounded,
-                    size: 21,
-                    color: !_newestFirst
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
-                  ),
-                  onPressed: () {
-                    setState(() => _newestFirst = !_newestFirst);
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          duration: const Duration(milliseconds: 1100),
-                          content: Text(
-                            _newestFirst
-                                ? 'Diurutkan: Terbaru terlebih dahulu'
-                                : 'Diurutkan: Terlama terlebih dahulu',
-                          ),
-                        ),
-                      );
-                  },
-                ),
-                IconButton(
-                  tooltip: 'Opsi Tampilan & Batch',
-                  icon: const Icon(Icons.more_vert_rounded, size: 21),
+                  icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
                   onPressed: () =>
                       _showViewOptionsSheet(context, filteredSaved),
                 ),
               ],
+            )
+          : AppBar(
+              titleSpacing: FremSpacing.pageMargin,
+              title: Text(
+                l10n.navGallery,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: FremSpacing.gutterSm),
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainer,
+                      borderRadius: BorderRadius.circular(FremRadius.full),
+                      border: Border.all(color: scheme.outlineVariant),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _CompactModeChip(
+                          label: 'Perangkat',
+                          selected: _tab == _GalleryTab.device,
+                          onTap: () => setState(() {
+                            _tab = _GalleryTab.device;
+                            _exitSelection();
+                          }),
+                        ),
+                        _CompactModeChip(
+                          label: 'Edit (${library.photos.length})',
+                          selected: _tab == _GalleryTab.savedEdits,
+                          onTap: () => setState(() {
+                            _tab = _GalleryTab.savedEdits;
+                            _exitSelection();
+                          }),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
+      floatingActionButton: (!_isSelecting && _tab == _GalleryTab.savedEdits)
+          ? FloatingActionButton.extended(
+              backgroundColor: _selectionBlue,
+              foregroundColor: Colors.white,
+              onPressed: () async {
+                final imported = await ref
+                    .read(photoLibraryProvider.notifier)
+                    .importFromGallery();
+                if (imported != null && context.mounted) {
+                  context.push('/editor/${imported.id}');
+                }
+              },
+              icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
+              label: const Text('Impor'),
+            )
+          : null,
+      body: Column(
+        children: [
+          // Slim non-intrusive Copied Preset Banner (never navigates to old Batch screen!)
+          const CopiedPresetBanner(),
 
-          // Compact active date-range pill only if custom date range is selected
-          if (_customDateRange != null)
+          if (_busyBatch || deviceGallery.isSwitchingAlbum)
+            const LinearProgressIndicator(minHeight: 2),
+
+          // Toolbar: Selection Select-All row OR clean Lightroom-style Dropdown + Icons row
+          if (_isSelecting)
+            _buildSelectionSubHeader(context, filteredDevice, filteredSaved)
+          else
+            _buildCleanToolbar(context, activeAlbumLabel, deviceGallery, filteredSaved),
+
+          // Custom date range chip only when active
+          if (_customDateRange != null && !_isSelecting)
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 FremSpacing.pageMargin,
@@ -1097,135 +1323,277 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               ),
             ),
 
-          if (deviceGallery.isSwitchingAlbum)
-            const LinearProgressIndicator(minHeight: 2),
-
-          // Main Gallery Body
+          // Main Gallery Content
           Expanded(
             child: _tab == _GalleryTab.device
-                ? _buildDeviceBody(context, deviceGallery)
+                ? _buildDeviceBody(context, deviceGallery, filteredDevice)
                 : _buildSavedBody(context, l10n, library, filteredSaved),
           ),
 
-          // Multi-Save to Gallery Bottom Bar when multi-select is active on Saved Edits
-          if (_tab == _GalleryTab.savedEdits && _multiSelectSaved)
-            Container(
-              padding: const EdgeInsets.fromLTRB(
-                FremSpacing.pageMargin,
-                10,
-                FremSpacing.pageMargin,
-                12,
-              ),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLow,
-                border: Border(top: BorderSide(color: scheme.outlineVariant)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          '${_selectedSavedIds.length} foto dipilih',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              if (_selectedSavedIds.length ==
-                                  filteredSaved.length) {
-                                _selectedSavedIds.clear();
-                              } else {
-                                _selectedSavedIds
-                                  ..clear()
-                                  ..addAll(filteredSaved.map((p) => p.id));
-                              }
-                            });
-                          },
-                          child: Text(
-                            _selectedSavedIds.length == filteredSaved.length
-                                ? 'Batal Semua'
-                                : 'Pilih Semua',
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => setState(() {
-                            _multiSelectSaved = false;
-                            _selectedSavedIds.clear();
-                          }),
-                          child: const Text('Selesai'),
-                        ),
-                      ],
-                    ),
-                    if (_selectedSavedIds.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 11,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius:
-                                    BorderRadius.circular(FremRadius.full),
-                              ),
-                            ),
-                            onPressed: () {
-                              final targets = filteredSaved
-                                  .where(
-                                      (p) => _selectedSavedIds.contains(p.id))
-                                  .toList();
-                              _batchSavePhotosToGallery(
-                                targets,
-                                shareAfter: true,
-                              );
-                            },
-                            icon: const Icon(Icons.share_outlined, size: 16),
-                            label: Text('Bagikan (${_selectedSavedIds.length})'),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 11),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(FremRadius.full),
-                                ),
-                              ),
-                              onPressed: () {
-                                final targets = filteredSaved
-                                    .where(
-                                        (p) => _selectedSavedIds.contains(p.id))
-                                    .toList();
-                                _batchSavePhotosToGallery(targets);
-                              },
-                              icon: const Icon(Icons.download_done_rounded,
-                                  size: 18),
-                              label: Text(
-                                'Simpan Galeri (${_selectedSavedIds.length})',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+          // Bottom Action Bars during Hold-to-Select (matching Reference Images 3 & 4!)
+          if (_selectingDevice && _selectedDeviceIds.isNotEmpty)
+            _buildDeviceSelectionBottomBar(
+              context,
+              filteredDevice,
+              library.hasCopiedPreset,
+            ),
+          if (_selectingSaved && _selectedSavedIds.isNotEmpty)
+            _buildSavedSelectionBottomBar(
+              context,
+              filteredSaved,
+              library.hasCopiedPreset,
             ),
         ],
       ),
     );
   }
 
-  Widget _buildDeviceBody(BuildContext context, DeviceGalleryState gallery) {
+  Widget _buildCleanToolbar(
+    BuildContext context,
+    String label,
+    DeviceGalleryState deviceGallery,
+    List<PhotoAsset> filteredSaved,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(FremSpacing.pageMargin, 4, 8, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(FremRadius.md),
+              onTap: () => _showAlbumGridSheet(context, deviceGallery),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.keyboard_arrow_down_rounded, size: 22),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Filter',
+            icon: Icon(
+              _hasActiveFilter
+                  ? Icons.filter_alt_rounded
+                  : Icons.filter_alt_outlined,
+              size: 21,
+              color: _hasActiveFilter
+                  ? scheme.primary
+                  : scheme.onSurfaceVariant,
+            ),
+            onPressed: () => _showFilterSheet(context),
+          ),
+          IconButton(
+            tooltip: _newestFirst ? 'Urut: Terbaru' : 'Urut: Terlama',
+            icon: Icon(
+              Icons.sort_rounded,
+              size: 21,
+              color: !_newestFirst ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+            onPressed: () => setState(() => _newestFirst = !_newestFirst),
+          ),
+          IconButton(
+            tooltip: 'Opsi Tampilan & Pilih',
+            icon: const Icon(Icons.more_vert_rounded, size: 21),
+            onPressed: () => _showViewOptionsSheet(context, filteredSaved),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSelectionSubHeader(
+    BuildContext context,
+    List<AssetEntity> filteredDevice,
+    List<PhotoAsset> filteredSaved,
+  ) {
+    final isDevice = _tab == _GalleryTab.device;
+    final total = isDevice ? filteredDevice.length : filteredSaved.length;
+    final selected =
+        isDevice ? _selectedDeviceIds.length : _selectedSavedIds.length;
+    final allSelected = total > 0 && selected == total;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 4, 8, 4),
+      child: Row(
+        children: [
+          Checkbox(
+            value: allSelected,
+            activeColor: _selectionBlue,
+            onChanged: (v) {
+              setState(() {
+                if (isDevice) {
+                  _selectedDeviceIds.clear();
+                  if (v == true) {
+                    _selectedDeviceIds.addAll(filteredDevice.map((e) => e.id));
+                  }
+                } else {
+                  _selectedSavedIds.clear();
+                  if (v == true) {
+                    _selectedSavedIds.addAll(filteredSaved.map((p) => p.id));
+                  }
+                }
+              });
+            },
+          ),
+          Expanded(
+            child: Text(
+              isDevice ? 'Foto di perangkat' : 'Semua foto',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          IconButton(
+            tooltip: _newestFirst ? 'Urut: Terbaru' : 'Urut: Terlama',
+            icon: const Icon(Icons.sort_rounded, size: 20),
+            onPressed: () => setState(() => _newestFirst = !_newestFirst),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Bottom action bar for Device Gallery Hold-to-Select (Reference Image 4 + Paste Preset!)
+  Widget _buildDeviceSelectionBottomBar(
+    BuildContext context,
+    List<AssetEntity> filteredDevice,
+    bool hasCopiedPreset,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _SelectionActionBtn(
+              icon: Icons.move_to_inbox_rounded,
+              label: 'Impor',
+              onTap: () => _importSelectedDevicePhotos(filteredDevice),
+            ),
+            _SelectionActionBtn(
+              icon: Icons.tune_rounded,
+              label: 'Tempel preset',
+              highlighted: hasCopiedPreset,
+              onTap: () => _importSelectedDevicePhotos(
+                filteredDevice,
+                applyCopiedPreset: true,
+              ),
+            ),
+            _SelectionActionBtn(
+              icon: Icons.grid_view_outlined,
+              label: 'Kolase',
+              onTap: () => _openCollageFromDeviceSelection(filteredDevice),
+            ),
+            _SelectionActionBtn(
+              icon: Icons.share_outlined,
+              label: 'Bagikan',
+              onTap: () => _shareSelectedDevicePhotos(filteredDevice),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Bottom action bar for Edited/Studio Hold-to-Select (Reference Image 3!)
+  Widget _buildSavedSelectionBottomBar(
+    BuildContext context,
+    List<PhotoAsset> filteredSaved,
+    bool hasCopiedPreset,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _SelectionActionBtn(
+              icon: Icons.share_outlined,
+              label: 'Bagikan',
+              onTap: () {
+                final targets = filteredSaved
+                    .where((p) => _selectedSavedIds.contains(p.id))
+                    .toList();
+                _batchSavePhotosToGallery(targets, shareAfter: true);
+              },
+            ),
+            _SelectionActionBtn(
+              icon: Icons.download_done_rounded,
+              label: 'Simpan',
+              onTap: () {
+                final targets = filteredSaved
+                    .where((p) => _selectedSavedIds.contains(p.id))
+                    .toList();
+                _batchSavePhotosToGallery(targets);
+              },
+            ),
+            _SelectionActionBtn(
+              icon: Icons.grid_view_outlined,
+              label: 'Kolase',
+              onTap: () {
+                final paths = filteredSaved
+                    .where((p) => _selectedSavedIds.contains(p.id))
+                    .take(4)
+                    .map((p) => p.filePath)
+                    .toList();
+                setState(_exitSelection);
+                if (paths.isNotEmpty) {
+                  context.push('/tools/collage', extra: paths);
+                }
+              },
+            ),
+            _SelectionActionBtn(
+              icon: Icons.tune_rounded,
+              label: 'Tempelkan',
+              highlighted: hasCopiedPreset,
+              onTap: () => _pastePresetToSelectedSavedPhotos(filteredSaved),
+            ),
+            _SelectionActionBtn(
+              icon: Icons.info_outline_rounded,
+              label: 'Info',
+              onTap: () => _showSelectedSavedInfo(filteredSaved),
+            ),
+            _SelectionActionBtn(
+              icon: Icons.delete_outline_rounded,
+              label: 'Hapus',
+              danger: true,
+              onTap: _confirmDeleteSelectedSavedPhotos,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDeviceBody(
+    BuildContext context,
+    DeviceGalleryState gallery,
+    List<AssetEntity> filtered,
+  ) {
     final scheme = Theme.of(context).colorScheme;
 
     if (gallery.status == GalleryAccessStatus.loading) {
@@ -1279,7 +1647,6 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       );
     }
 
-    final filtered = _filterDeviceAssets(gallery.assets);
     if (filtered.isEmpty) {
       return Center(
         child: Column(
@@ -1331,14 +1698,48 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     );
   }
 
+  Widget _devicePhotoTile(AssetEntity entity) {
+    final selIndex = _selectedDeviceIds.indexOf(entity.id);
+    final selected = selIndex >= 0;
+    return GestureDetector(
+      onLongPress: () => _toggleDeviceSelection(entity.id),
+      onTap: () {
+        if (_selectingDevice) {
+          _toggleDeviceSelection(entity.id);
+        } else {
+          _openDeviceAssetAsStudioCopy(entity);
+        }
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DeviceAssetThumb(entity: entity, thumbSize: 240),
+          if (selected)
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: _selectionBlue, width: 2.5),
+              ),
+            ),
+          if (_selectingDevice)
+            Positioned(
+              right: 6,
+              bottom: 6,
+              child: _NumberSelectionBadge(
+                number: selected ? selIndex + 1 : null,
+                accentColor: _selectionBlue,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSegmentedDeviceSlivers(
     BuildContext context,
     List<AssetEntity> items,
     bool hasMore,
   ) {
     final groups = _groupBySegment(items, (e) => e.createDateTime);
-    final crossCount = _viewMode == _GalleryViewMode.squareGrid ? 4 : 3;
-    final aspect = _viewMode == _GalleryViewMode.squareGrid ? 1.0 : 0.78;
 
     return CustomScrollView(
       slivers: [
@@ -1348,6 +1749,34 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               title: g.label,
               count: g.items.length,
               collapsed: _collapsedSegments.contains(g.label),
+              selectionMode: _selectingDevice,
+              groupCheckState: _selectingDevice
+                  ? _groupSelectionState(
+                      g.items.map((e) => e.id).toList(),
+                      _selectedDeviceIds,
+                    )
+                  : null,
+              onToggleGroupSelect: _selectingDevice
+                  ? () {
+                      final ids = g.items.map((e) => e.id).toList();
+                      final allIn =
+                          ids.every((id) => _selectedDeviceIds.contains(id));
+                      setState(() {
+                        if (allIn) {
+                          _selectedDeviceIds.removeWhere(ids.contains);
+                          if (_selectedDeviceIds.isEmpty) {
+                            _selectingDevice = false;
+                          }
+                        } else {
+                          for (final id in ids) {
+                            if (!_selectedDeviceIds.contains(id)) {
+                              _selectedDeviceIds.add(id);
+                            }
+                          }
+                        }
+                      });
+                    }
+                  : null,
               onTap: () => setState(() {
                 if (!_collapsedSegments.remove(g.label)) {
                   _collapsedSegments.add(g.label);
@@ -1356,7 +1785,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
             ),
           ),
           if (!_collapsedSegments.contains(g.label))
-            if (_viewMode == _GalleryViewMode.list)
+            if (_deviceViewMode == _GalleryViewMode.list)
               SliverPadding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: FremSpacing.pageMargin,
@@ -1367,24 +1796,29 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   itemBuilder: (ctx, i) => _deviceListTile(ctx, g.items[i]),
                 ),
               )
+            else if (_deviceViewMode == _GalleryViewMode.justifiedGrid)
+              SliverToBoxAdapter(
+                child: FremJustifiedPhotoGrid<AssetEntity>(
+                  items: g.items,
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  aspectRatioOf: (e) =>
+                      e.width > 0 && e.height > 0 ? e.width / e.height : 1.0,
+                  itemBuilder: (ctx, item, _) => _devicePhotoTile(item),
+                ),
+              )
             else
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 3),
                 sliver: SliverGrid.builder(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: crossCount,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
                     mainAxisSpacing: 3,
                     crossAxisSpacing: 3,
-                    childAspectRatio: aspect,
+                    childAspectRatio: 1.0,
                   ),
                   itemCount: g.items.length,
-                  itemBuilder: (ctx, i) => GestureDetector(
-                    onTap: () => _openDeviceAsset(g.items[i]),
-                    child: DeviceAssetThumb(
-                      entity: g.items[i],
-                      thumbSize: 240,
-                    ),
-                  ),
+                  itemBuilder: (ctx, i) => _devicePhotoTile(g.items[i]),
                 ),
               ),
         ],
@@ -1411,38 +1845,30 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     List<AssetEntity> items,
     bool hasMore,
   ) {
-    if (_viewMode == _GalleryViewMode.list) {
+    if (_deviceViewMode == _GalleryViewMode.list) {
       return ListView.separated(
         padding: const EdgeInsets.all(FremSpacing.pageMargin),
-        itemCount: items.length + (hasMore ? 1 : 0),
+        itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(height: 6),
-        itemBuilder: (ctx, i) {
-          if (i >= items.length) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(14),
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            );
-          }
-          return _deviceListTile(ctx, items[i]);
-        },
+        itemBuilder: (ctx, i) => _deviceListTile(ctx, items[i]),
       );
     }
-
-    final crossCount = _viewMode == _GalleryViewMode.squareGrid ? 4 : 3;
-    final aspect = _viewMode == _GalleryViewMode.squareGrid ? 1.0 : 0.78;
+    if (_deviceViewMode == _GalleryViewMode.justifiedGrid) {
+      return FremJustifiedPhotoGrid<AssetEntity>(
+        items: items,
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+        aspectRatioOf: (e) =>
+            e.width > 0 && e.height > 0 ? e.width / e.height : 1.0,
+        itemBuilder: (ctx, item, _) => _devicePhotoTile(item),
+      );
+    }
     return GridView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossCount,
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
         mainAxisSpacing: 3,
         crossAxisSpacing: 3,
-        childAspectRatio: aspect,
+        childAspectRatio: 1.0,
       ),
       itemCount: items.length + (hasMore ? 1 : 0),
       itemBuilder: (ctx, i) {
@@ -1455,32 +1881,44 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
             ),
           );
         }
-        return GestureDetector(
-          onTap: () => _openDeviceAsset(items[i]),
-          child: DeviceAssetThumb(
-            entity: items[i],
-            thumbSize: 240,
-            showDateLabel: true,
-          ),
-        );
+        return _devicePhotoTile(items[i]);
       },
     );
   }
 
   Widget _deviceListTile(BuildContext context, AssetEntity entity) {
     final scheme = Theme.of(context).colorScheme;
+    final selIndex = _selectedDeviceIds.indexOf(entity.id);
+    final selected = selIndex >= 0;
     return InkWell(
       borderRadius: BorderRadius.circular(FremRadius.md),
-      onTap: () => _openDeviceAsset(entity),
+      onLongPress: () => _toggleDeviceSelection(entity.id),
+      onTap: () {
+        if (_selectingDevice) {
+          _toggleDeviceSelection(entity.id);
+        } else {
+          _openDeviceAssetAsStudioCopy(entity);
+        }
+      },
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(FremRadius.md),
-          border: Border.all(color: scheme.outlineVariant),
+          border: Border.all(
+            color: selected ? _selectionBlue : scheme.outlineVariant,
+            width: selected ? 1.6 : 1.0,
+          ),
         ),
         child: Row(
           children: [
+            if (_selectingDevice) ...[
+              _NumberSelectionBadge(
+                number: selected ? selIndex + 1 : null,
+                accentColor: _selectionBlue,
+              ),
+              const SizedBox(width: 10),
+            ],
             ClipRRect(
               borderRadius: BorderRadius.circular(FremRadius.base),
               child: SizedBox(
@@ -1526,6 +1964,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     );
   }
 
+  /// Studio Edited Photos tab (`Semua foto` / `Hasil Edit` — Reference Images 2 & 3!)
   Widget _buildSavedBody(
     BuildContext context,
     AppLocalizations l10n,
@@ -1548,12 +1987,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               ),
               const SizedBox(height: FremSpacing.gutterSm),
               Text(
-                'Belum ada hasil edit tersimpan',
+                'Belum ada foto di ruang Edit',
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 6),
               Text(
-                'Pilih foto di tab Perangkat untuk mulai mengedit dan menyimpannya ke daftar siap ekspor.',
+                'Tahan foto di tab Perangkat lalu tekan Impor, atau tekan tombol Impor di bawah. Salinan edit terpisah dari file RAW asli di galeri.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -1593,11 +2032,19 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       );
     }
 
+    if (_savedViewMode == _GalleryViewMode.justifiedGrid && !_segmentGrid) {
+      return FremJustifiedPhotoGrid<PhotoAsset>(
+        items: photos,
+        padding: const EdgeInsets.fromLTRB(3, 4, 3, 84),
+        aspectRatioOf: (p) =>
+            p.width > 0 && p.height > 0 ? p.width / p.height : 0.8,
+        itemBuilder: (ctx, item, _) => _savedGridTile(ctx, library, item),
+      );
+    }
+
     final groups = _segmentGrid
         ? _groupBySegment(photos, (p) => p.updatedAt)
         : [(label: '', items: photos)];
-    final crossCount = _viewMode == _GalleryViewMode.squareGrid ? 4 : 3;
-    final aspect = _viewMode == _GalleryViewMode.squareGrid ? 1.0 : 0.78;
 
     return CustomScrollView(
       slivers: [
@@ -1608,6 +2055,34 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 title: g.label,
                 count: g.items.length,
                 collapsed: _collapsedSegments.contains(g.label),
+                selectionMode: _selectingSaved,
+                groupCheckState: _selectingSaved
+                    ? _groupSelectionState(
+                        g.items.map((p) => p.id).toList(),
+                        _selectedSavedIds,
+                      )
+                    : null,
+                onToggleGroupSelect: _selectingSaved
+                    ? () {
+                        final ids = g.items.map((p) => p.id).toList();
+                        final allIn =
+                            ids.every((id) => _selectedSavedIds.contains(id));
+                        setState(() {
+                          if (allIn) {
+                            _selectedSavedIds.removeWhere(ids.contains);
+                            if (_selectedSavedIds.isEmpty) {
+                              _selectingSaved = false;
+                            }
+                          } else {
+                            for (final id in ids) {
+                              if (!_selectedSavedIds.contains(id)) {
+                                _selectedSavedIds.add(id);
+                              }
+                            }
+                          }
+                        });
+                      }
+                    : null,
                 onTap: () => setState(() {
                   if (!_collapsedSegments.remove(g.label)) {
                     _collapsedSegments.add(g.label);
@@ -1616,7 +2091,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               ),
             ),
           if (g.label.isEmpty || !_collapsedSegments.contains(g.label))
-            if (_viewMode == _GalleryViewMode.list)
+            if (_savedViewMode == _GalleryViewMode.list)
               SliverPadding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: FremSpacing.pageMargin,
@@ -1629,15 +2104,27 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                       _savedListTile(ctx, l10n, library, g.items[i]),
                 ),
               )
+            else if (_savedViewMode == _GalleryViewMode.justifiedGrid)
+              SliverToBoxAdapter(
+                child: FremJustifiedPhotoGrid<PhotoAsset>(
+                  items: g.items,
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  aspectRatioOf: (p) =>
+                      p.width > 0 && p.height > 0 ? p.width / p.height : 0.8,
+                  itemBuilder: (ctx, item, _) =>
+                      _savedGridTile(ctx, library, item),
+                ),
+              )
             else
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 3),
                 sliver: SliverGrid.builder(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: crossCount,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
                     mainAxisSpacing: 3,
                     crossAxisSpacing: 3,
-                    childAspectRatio: aspect,
+                    childAspectRatio: 1.0,
                   ),
                   itemCount: g.items.length,
                   itemBuilder: (ctx, i) =>
@@ -1645,7 +2132,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ),
               ),
         ],
-        const SliverToBoxAdapter(child: SizedBox(height: 20)),
+        const SliverToBoxAdapter(child: SizedBox(height: 84)),
       ],
     );
   }
@@ -1655,22 +2142,13 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     PhotoLibraryState library,
     PhotoAsset item,
   ) {
-    final scheme = Theme.of(context).colorScheme;
-    final selected = _selectedSavedIds.contains(item.id);
+    final selIndex = _selectedSavedIds.indexOf(item.id);
+    final selected = selIndex >= 0;
     return GestureDetector(
-      onLongPress: () => setState(() {
-        _multiSelectSaved = true;
-        _selectedSavedIds.add(item.id);
-      }),
+      onLongPress: () => _toggleSavedSelection(item.id),
       onTap: () {
-        if (_multiSelectSaved) {
-          setState(() {
-            if (selected) {
-              _selectedSavedIds.remove(item.id);
-            } else {
-              _selectedSavedIds.add(item.id);
-            }
-          });
+        if (_selectingSaved) {
+          _toggleSavedSelection(item.id);
         } else {
           context.push('/editor/${item.id}');
         }
@@ -1680,39 +2158,22 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         children: [
           FremPhotoThumb(
             asset: item,
-            cacheWidth: 240,
+            cacheWidth: 360,
             config: library.configFor(item.id),
           ),
           if (selected)
             Container(
               decoration: BoxDecoration(
-                border: Border.all(color: scheme.primary, width: 2.5),
-                color: scheme.primary.withValues(alpha: 0.18),
+                border: Border.all(color: _selectionBlue, width: 2.5),
               ),
             ),
-          if (_multiSelectSaved)
+          if (_selectingSaved)
             Positioned(
-              top: 5,
-              right: 5,
-              child: Container(
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? scheme.primaryContainer
-                      : Colors.black.withValues(alpha: 0.55),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected ? scheme.primary : Colors.white,
-                  ),
-                ),
-                child: selected
-                    ? Icon(
-                        Icons.check_rounded,
-                        size: 13,
-                        color: scheme.onPrimaryContainer,
-                      )
-                    : null,
+              top: 6,
+              left: 6,
+              child: _NumberSelectionBadge(
+                number: selected ? selIndex + 1 : null,
+                accentColor: _selectionBlue,
               ),
             ),
         ],
@@ -1727,22 +2188,14 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     PhotoAsset item,
   ) {
     final scheme = Theme.of(context).colorScheme;
-    final selected = _selectedSavedIds.contains(item.id);
+    final selIndex = _selectedSavedIds.indexOf(item.id);
+    final selected = selIndex >= 0;
     return InkWell(
       borderRadius: BorderRadius.circular(FremRadius.lg),
-      onLongPress: () => setState(() {
-        _multiSelectSaved = true;
-        _selectedSavedIds.add(item.id);
-      }),
+      onLongPress: () => _toggleSavedSelection(item.id),
       onTap: () {
-        if (_multiSelectSaved) {
-          setState(() {
-            if (selected) {
-              _selectedSavedIds.remove(item.id);
-            } else {
-              _selectedSavedIds.add(item.id);
-            }
-          });
+        if (_selectingSaved) {
+          _toggleSavedSelection(item.id);
         } else {
           context.push('/editor/${item.id}');
         }
@@ -1753,23 +2206,19 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           color: scheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(FremRadius.lg),
           border: Border.all(
-            color: selected ? scheme.primary : scheme.outlineVariant,
+            color: selected ? _selectionBlue : scheme.outlineVariant,
             width: selected ? 1.6 : 1.0,
           ),
         ),
         child: Row(
           children: [
-            if (_multiSelectSaved)
-              Checkbox(
-                value: selected,
-                onChanged: (v) => setState(() {
-                  if (v == true) {
-                    _selectedSavedIds.add(item.id);
-                  } else {
-                    _selectedSavedIds.remove(item.id);
-                  }
-                }),
+            if (_selectingSaved) ...[
+              _NumberSelectionBadge(
+                number: selected ? selIndex + 1 : null,
+                accentColor: _selectionBlue,
               ),
+              const SizedBox(width: 10),
+            ],
             ClipRRect(
               borderRadius: BorderRadius.circular(FremRadius.md),
               child: SizedBox(
@@ -1814,7 +2263,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ],
               ),
             ),
-            if (!_multiSelectSaved) ...[
+            if (!_selectingSaved) ...[
               IconButton(
                 tooltip: 'Salin Preset',
                 visualDensity: VisualDensity.compact,
@@ -1824,16 +2273,6 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                         library.configFor(item.id),
                         label: item.presetLabel,
                       );
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Preset "${item.presetLabel}" disalin.'),
-                      action: SnackBarAction(
-                        label: 'Tempel',
-                        onPressed: () =>
-                            context.push('/gallery/batch?pasteMode=1'),
-                      ),
-                    ),
-                  );
                 },
               ),
               FilledButton.icon(
@@ -1856,6 +2295,137 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       ),
     );
   }
+
+  /// Returns `true` (all selected), `false` (none selected), or `null` (partial `-`).
+  bool? _groupSelectionState(List<String> groupIds, List<String> selectedIds) {
+    var count = 0;
+    for (final id in groupIds) {
+      if (selectedIds.contains(id)) count++;
+    }
+    if (count == 0) return false;
+    if (count == groupIds.length) return true;
+    return null;
+  }
+}
+
+class _NumberSelectionBadge extends StatelessWidget {
+  const _NumberSelectionBadge({
+    required this.number,
+    required this.accentColor,
+  });
+
+  final int? number;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = number != null;
+    return Container(
+      width: 24,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected ? accentColor : Colors.black.withValues(alpha: 0.32),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected ? accentColor : Colors.white.withValues(alpha: 0.85),
+          width: 1.6,
+        ),
+      ),
+      child: selected
+          ? Text(
+              '$number',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+class _SelectionActionBtn extends StatelessWidget {
+  const _SelectionActionBtn({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.highlighted = false,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool highlighted;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = danger
+        ? scheme.error
+        : (highlighted ? const Color(0xFF3B82F6) : scheme.onSurface);
+    return InkWell(
+      borderRadius: BorderRadius.circular(FremRadius.md),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 21, color: color),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 10,
+                    color: color,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow(this.label, this.value);
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 116,
+            child: Text(
+              label,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SegmentHeader extends StatelessWidget {
@@ -1864,12 +2434,18 @@ class _SegmentHeader extends StatelessWidget {
     required this.count,
     required this.collapsed,
     required this.onTap,
+    this.selectionMode = false,
+    this.groupCheckState,
+    this.onToggleGroupSelect,
   });
 
   final String title;
   final int count;
   final bool collapsed;
   final VoidCallback onTap;
+  final bool selectionMode;
+  final bool? groupCheckState;
+  final VoidCallback? onToggleGroupSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -1877,9 +2453,16 @@ class _SegmentHeader extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 12, 8),
+        padding: EdgeInsets.fromLTRB(selectionMode ? 4 : 14, 10, 12, 6),
         child: Row(
           children: [
+            if (selectionMode)
+              Checkbox(
+                tristate: true,
+                value: groupCheckState,
+                activeColor: const Color(0xFF1D6FE2),
+                onChanged: (_) => onToggleGroupSelect?.call(),
+              ),
             Expanded(
               child: Text(
                 title,
@@ -1981,10 +2564,7 @@ class _QuickSourceIcon extends StatelessWidget {
               child: Icon(icon, size: 22, color: scheme.primary),
             ),
             const SizedBox(height: 6),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
           ],
         ),
       ),

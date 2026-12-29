@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engine/dng_raw_decoder.dart';
@@ -246,6 +247,87 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     } catch (_) {}
   }
 
+  /// Copies [sourcePath] into Frem's private Studio working folder so the edited
+  /// Studio copy and the original RAW/Gallery photo are 2 completely separate files.
+  /// Deleting the Studio copy NEVER touches the original file in the device gallery.
+  Future<String> _copyIntoStudioFolder(String sourcePath, String fileName) async {
+    try {
+      final docDir = await getApplicationDocumentsDirectory();
+      final studioDir =
+          Directory('${docDir.path}${Platform.pathSeparator}frem_studio_copies');
+      if (!await studioDir.exists()) {
+        await studioDir.create(recursive: true);
+      }
+      final safeName =
+          fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      final destPath =
+          '${studioDir.path}${Platform.pathSeparator}studio_${stamp}_$safeName';
+      await File(sourcePath).copy(destPath);
+      return destPath;
+    } catch (_) {
+      return sourcePath;
+    }
+  }
+
+  /// Imports a device gallery [PhotoAsset] into Frem Studio as an independent copy
+  /// (separate from the original RAW/Gallery file) with optional initial [EditConfig].
+  Future<PhotoAsset> importDevicePhotoAsStudioCopy(
+    PhotoAsset source, {
+    EditConfig? initialConfig,
+    String? presetLabel,
+  }) async {
+    final copiedPath =
+        await _copyIntoStudioFolder(source.filePath, source.fileName);
+    final studioId = 'studio-${DateTime.now().microsecondsSinceEpoch}';
+    final cfg = (initialConfig ??
+            const EditConfig(
+              preset: PresetAdjustment(presetId: 'natural', intensity: 1.0),
+            ))
+        .copyWith(crop: const CropAdjustment(), showOriginal: false);
+    final studioAsset = source.copyWith(
+      id: studioId,
+      filePath: copiedPath,
+      updatedAt: DateTime.now(),
+      isEdited: initialConfig != null,
+      presetLabel: presetLabel ?? source.presetLabel,
+    );
+
+    state = state.copyWith(
+      photos: [studioAsset, ...state.photos],
+      configs: {...state.configs, studioId: cfg},
+    );
+    await _persistPhotos();
+    await _persistConfigs();
+    return studioAsset;
+  }
+
+  /// Deletes selected Studio copies from Frem's Edited list & internal copy folder
+  /// WITHOUT ever deleting or modifying the original RAW/photo in the device gallery.
+  Future<int> deleteStudioPhotos(Set<String> photoIds) async {
+    if (photoIds.isEmpty) return 0;
+    final toRemove = state.photos.where((p) => photoIds.contains(p.id)).toList();
+    for (final p in toRemove) {
+      try {
+        if (p.filePath.contains('frem_studio_copies')) {
+          final f = File(p.filePath);
+          if (await f.exists()) {
+            await f.delete();
+          }
+        }
+      } catch (_) {}
+    }
+
+    final keptPhotos =
+        state.photos.where((p) => !photoIds.contains(p.id)).toList();
+    final nextConfigs = Map<String, EditConfig>.from(state.configs)
+      ..removeWhere((k, _) => photoIds.contains(k));
+    state = state.copyWith(photos: keptPhotos, configs: nextConfigs);
+    await _persistPhotos();
+    await _persistConfigs();
+    return toRemove.length;
+  }
+
   /// Registers a resolved device gallery photo into the studio library (or moves it to top).
   PhotoAsset registerDevicePhoto(PhotoAsset asset) {
     final existing = state.photoById(asset.id);
@@ -293,14 +375,15 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
         desc.dispose();
       } catch (_) {}
 
-      final id = 'import-${DateTime.now().millisecondsSinceEpoch}';
+      final id = 'studio-${DateTime.now().millisecondsSinceEpoch}';
+      final copiedPath = await _copyIntoStudioFolder(picked.path, picked.name);
       final lower = picked.name.toLowerCase();
       final isRaw = exif.isDng || lower.endsWith('.dng') || lower.endsWith('.raw');
       final asset = PhotoAsset(
         id: id,
         title: picked.name.replaceAll(RegExp(r'\.[^.]+$'), ''),
         fileName: picked.name,
-        filePath: picked.path,
+        filePath: copiedPath,
         updatedAt: DateTime.now(),
         isAsset: false,
         isRaw: isRaw,

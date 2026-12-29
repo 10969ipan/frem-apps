@@ -38,6 +38,7 @@ class PhotoAsset {
   final String lensModel;
 
   PhotoAsset copyWith({
+    String? id,
     String? title,
     String? fileName,
     String? filePath,
@@ -52,7 +53,7 @@ class PhotoAsset {
     int? height,
   }) {
     return PhotoAsset(
-      id: id,
+      id: id ?? this.id,
       title: title ?? this.title,
       fileName: fileName ?? this.fileName,
       filePath: filePath ?? this.filePath,

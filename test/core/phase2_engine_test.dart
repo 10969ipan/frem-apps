@@ -289,5 +289,34 @@ void main() {
       // Duplicate import is deduplicated cleanly
       expect(dstCtrl.importCustomPresetsJson(backupJson), 0);
     });
+
+    test('Studio copy deletion preserves original RAW/Gallery file untouched', () async {
+      final tmpDir = await Directory.systemTemp.createTemp('frem_raw_sep_');
+      addTearDown(() => tmpDir.delete(recursive: true));
+
+      final rawFile = File('${tmpDir.path}${Platform.pathSeparator}IMG_RAW.jpg');
+      await rawFile.writeAsBytes([1, 2, 3, 4, 5]);
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final ctrl = container.read(photoLibraryProvider.notifier);
+
+      final source = PhotoAsset(
+        id: 'dev-999',
+        title: 'IMG_RAW',
+        fileName: 'IMG_RAW.jpg',
+        filePath: rawFile.path,
+        updatedAt: DateTime.now(),
+        isAsset: false,
+      );
+      final studioCopy = await ctrl.importDevicePhotoAsStudioCopy(source);
+      expect(container.read(photoLibraryProvider).photos.length, 1);
+
+      final deleted = await ctrl.deleteStudioPhotos({studioCopy.id});
+      expect(deleted, 1);
+      expect(container.read(photoLibraryProvider).photos, isEmpty);
+      // Original RAW file MUST still exist on disk untouched!
+      expect(await rawFile.exists(), isTrue);
+    });
   });
 }
