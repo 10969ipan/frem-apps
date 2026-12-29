@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +12,9 @@ import '../../../core/engine/frem_engine_bridge.dart';
 import '../../../core/engine/gpu_shader_renderer.dart';
 import '../../../core/engine/histogram_analyzer.dart';
 import '../../../core/engine/photo_proxy_loader.dart';
+import '../../../core/engine/subject_mask_engine.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
@@ -39,12 +44,28 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   bool _showBackgroundRemoval = false;
   bool _showHistogram = true;
   bool _draggingHorizon = false;
+  bool _brushModeActive = false;
+  bool _brushRestoreMode = true;
+  double _brushSize = 0.07;
+
   DecodedPhotoProxy? _proxy;
+  Uint8List? _baseSubjectMatte;
+  ui.Image? _subjectMaskImage;
+  int _lastRenderedStrokeCount = -1;
+
+  EditConfig? _lastHistConfig;
+  HistogramData _cachedHistogram = HistogramData.empty;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _initSession());
+  }
+
+  @override
+  void dispose() {
+    _subjectMaskImage?.dispose();
+    super.dispose();
   }
 
   Future<void> _initSession() async {
@@ -55,12 +76,57 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
     try {
       final proxy = await ref.read(photoProxyLoaderProvider).load(photo);
-      if (mounted) {
-        setState(() => _proxy = proxy);
-      }
+      if (!mounted) return;
+      final baseMatte = SubjectMaskEngine.computeBaseMatte(proxy.histogramRgba);
+      setState(() {
+        _proxy = proxy;
+        _baseSubjectMatte = baseMatte;
+        _lastHistConfig = null;
+      });
+      await _rebuildMaskTexture(savedConfig.backgroundRemoval.brushStrokes);
     } catch (_) {
-      // Safe fallback if asset loading fails in isolated widget test
+      // Safe fallback in isolated headless tests
     }
+  }
+
+  Future<void> _rebuildMaskTexture(List<MaskBrushStroke> strokes) async {
+    final base = _baseSubjectMatte;
+    if (base == null) return;
+    _lastRenderedStrokeCount = strokes.length;
+    final composed = SubjectMaskEngine.applyBrushStrokes(base, strokes);
+    final nextImage = await SubjectMaskEngine.matteToUiImage(composed);
+    if (!mounted) {
+      nextImage.dispose();
+      return;
+    }
+    final old = _subjectMaskImage;
+    setState(() => _subjectMaskImage = nextImage);
+    old?.dispose();
+  }
+
+  void _handleBrushStroke(Offset normalizedPos) {
+    final history = ref.read(editHistoryProvider);
+    final ctrl = ref.read(editHistoryProvider.notifier);
+    final bg = history.current.backgroundRemoval;
+    final nextMode = bg.mode == BackgroundReplacementMode.none
+        ? BackgroundReplacementMode.transparent
+        : bg.mode;
+    final stroke = MaskBrushStroke(
+      x: normalizedPos.dx,
+      y: normalizedPos.dy,
+      radius: _brushSize,
+      restore: _brushRestoreMode,
+    );
+    final nextStrokes = [...bg.brushStrokes, stroke];
+    ctrl.preview(
+      history.current.copyWith(
+        backgroundRemoval: bg.copyWith(
+          mode: nextMode,
+          brushStrokes: nextStrokes,
+        ),
+      ),
+    );
+    _rebuildMaskTexture(nextStrokes);
   }
 
   void _syncToLibrary() {
@@ -86,6 +152,22 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         .update(config.copyWith(light: autoLight));
   }
 
+  void _runAutoHorizon() {
+    final config = ref.read(editHistoryProvider).current;
+    final ctrl = ref.read(editHistoryProvider.notifier);
+    final proxyBytes = _proxy?.histogramRgba;
+    if (proxyBytes == null || config.lens.horizonDegrees.abs() > 0.1) {
+      ctrl.update(
+        config.copyWith(lens: config.lens.copyWith(horizonDegrees: 0.0)),
+      );
+      return;
+    }
+    final deg = HistogramAnalyzer.computeAutoHorizonDegrees(proxyBytes);
+    ctrl.update(
+      config.copyWith(lens: config.lens.copyWith(horizonDegrees: deg)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -95,18 +177,32 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     final library = ref.watch(photoLibraryProvider);
     final photo = library.photoById(widget.photoId);
 
-    final HistogramData liveHistogram = _proxy != null && _showHistogram
-        ? HistogramAnalyzer.computeFromRgbaProxy(
-            _proxy!.histogramRgba,
-            history.current,
-          )
-        : HistogramData.empty;
+    // Keep GPU subject mask synced on Undo/Redo/Reset
+    final strokes = history.current.backgroundRemoval.brushStrokes;
+    if (_baseSubjectMatte != null && strokes.length != _lastRenderedStrokeCount) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _rebuildMaskTexture(strokes);
+      });
+    }
+
+    // Recompute histogram only when config actually changed
+    if (_proxy != null && _showHistogram && _lastHistConfig != history.current) {
+      _cachedHistogram = HistogramAnalyzer.computeFromRgbaProxy(
+        _proxy!.histogramRgba,
+        history.current,
+      );
+      _lastHistConfig = history.current;
+    }
+
+    final brushPaintingActive =
+        _activeTab == EditorToolTab.masking && _showBackgroundRemoval && _brushModeActive;
 
     return PopScope(
       onPopInvokedWithResult: (_, _) => _syncToLibrary(),
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.arrow_back_rounded, size: 20),
             onPressed: () {
               _syncToLibrary();
@@ -122,10 +218,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               if (photo.isRaw) ...[
-                const SizedBox(width: FremSpacing.gutterXs),
+                const SizedBox(width: 6),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
                     color: scheme.surfaceContainer,
                     borderRadius: BorderRadius.circular(FremRadius.sm),
@@ -145,18 +241,27 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           actions: [
             IconButton(
               tooltip: 'Undo',
-              icon: const Icon(Icons.undo_rounded, size: 20),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              icon: const Icon(Icons.undo_rounded, size: 19),
               onPressed: history.canUndo ? historyCtrl.undo : null,
             ),
             IconButton(
               tooltip: 'Redo',
-              icon: const Icon(Icons.redo_rounded, size: 20),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              icon: const Icon(Icons.redo_rounded, size: 19),
               onPressed: history.canRedo ? historyCtrl.redo : null,
             ),
             IconButton(
               tooltip: 'Live Histogram',
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               icon: Container(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
                   color: _showHistogram
                       ? scheme.surfaceContainerHigh
@@ -165,7 +270,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                 ),
                 child: Icon(
                   Icons.show_chart_rounded,
-                  size: 18,
+                  size: 17,
                   color: _showHistogram
                       ? scheme.primary
                       : scheme.onSurfaceVariant,
@@ -174,20 +279,21 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
               onPressed: () => setState(() => _showHistogram = !_showHistogram),
             ),
             Padding(
-              padding: const EdgeInsets.only(right: FremSpacing.gutterSm),
+              padding: const EdgeInsets.only(left: 4, right: FremSpacing.gutterSm),
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
+                    horizontal: 10,
                     vertical: 6,
                   ),
-                  minimumSize: const Size(0, 34),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: () {
                   _syncToLibrary();
                   context.push('/export/${photo.id}');
                 },
-                icon: const Icon(Icons.upload_rounded, size: 15),
+                icon: const Icon(Icons.upload_rounded, size: 14),
                 label: Text(l10n.exportAction),
               ),
             ),
@@ -195,40 +301,90 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         ),
         body: Column(
           children: [
-            // Central Matte Studio Stage + GPU Shader Canvas
+            // Central Matte Studio Stage + Aspect-Correct GPU Shader Canvas
             Expanded(
               child: Container(
                 color: scheme.surfaceContainerLowest,
-                padding: const EdgeInsets.all(FremSpacing.pageMargin),
+                padding: const EdgeInsets.all(FremSpacing.gutterSm),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     FremGpuPhotoView(
                       image: _proxy?.previewImage,
+                      subjectMaskImage: _subjectMaskImage,
                       config: history.current,
                       borderRadius: FremRadius.lg,
                       showHorizonGrid: _draggingHorizon,
+                      brushActive: brushPaintingActive,
+                      brushSizeNormalized: _brushSize,
+                      onBrushStroke: _handleBrushStroke,
                     ),
+                    // Top-left Brush Hint Banner when painting Pulihkan Area
+                    if (brushPaintingActive)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0C0E16)
+                                .withValues(alpha: 0.82),
+                            borderRadius: BorderRadius.circular(FremRadius.full),
+                            border: Border.all(color: scheme.primary),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _brushRestoreMode
+                                    ? Icons.brush_rounded
+                                    : Icons.cleaning_services_outlined,
+                                size: 13,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                _brushRestoreMode
+                                    ? 'Usap foto untuk memulihkan subjek'
+                                    : 'Usap foto untuk menghapus latar',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     // Top-right Live RGB Histogram Overlay
                     if (_showHistogram)
                       Positioned(
-                        top: 12,
-                        right: 12,
+                        top: 8,
+                        right: 8,
                         child: LiveHistogramOverlay(
-                          histogram: liveHistogram,
+                          histogram: _cachedHistogram,
                           iso: photo.iso,
                           aperture: photo.aperture,
                         ),
                       ),
-                    // Bottom-right Before / After Pill
+                    // Bottom-right Before / After Pill (tap OR hold to compare)
                     Positioned(
-                      bottom: 12,
-                      right: 12,
+                      bottom: 8,
+                      right: 8,
                       child: GestureDetector(
                         onTap: () => historyCtrl.preview(
                           history.current.copyWith(
                             showOriginal: !history.current.showOriginal,
                           ),
+                        ),
+                        onLongPressStart: (_) => historyCtrl.preview(
+                          history.current.copyWith(showOriginal: true),
+                        ),
+                        onLongPressEnd: (_) => historyCtrl.preview(
+                          history.current.copyWith(showOriginal: false),
                         ),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -237,7 +393,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: const Color(0xFF0C0E16)
-                                .withValues(alpha: 0.78),
+                                .withValues(alpha: 0.80),
                             borderRadius: BorderRadius.circular(FremRadius.full),
                             border: Border.all(
                               color: Colors.white.withValues(alpha: 0.16),
@@ -291,7 +447,12 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildActivePanel(photo),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 245),
+                      child: SingleChildScrollView(
+                        child: _buildActivePanel(photo),
+                      ),
+                    ),
                     const SizedBox(height: FremSpacing.gutterSm),
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -309,6 +470,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             selected: _activeTab == EditorToolTab.light,
                             onTap: () => setState(() {
                               _showBackgroundRemoval = false;
+                              _brushModeActive = false;
                               _activeTab = EditorToolTab.light;
                             }),
                           ),
@@ -318,6 +480,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             selected: _activeTab == EditorToolTab.color,
                             onTap: () => setState(() {
                               _showBackgroundRemoval = false;
+                              _brushModeActive = false;
                               _activeTab = EditorToolTab.color;
                             }),
                           ),
@@ -327,6 +490,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             selected: _activeTab == EditorToolTab.masking,
                             onTap: () => setState(() {
                               _showBackgroundRemoval = false;
+                              _brushModeActive = false;
                               _activeTab = EditorToolTab.masking;
                             }),
                           ),
@@ -336,6 +500,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             selected: _activeTab == EditorToolTab.lens,
                             onTap: () => setState(() {
                               _showBackgroundRemoval = false;
+                              _brushModeActive = false;
                               _activeTab = EditorToolTab.lens;
                             }),
                           ),
@@ -345,6 +510,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             selected: _activeTab == EditorToolTab.presets,
                             onTap: () => setState(() {
                               _showBackgroundRemoval = false;
+                              _brushModeActive = false;
                               _activeTab = EditorToolTab.presets;
                             }),
                           ),
@@ -364,7 +530,18 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   Widget _buildActivePanel(PhotoAsset photo) {
     if (_activeTab == EditorToolTab.masking && _showBackgroundRemoval) {
       return BackgroundRemovalPanel(
-        onClose: () => setState(() => _showBackgroundRemoval = false),
+        brushModeActive: _brushModeActive,
+        brushRestoreMode: _brushRestoreMode,
+        brushSize: _brushSize,
+        onToggleBrushMode: (active) =>
+            setState(() => _brushModeActive = active),
+        onToggleRestoreErase: (restore) =>
+            setState(() => _brushRestoreMode = restore),
+        onBrushSizeChanged: (s) => setState(() => _brushSize = s),
+        onClose: () => setState(() {
+          _showBackgroundRemoval = false;
+          _brushModeActive = false;
+        }),
       );
     }
 
@@ -372,11 +549,24 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       EditorToolTab.light => LightCurvePanel(onAutoLight: _runAutoLight),
       EditorToolTab.color => const ColorHslPanel(),
       EditorToolTab.masking => MaskingPanel(
-          onOpenBackgroundRemoval: () =>
-              setState(() => _showBackgroundRemoval = true),
+          onOpenBackgroundRemoval: () => setState(() {
+            _showBackgroundRemoval = true;
+            final current = ref.read(editHistoryProvider).current;
+            if (current.backgroundRemoval.mode ==
+                BackgroundReplacementMode.none) {
+              ref.read(editHistoryProvider.notifier).update(
+                    current.copyWith(
+                      backgroundRemoval: current.backgroundRemoval.copyWith(
+                        mode: BackgroundReplacementMode.transparent,
+                      ),
+                    ),
+                  );
+            }
+          }),
         ),
       EditorToolTab.lens => LensRawPanel(
           lensModel: photo.lensModel,
+          onAutoHorizon: _runAutoHorizon,
           onHorizonDragChanged: (dragging) =>
               setState(() => _draggingHorizon = dragging),
         ),
@@ -407,7 +597,7 @@ class _ToolTabButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(FremRadius.lg),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

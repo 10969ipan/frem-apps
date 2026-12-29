@@ -81,7 +81,11 @@ class EditHubScreen extends ConsumerWidget {
                 children: [
                   AspectRatio(
                     aspectRatio: 1.08,
-                    child: FremPhotoThumb(asset: latest, cacheWidth: 720),
+                    child: FremPhotoThumb(
+                      asset: latest,
+                      cacheWidth: 720,
+                      config: library.configFor(latest.id),
+                    ),
                   ),
                   Padding(
                     padding: const EdgeInsets.all(FremSpacing.gutterSm),

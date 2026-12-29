@@ -8,10 +8,26 @@ import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/models/edit_config.dart';
 import '../../../../core/widgets/frem_slider.dart';
 
-/// AI Background Removal panel (`editor_hapus_latar`).
+/// AI Background Removal panel (`editor_hapus_latar`) with live subject
+/// segmentation, edge refinement toggle, and interactive finger brush painting.
 class BackgroundRemovalPanel extends ConsumerStatefulWidget {
-  const BackgroundRemovalPanel({required this.onClose, super.key});
+  const BackgroundRemovalPanel({
+    required this.brushModeActive,
+    required this.brushRestoreMode,
+    required this.brushSize,
+    required this.onToggleBrushMode,
+    required this.onToggleRestoreErase,
+    required this.onBrushSizeChanged,
+    required this.onClose,
+    super.key,
+  });
 
+  final bool brushModeActive;
+  final bool brushRestoreMode;
+  final double brushSize;
+  final ValueChanged<bool> onToggleBrushMode;
+  final ValueChanged<bool> onToggleRestoreErase;
+  final ValueChanged<double> onBrushSizeChanged;
   final VoidCallback onClose;
 
   @override
@@ -21,7 +37,6 @@ class BackgroundRemovalPanel extends ConsumerStatefulWidget {
 
 class _BackgroundRemovalPanelState
     extends ConsumerState<BackgroundRemovalPanel> {
-  bool _refineEdgeActive = true;
   EditConfig? _dragStart;
 
   @override
@@ -60,11 +75,14 @@ class _BackgroundRemovalPanelState
             ),
             const Spacer(),
             GestureDetector(
-              onTap: () => ctrl.update(
-                config.copyWith(
-                  backgroundRemoval: const BackgroundRemovalAdjustment(),
-                ),
-              ),
+              onTap: () {
+                widget.onToggleBrushMode(false);
+                ctrl.update(
+                  config.copyWith(
+                    backgroundRemoval: const BackgroundRemovalAdjustment(),
+                  ),
+                );
+              },
               child: Text(
                 l10n.resetLabel,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -124,8 +142,20 @@ class _BackgroundRemovalPanelState
               child: _RefineActionBtn(
                 icon: Icons.auto_fix_high_rounded,
                 label: l10n.refineEdge,
-                active: _refineEdgeActive,
-                onTap: () => setState(() => _refineEdgeActive = true),
+                active: bg.edgeRefineEnabled && !widget.brushModeActive,
+                onTap: () {
+                  widget.onToggleBrushMode(false);
+                  ctrl.update(
+                    config.copyWith(
+                      backgroundRemoval: bg.copyWith(
+                        mode: bg.mode == BackgroundReplacementMode.none
+                            ? BackgroundReplacementMode.transparent
+                            : bg.mode,
+                        edgeRefineEnabled: !bg.edgeRefineEnabled,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
             const SizedBox(width: 8),
@@ -133,39 +163,133 @@ class _BackgroundRemovalPanelState
               child: _RefineActionBtn(
                 icon: Icons.brush_outlined,
                 label: l10n.restoreArea,
-                active: !_refineEdgeActive,
-                onTap: () => setState(() => _refineEdgeActive = false),
+                active: widget.brushModeActive,
+                onTap: () {
+                  final nextActive = !widget.brushModeActive;
+                  widget.onToggleBrushMode(nextActive);
+                  if (nextActive && bg.mode == BackgroundReplacementMode.none) {
+                    ctrl.update(
+                      config.copyWith(
+                        backgroundRemoval: bg.copyWith(
+                          mode: BackgroundReplacementMode.transparent,
+                        ),
+                      ),
+                    );
+                  }
+                },
               ),
             ),
           ],
         ),
         const SizedBox(height: FremSpacing.gutterXs),
-        FremSlider(
-          compact: true,
-          label: l10n.edgeSmoothness,
-          valueText: '${(bg.edgeSmoothness * 100).round()}%',
-          value: bg.edgeSmoothness,
-          min: 0.0,
-          max: 1.0,
-          onChangeStart: (_) => _dragStart = config,
-          onChangeEnd: (_) {
-            if (_dragStart != null) {
-              ctrl.pushUndoSnapshot(_dragStart!);
-              _dragStart = null;
-            }
-          },
-          onChanged: (v) => ctrl.preview(
-            config.copyWith(
-              backgroundRemoval: bg.copyWith(
-                mode: bg.mode == BackgroundReplacementMode.none
-                    ? BackgroundReplacementMode.transparent
-                    : bg.mode,
-                edgeSmoothness: v,
+
+        if (widget.brushModeActive) ...[
+          Row(
+            children: [
+              _MiniBrushPill(
+                label: 'Pulihkan',
+                selected: widget.brushRestoreMode,
+                onTap: () => widget.onToggleRestoreErase(true),
+              ),
+              const SizedBox(width: 6),
+              _MiniBrushPill(
+                label: 'Hapus',
+                selected: !widget.brushRestoreMode,
+                onTap: () => widget.onToggleRestoreErase(false),
+              ),
+              const Spacer(),
+              if (bg.brushStrokes.isNotEmpty)
+                GestureDetector(
+                  onTap: () => ctrl.update(
+                    config.copyWith(
+                      backgroundRemoval:
+                          bg.copyWith(brushStrokes: const <MaskBrushStroke>[]),
+                    ),
+                  ),
+                  child: Text(
+                    'Hapus Kuas',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.primary,
+                        ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          FremSlider(
+            compact: true,
+            label: 'Ukuran Kuas',
+            valueText: '${(widget.brushSize * 100).round()}%',
+            value: widget.brushSize,
+            min: 0.03,
+            max: 0.16,
+            onChanged: widget.onBrushSizeChanged,
+          ),
+        ] else
+          FremSlider(
+            compact: true,
+            label: l10n.edgeSmoothness,
+            valueText: '${(bg.edgeSmoothness * 100).round()}%',
+            value: bg.edgeSmoothness,
+            min: 0.0,
+            max: 1.0,
+            onChangeStart: (_) => _dragStart = config,
+            onChangeEnd: (_) {
+              if (_dragStart != null) {
+                ctrl.pushUndoSnapshot(_dragStart!);
+                _dragStart = null;
+              }
+            },
+            onChanged: (v) => ctrl.preview(
+              config.copyWith(
+                backgroundRemoval: bg.copyWith(
+                  mode: bg.mode == BackgroundReplacementMode.none
+                      ? BackgroundReplacementMode.transparent
+                      : bg.mode,
+                  edgeSmoothness: v,
+                ),
               ),
             ),
           ),
-        ),
       ],
+    );
+  }
+}
+
+class _MiniBrushPill extends StatelessWidget {
+  const _MiniBrushPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(FremRadius.full),
+          border: Border.all(
+            color: selected ? scheme.primaryContainer : scheme.outlineVariant,
+          ),
+        ),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: selected
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
+        ),
+      ),
     );
   }
 }
@@ -192,7 +316,9 @@ class _RefineActionBtn extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: scheme.surfaceContainer,
+          color: active
+              ? scheme.primaryContainer.withValues(alpha: 0.16)
+              : scheme.surfaceContainer,
           borderRadius: BorderRadius.circular(FremRadius.base),
           border: Border.all(
             color: active ? scheme.primary : scheme.outlineVariant,

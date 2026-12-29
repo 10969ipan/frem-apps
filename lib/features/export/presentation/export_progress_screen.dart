@@ -7,6 +7,7 @@ import '../../../app/theme/frem_typography.dart';
 import '../../../core/engine/export_pipeline.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/models/export_options.dart';
+import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 
@@ -54,6 +55,11 @@ class _ExportProgressScreenState extends ConsumerState<ExportProgressScreen> {
       );
       if (!mounted) return;
       ref.read(photoLibraryProvider.notifier).setLastExportResult(result);
+      ref.read(appPreferencesProvider.notifier).refreshCacheSize();
+      if (library.shareAfterExport) {
+        await _pipeline.shareFile(result.outputPath);
+      }
+      if (!mounted) return;
       context.go('/export/${widget.photoId}/done');
     } catch (_) {
       if (mounted && context.canPop()) {
@@ -126,7 +132,11 @@ class _ExportProgressScreenState extends ConsumerState<ExportProgressScreen> {
                   child: SizedBox(
                     width: 196,
                     height: 248,
-                    child: FremPhotoThumb(asset: photo, cacheWidth: 480),
+                    child: FremPhotoThumb(
+                      asset: photo,
+                      cacheWidth: 480,
+                      config: library.configFor(photo.id),
+                    ),
                   ),
                 ),
               ),

@@ -32,21 +32,31 @@ abstract final class FremShaderCache {
 
 /// Real-time 60 fps GPU photo viewport powered by `assets/shaders/frem_editor.frag`.
 ///
-/// Falls back cleanly to a lightweight [RawImage] if the shader is still loading
-/// or running inside a headless test runtime.
+/// Renders the entire photograph at its natural aspect ratio (never cropped),
+/// supports an optional computed subject alpha mask texture ([subjectMaskImage])
+/// for Background Removal + manual `Pulihkan Area` brush strokes, and falls back
+/// safely to [RawImage] in headless tests.
 class FremGpuPhotoView extends StatefulWidget {
   const FremGpuPhotoView({
     required this.image,
     required this.config,
+    this.subjectMaskImage,
     this.borderRadius = 16,
     this.showHorizonGrid = false,
+    this.brushActive = false,
+    this.brushSizeNormalized = 0.06,
+    this.onBrushStroke,
     super.key,
   });
 
   final ui.Image? image;
   final EditConfig config;
+  final ui.Image? subjectMaskImage;
   final double borderRadius;
   final bool showHorizonGrid;
+  final bool brushActive;
+  final double brushSizeNormalized;
+  final void Function(Offset normalizedPos)? onBrushStroke;
 
   @override
   State<FremGpuPhotoView> createState() => _FremGpuPhotoViewState();
@@ -54,6 +64,7 @@ class FremGpuPhotoView extends StatefulWidget {
 
 class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
   ui.FragmentProgram? _program;
+  Offset? _brushCursor;
 
   @override
   void initState() {
@@ -78,31 +89,74 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
       );
     }
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(widget.borderRadius),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (_program != null)
-            CustomPaint(
-              painter: _FremShaderPainter(
-                program: _program!,
-                image: image,
-                config: widget.config,
+    final aspect = image.width / math.max(1, image.height);
+
+    return Center(
+      child: AspectRatio(
+        aspectRatio: aspect,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final size = constraints.biggest;
+            Widget content = ClipRRect(
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (_program != null)
+                    CustomPaint(
+                      painter: _FremShaderPainter(
+                        program: _program!,
+                        image: image,
+                        subjectMaskImage: widget.subjectMaskImage,
+                        config: widget.config,
+                      ),
+                      size: Size.infinite,
+                    )
+                  else
+                    RawImage(image: image, fit: BoxFit.contain),
+                  if (widget.showHorizonGrid)
+                    IgnorePointer(
+                      child: CustomPaint(
+                        painter: _HorizonGridPainter(
+                          color: Colors.white.withValues(alpha: 0.35),
+                        ),
+                      ),
+                    ),
+                  if (widget.brushActive && _brushCursor != null)
+                    IgnorePointer(
+                      child: CustomPaint(
+                        painter: _BrushCursorPainter(
+                          center: _brushCursor!,
+                          radius: widget.brushSizeNormalized * size.shortestSide,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              size: Size.infinite,
-            )
-          else
-            RawImage(image: image, fit: BoxFit.cover),
-          if (widget.showHorizonGrid)
-            IgnorePointer(
-              child: CustomPaint(
-                painter: _HorizonGridPainter(
-                  color: Colors.white.withValues(alpha: 0.35),
-                ),
-              ),
-            ),
-        ],
+            );
+
+            if (widget.brushActive && widget.onBrushStroke != null) {
+              void emit(Offset localPos) {
+                if (size.width <= 0 || size.height <= 0) return;
+                final nx = (localPos.dx / size.width).clamp(0.0, 1.0);
+                final ny = (localPos.dy / size.height).clamp(0.0, 1.0);
+                setState(() => _brushCursor = localPos);
+                widget.onBrushStroke!(Offset(nx, ny));
+              }
+
+              content = GestureDetector(
+                onPanStart: (d) => emit(d.localPosition),
+                onPanUpdate: (d) => emit(d.localPosition),
+                onPanEnd: (_) => setState(() => _brushCursor = null),
+                onTapDown: (d) => emit(d.localPosition),
+                onTapUp: (_) => setState(() => _brushCursor = null),
+                child: content,
+              );
+            }
+
+            return content;
+          },
+        ),
       ),
     );
   }
@@ -112,11 +166,13 @@ class _FremShaderPainter extends CustomPainter {
   _FremShaderPainter({
     required this.program,
     required this.image,
+    required this.subjectMaskImage,
     required this.config,
   });
 
   final ui.FragmentProgram program;
   final ui.Image image;
+  final ui.Image? subjectMaskImage;
   final EditConfig config;
 
   @override
@@ -153,30 +209,41 @@ class _FremShaderPainter extends CustomPainter {
     setFloat(config.showOriginal ? 1.0 : 0.0);
 
     // u_preset
-    setFloat(StudioPreset.shaderIndexForId(config.preset.presetId).toDouble());
+    setFloat(config.preset.resolvedShaderIndex.toDouble());
     setFloat(config.preset.intensity.clamp(0.0, 1.0));
     setFloat(config.backgroundRemoval.shaderModeIndex.toDouble());
     setFloat(config.backgroundRemoval.edgeSmoothness.clamp(0.0, 1.0));
 
-    // u_mask (Sky AI + Linear Gradient Bottom)
+    // u_mask (Sky AI + Linear Gradient Bottom) & u_maskExtra (Radial + Subject Mask)
     double skyEv = 0.0;
     double skyOn = 0.0;
     double gradContrast = 0.0;
     double gradOn = 0.0;
+    double radialEv = 0.0;
+    double radialOn = 0.0;
     for (final m in config.masks) {
       if (!m.enabled) continue;
       if (m.type == MaskLayerType.skyAi) {
-        skyEv = m.localExposureEv;
+        skyEv += m.localExposureEv;
         skyOn = 1.0;
       } else if (m.type == MaskLayerType.linearGradient) {
-        gradContrast = m.localContrast / 100.0;
+        gradContrast += m.localContrast / 100.0;
         gradOn = 1.0;
+      } else if (m.type == MaskLayerType.radialGradient) {
+        radialEv += m.localExposureEv;
+        radialOn = 1.0;
       }
     }
-    setFloat(skyEv);
+    setFloat(skyEv.clamp(-2.5, 2.5));
     setFloat(skyOn);
-    setFloat(gradContrast);
+    setFloat(gradContrast.clamp(-1.0, 1.0));
     setFloat(gradOn);
+
+    // u_maskExtra
+    setFloat(radialEv.clamp(-2.5, 2.5));
+    setFloat(radialOn);
+    setFloat(subjectMaskImage != null ? 1.0 : 0.0);
+    setFloat(config.backgroundRemoval.edgeRefineEnabled ? 0.85 : 0.20);
 
     // u_curve0..3 (16 master curve LUT floats)
     final curve16 = ToneCurveLut.sample16(config.light.curvePoints);
@@ -205,6 +272,7 @@ class _FremShaderPainter extends CustomPainter {
     }
 
     shader.setImageSampler(0, image);
+    shader.setImageSampler(1, subjectMaskImage ?? image);
 
     canvas.drawRect(
       Offset.zero & size,
@@ -214,7 +282,9 @@ class _FremShaderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _FremShaderPainter oldDelegate) {
-    return oldDelegate.image != image || oldDelegate.config != config;
+    return oldDelegate.image != image ||
+        oldDelegate.subjectMaskImage != subjectMaskImage ||
+        oldDelegate.config != config;
   }
 }
 
@@ -233,9 +303,8 @@ class _HorizonGridPainter extends CustomPainter {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
       canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
     }
-    // Center horizon guide
     final centerPaint = Paint()
-      ..color = const Color(0xFF60A5FA).withValues(alpha: 0.7)
+      ..color = const Color(0xFF60A5FA).withValues(alpha: 0.75)
       ..strokeWidth = 1.2;
     canvas.drawLine(
       Offset(size.width * 0.2, size.height * 0.5),
@@ -246,4 +315,34 @@ class _HorizonGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HorizonGridPainter oldDelegate) => false;
+}
+
+class _BrushCursorPainter extends CustomPainter {
+  _BrushCursorPainter({required this.center, required this.radius});
+
+  final Offset center;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = const Color(0xFF60A5FA).withValues(alpha: 0.22)
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = const Color(0xFF60A5FA)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BrushCursorPainter oldDelegate) =>
+      oldDelegate.center != center || oldDelegate.radius != radius;
 }

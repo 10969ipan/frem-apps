@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
+import '../../../core/engine/export_pipeline.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/models/export_options.dart';
+import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 
@@ -160,7 +163,11 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        FremPhotoThumb(asset: photo, cacheWidth: 260),
+                        FremPhotoThumb(
+                          asset: photo,
+                          cacheWidth: 260,
+                          config: library.configFor(photo.id),
+                        ),
                         if (isSelected)
                           Positioned(
                             top: 6,
@@ -278,7 +285,11 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                                   library.configFor(library.photos.first.id);
                               ref
                                   .read(photoLibraryProvider.notifier)
-                                  .batchApplyConfig(_selectedIds, sourceConfig);
+                                  .batchApplyConfig(
+                                    _selectedIds,
+                                    sourceConfig,
+                                    adaptRawTone: _autoRawColorAdaptation,
+                                  );
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
@@ -314,8 +325,7 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
                             icon: Icons.upload_rounded,
                             label: '${l10n.exportAction} (${_selectedIds.length})',
                             primary: true,
-                            onTap: () =>
-                                context.push('/export/${_selectedIds.first}'),
+                            onTap: () => _runBatchExport(context, library),
                           ),
                         ),
                       ],
@@ -327,6 +337,83 @@ class _BatchEditScreenState extends ConsumerState<BatchEditScreen> {
         ],
       ),
     );
+  }
+  Future<void> _runBatchExport(
+    BuildContext context,
+    PhotoLibraryState library,
+  ) async {
+    final ids = _selectedIds.toList();
+    if (ids.isEmpty) return;
+    if (ids.length == 1) {
+      context.push('/export/${ids.first}');
+      return;
+    }
+
+    final prefs = ref.read(appPreferencesProvider);
+    final options = ExportOptions(
+      format: prefs.defaultExportFormat,
+      colorSpace: prefs.defaultColorSpace,
+    );
+    final pipeline = FremExportPipeline();
+    final progressNotifier = ValueNotifier<(int, int, double)>((1, ids.length, 0));
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: const Text('Mengekspor Batch'),
+          content: ValueListenableBuilder<(int, int, double)>(
+            valueListenable: progressNotifier,
+            builder: (_, val, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Foto ${val.$1} dari ${val.$2}'),
+                const SizedBox(height: 10),
+                LinearProgressIndicator(value: val.$3),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                pipeline.cancel();
+                Navigator.of(ctx).pop();
+              },
+              child: const Text('Batalkan'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      final selectedAssets = ids.map(library.photoById).toList();
+      final results = await pipeline.batchExport(
+        assets: selectedAssets,
+        configFor: library.configFor,
+        options: options,
+        onProgress: (cur, total, p) => progressNotifier.value = (cur, total, p),
+      );
+      ref.read(appPreferencesProvider.notifier).refreshCacheSize();
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        setState(_selectedIds.clear);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${results.length} foto berhasil diekspor ke Galeri Frem.'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+    } finally {
+      progressNotifier.dispose();
+    }
   }
 }
 

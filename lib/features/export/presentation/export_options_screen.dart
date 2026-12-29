@@ -47,7 +47,9 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final photo = ref.watch(photoLibraryProvider).photoById(widget.photoId);
+    final library = ref.watch(photoLibraryProvider);
+    final photo = library.photoById(widget.photoId);
+    final config = library.configFor(photo.id);
     final estMb = FremExportPipeline.estimateFileSizeMb(photo, _options);
     final colorSpaceText = _options.colorSpace == ExportColorSpace.displayP3
         ? 'Display P3'
@@ -103,7 +105,11 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                         child: SizedBox(
                           width: 60,
                           height: 74,
-                          child: FremPhotoThumb(asset: photo, cacheWidth: 180),
+                          child: FremPhotoThumb(
+                            asset: photo,
+                            cacheWidth: 180,
+                            config: config,
+                          ),
                         ),
                       ),
                       const SizedBox(width: FremSpacing.gutterSm),
@@ -342,9 +348,10 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                       ),
                     ),
                     onPressed: () {
-                      ref
-                          .read(photoLibraryProvider.notifier)
-                          .setActiveExportOptions(_options);
+                      ref.read(photoLibraryProvider.notifier).setActiveExportOptions(
+                            _options,
+                            shareAfterExport: true,
+                          );
                       context.push('/export/${widget.photoId}/progress');
                     },
                     icon: const Icon(Icons.share_outlined, size: 17),
@@ -362,7 +369,10 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                       onPressed: () {
                         ref
                             .read(photoLibraryProvider.notifier)
-                            .setActiveExportOptions(_options);
+                            .setActiveExportOptions(
+                              _options,
+                              shareAfterExport: false,
+                            );
                         context.push('/export/${widget.photoId}/progress');
                       },
                       icon: const Icon(Icons.download_rounded, size: 18),

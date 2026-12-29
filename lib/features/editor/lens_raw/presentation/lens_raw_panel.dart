@@ -12,11 +12,13 @@ import '../../../../core/widgets/frem_slider.dart';
 class LensRawPanel extends ConsumerStatefulWidget {
   const LensRawPanel({
     required this.lensModel,
+    required this.onAutoHorizon,
     required this.onHorizonDragChanged,
     super.key,
   });
 
   final String lensModel;
+  final VoidCallback onAutoHorizon;
   final ValueChanged<bool> onHorizonDragChanged;
 
   @override
@@ -59,11 +61,7 @@ class _LensRawPanelState extends ConsumerState<LensRawPanel> {
             ),
             InkWell(
               borderRadius: BorderRadius.circular(FremRadius.full),
-              onTap: () => ctrl.update(
-                config.copyWith(
-                  lens: config.lens.copyWith(horizonDegrees: 0.0),
-                ),
-              ),
+              onTap: widget.onAutoHorizon,
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 11, vertical: 6),

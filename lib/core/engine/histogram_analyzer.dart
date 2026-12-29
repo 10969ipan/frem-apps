@@ -32,7 +32,7 @@ abstract final class HistogramAnalyzer {
     final redBias = ToneCurveLut.sampleChannelBias4(config.light.redCurvePoints);
     final greenBias = ToneCurveLut.sampleChannelBias4(config.light.greenCurvePoints);
     final blueBias = ToneCurveLut.sampleChannelBias4(config.light.blueCurvePoints);
-    final presetIdx = StudioPreset.shaderIndexForId(config.preset.presetId);
+    final presetIdx = config.preset.resolvedShaderIndex;
     final presetInt = config.preset.intensity.clamp(0.0, 1.0);
 
     for (var i = 0; i + 3 < rgbaBytes.length; i += 4) {
@@ -144,6 +144,66 @@ abstract final class HistogramAnalyzer {
       highlights: targetHighlights.roundToDouble(),
       shadows: targetShadows.roundToDouble(),
     );
+  }
+
+  /// Zero-ML Auto-Horizon tilt estimator via Sobel dominant edge orientations.
+  ///
+  /// Returns a corrective rotation in degrees (`-12.0..+12.0`), or `0.0` if
+  /// the image is already level or has no strong horizontal/vertical lines.
+  static double computeAutoHorizonDegrees(Uint8List rgba96x96) {
+    const size = 96;
+    if (rgba96x96.length < size * size * 4) return 0.0;
+
+    final luma = Float32List(size * size);
+    for (var i = 0; i < size * size; i++) {
+      final o = i * 4;
+      luma[i] = 0.2126 * rgba96x96[o] +
+          0.7152 * rgba96x96[o + 1] +
+          0.0722 * rgba96x96[o + 2];
+    }
+
+    // Accumulate weighted edge deviations within +-12 degrees of horizontal/vertical
+    var weightedSum = 0.0;
+    var totalWeight = 0.0;
+
+    for (var y = 1; y < size - 1; y++) {
+      for (var x = 1; x < size - 1; x++) {
+        final gx = -luma[(y - 1) * size + (x - 1)] +
+            luma[(y - 1) * size + (x + 1)] -
+            2 * luma[y * size + (x - 1)] +
+            2 * luma[y * size + (x + 1)] -
+            luma[(y + 1) * size + (x - 1)] +
+            luma[(y + 1) * size + (x + 1)];
+        final gy = -luma[(y - 1) * size + (x - 1)] -
+            2 * luma[(y - 1) * size + x] -
+            luma[(y - 1) * size + (x + 1)] +
+            luma[(y + 1) * size + (x - 1)] +
+            2 * luma[(y + 1) * size + x] +
+            luma[(y + 1) * size + (x + 1)];
+
+        final mag = math.sqrt(gx * gx + gy * gy);
+        if (mag < 65.0) continue;
+
+        // Edge tangent angle relative to horizontal
+        var deg = math.atan2(gy, gx) * 180.0 / math.pi - 90.0;
+        while (deg <= -45.0) {
+          deg += 90.0;
+        }
+        while (deg > 45.0) {
+          deg -= 90.0;
+        }
+
+        if (deg.abs() <= 12.0) {
+          weightedSum += deg * mag;
+          totalWeight += mag;
+        }
+      }
+    }
+
+    if (totalWeight < 1200.0) return 0.0;
+    final correction = -(weightedSum / totalWeight).clamp(-12.0, 12.0);
+    if (correction.abs() < 0.35) return 0.0;
+    return double.parse(correction.toStringAsFixed(1));
   }
 
   static int _percentile(List<int> bins, int total, double pct) {

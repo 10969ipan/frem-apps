@@ -12,6 +12,7 @@ import '../models/edit_config.dart';
 import '../models/export_options.dart';
 import '../models/photo_asset.dart';
 import 'curve_lut.dart';
+import 'subject_mask_engine.dart';
 
 class ExportResult {
   const ExportResult({
@@ -21,6 +22,7 @@ class ExportResult {
     required this.width,
     required this.height,
     required this.savedToDeviceGallery,
+    this.errorMessage,
   });
 
   final String outputPath;
@@ -29,15 +31,23 @@ class ExportResult {
   final int width;
   final int height;
   final bool savedToDeviceGallery;
+  final String? errorMessage;
 
-  String get formattedSizeMb =>
-      '${(fileSizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  String get formattedSizeMb {
+    final mb = fileSizeBytes / (1024 * 1024);
+    if (mb < 0.1) {
+      return '${(fileSizeBytes / 1024).round()} KB';
+    }
+    return '${mb.toStringAsFixed(1)} MB';
+  }
 }
 
 /// Phase 1 background-Isolate full-resolution export pipeline.
 ///
-/// Mirrors the GPU shader math so exported PNG/JPEG/WebP files match the live
-/// studio canvas without freezing the UI thread on entry-level phones.
+/// Mirrors the GPU shader math (Exposure, Contrast, Highlights/Shadows,
+/// Temperature/Tint, Master + R/G/B Curves, 8-band Selective HSL, Sky/Linear/Radial
+/// masks, Presets, and real Subject Mask Background Removal + Brush strokes)
+/// without freezing the UI thread on entry-level phones.
 class FremExportPipeline {
   bool _cancelled = false;
 
@@ -57,14 +67,14 @@ class FremExportPipeline {
       ExportFormat.jpeg => 0.24 * (options.compressionQuality / 100.0),
       ExportFormat.webp => 0.16 * (options.compressionQuality / 100.0),
     };
-    return (basePixels * scale * bppFactor).clamp(0.4, 48.0);
+    return (basePixels * scale * bppFactor).clamp(0.2, 48.0);
   }
 
   static String extensionForFormat(ExportFormat format) => switch (format) {
         ExportFormat.pngTransparent => 'png',
         ExportFormat.jpeg => 'jpg',
         ExportFormat.dngRaw => 'png', // Phase 2 upgrades to native TinyDNG/XMP writer
-        ExportFormat.webp => 'jpg', // Encoded via lossless/high-quality fallback if WebP encoder unavailable
+        ExportFormat.webp => 'jpg',
       };
 
   static String displayExtensionForFormat(ExportFormat format) =>
@@ -83,14 +93,14 @@ class FremExportPipeline {
     bool saveToGallery = true,
   }) async {
     _cancelled = false;
-    onProgress(0.12, 'Memuat berkas resolusi penuh...');
+    onProgress(0.10, 'Memuat berkas resolusi penuh...');
 
     final sourceBytes = asset.isAsset
         ? (await rootBundle.load(asset.filePath)).buffer.asUint8List()
         : await File(asset.filePath).readAsBytes();
 
     if (_cancelled) throw StateError('Export cancelled');
-    onProgress(0.32, 'Menerapkan kurva cahaya & HSL...');
+    onProgress(0.28, 'Menerapkan kurva cahaya, HSL & masking...');
 
     final payload = _ExportWorkerPayload(
       bytes: sourceBytes,
@@ -113,12 +123,14 @@ class FremExportPipeline {
 
     final baseName = asset.fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
     final ext = extensionForFormat(options.format);
-    final fileName = '${baseName}_frem.$ext';
+    final uniqueStamp = DateTime.now().millisecondsSinceEpoch % 100000;
+    final fileName = '${baseName}_frem_$uniqueStamp.$ext';
 
     String outputPath;
     try {
       final dir = await getTemporaryDirectory();
-      final outDir = Directory('${dir.path}${Platform.pathSeparator}frem_exports');
+      final outDir =
+          Directory('${dir.path}${Platform.pathSeparator}frem_exports');
       if (!await outDir.exists()) {
         await outDir.create(recursive: true);
       }
@@ -129,12 +141,22 @@ class FremExportPipeline {
     }
 
     var savedToDevice = false;
+    String? galleryError;
     if (saveToGallery && outputPath != fileName) {
-      onProgress(0.92, 'Menyimpan ke Galeri...');
+      onProgress(0.90, 'Menyimpan ke Galeri...');
       try {
-        await Gal.putImage(outputPath, album: 'Frem');
-        savedToDevice = true;
-      } catch (_) {
+        var hasAccess = await Gal.hasAccess(toAlbum: true);
+        if (!hasAccess) {
+          hasAccess = await Gal.requestAccess(toAlbum: true);
+        }
+        if (hasAccess) {
+          await Gal.putImage(outputPath, album: 'Frem');
+          savedToDevice = true;
+        } else {
+          galleryError = 'Izin penyimpanan galeri ditolak.';
+        }
+      } catch (e) {
+        galleryError = e.toString();
         savedToDevice = false;
       }
     }
@@ -147,14 +169,42 @@ class FremExportPipeline {
       width: encoded.width,
       height: encoded.height,
       savedToDeviceGallery: savedToDevice,
+      errorMessage: galleryError,
     );
   }
 
-  Future<void> shareFile(String path, {String? text}) async {
+  /// Exports multiple photos sequentially (1 at a time) to prevent OOM on entry-level phones.
+  Future<List<ExportResult>> batchExport({
+    required List<PhotoAsset> assets,
+    required EditConfig Function(String photoId) configFor,
+    required ExportOptions options,
+    required void Function(int currentIndex, int total, double itemProgress)
+        onProgress,
+  }) async {
+    _cancelled = false;
+    final results = <ExportResult>[];
+    for (var i = 0; i < assets.length; i++) {
+      if (_cancelled) break;
+      final item = assets[i];
+      final res = await export(
+        asset: item,
+        config: configFor(item.id),
+        options: options,
+        onProgress: (p, _) => onProgress(i + 1, assets.length, p),
+      );
+      results.add(res);
+    }
+    return results;
+  }
+
+  Future<bool> shareFile(String path, {String? text}) async {
     try {
+      final file = File(path);
+      if (!await file.exists()) return false;
       await Share.shareXFiles([XFile(path)], text: text ?? 'Edited with Frem');
+      return true;
     } catch (_) {
-      // Safe no-op in headless/unsupported test environments
+      return false;
     }
   }
 }
@@ -208,8 +258,10 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
   img.Image working = decoded;
   if (maxEdge > 0 && (working.width > maxEdge || working.height > maxEdge)) {
     working = working.width >= working.height
-        ? img.copyResize(working, width: maxEdge, interpolation: img.Interpolation.linear)
-        : img.copyResize(working, height: maxEdge, interpolation: img.Interpolation.linear);
+        ? img.copyResize(working,
+            width: maxEdge, interpolation: img.Interpolation.linear)
+        : img.copyResize(working,
+            height: maxEdge, interpolation: img.Interpolation.linear);
   }
 
   // 2. Horizon rotation
@@ -217,24 +269,87 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
     working = img.copyRotate(working, angle: config.lens.horizonDegrees);
   }
 
-  // Ensure RGBA channels if transparency is needed
-  if (payload.format == ExportFormat.pngTransparent && working.numChannels < 4) {
+  // Ensure RGBA channels for PNG transparency
+  if (payload.format == ExportFormat.pngTransparent &&
+      working.numChannels < 4) {
     working = working.convert(numChannels: 4);
   }
 
-  // 3. Pixel pipeline matching GPU shader
+  final bgMode = config.backgroundRemoval.mode;
+
+  // Compute real subject matte on 96x96 proxy if background removal is enabled
+  Uint8List? subjectMatte;
+  img.Image? blurredCopy;
+  if (bgMode != BackgroundReplacementMode.none) {
+    final small = img.copyResize(
+      working,
+      width: SubjectMaskEngine.maskSize,
+      height: SubjectMaskEngine.maskSize,
+      interpolation: img.Interpolation.linear,
+    );
+    final rgba96 = Uint8List(SubjectMaskEngine.maskSize * SubjectMaskEngine.maskSize * 4);
+    var k = 0;
+    for (var y = 0; y < SubjectMaskEngine.maskSize; y++) {
+      for (var x = 0; x < SubjectMaskEngine.maskSize; x++) {
+        final px = small.getPixel(x, y);
+        rgba96[k++] = px.r.toInt();
+        rgba96[k++] = px.g.toInt();
+        rgba96[k++] = px.b.toInt();
+        rgba96[k++] = 255;
+      }
+    }
+    final baseMatte = SubjectMaskEngine.computeBaseMatte(rgba96);
+    subjectMatte = SubjectMaskEngine.applyBrushStrokes(
+      baseMatte,
+      config.backgroundRemoval.brushStrokes,
+    );
+
+    if (bgMode == BackgroundReplacementMode.blur) {
+      // Entry-level fast bokeh: downsample -> blur -> upsample
+      final down = img.copyResize(
+        working,
+        width: math.max(120, working.width ~/ 6),
+        interpolation: img.Interpolation.linear,
+      );
+      final soft = img.gaussianBlur(down, radius: 5);
+      blurredCopy = img.copyResize(
+        soft,
+        width: working.width,
+        height: working.height,
+        interpolation: img.Interpolation.linear,
+      );
+    }
+  }
+
+  // 3. Pixel pipeline matching GPU shader 1:1
   final expMul = math.pow(2.0, config.light.exposureEv).toDouble();
-  final tempNorm = ((config.color.temperatureK - 5400) / 3600.0).clamp(-1.0, 1.0);
+  final tempNorm =
+      ((config.color.temperatureK - 5400) / 3600.0).clamp(-1.0, 1.0);
+  final tintNorm = (config.color.tint / 100.0).clamp(-1.0, 1.0);
   final contrastFactor = 1.0 + (config.light.contrast / 100.0) * 0.65;
   final shadows = config.light.shadows / 100.0;
   final highlights = config.light.highlights / 100.0;
   final sat = config.color.saturation / 100.0;
   final vib = config.color.vibrance / 100.0;
+
   final masterLut = ToneCurveLut.buildLut256(config.light.curvePoints);
-  final presetIdx = StudioPreset.shaderIndexForId(config.preset.presetId);
+  final redBias = ToneCurveLut.sampleChannelBias4(config.light.redCurvePoints);
+  final greenBias =
+      ToneCurveLut.sampleChannelBias4(config.light.greenCurvePoints);
+  final blueBias =
+      ToneCurveLut.sampleChannelBias4(config.light.blueCurvePoints);
+
+  final hasHslEdits = config.color.hsl.values.any(
+    (c) => c.hue != 0 || c.saturation != 0 || c.luminance != 0,
+  );
+  final hslVecs = HslColorBand.values.map((b) {
+    final c = config.color.channelFor(b);
+    return (c.hue / 100.0, c.saturation / 100.0, c.luminance / 100.0);
+  }).toList(growable: false);
+
+  final presetIdx = config.preset.resolvedShaderIndex;
   final presetInt = config.preset.intensity.clamp(0.0, 1.0);
-  final bgMode = config.backgroundRemoval.mode;
-  final feather = 0.04 + config.backgroundRemoval.edgeSmoothness * 0.30;
+  final edgeTight = config.backgroundRemoval.edgeRefineEnabled ? 0.34 : 0.14;
 
   final w = working.width;
   final h = working.height;
@@ -248,10 +363,12 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
       var b = p.bNormalized.toDouble();
       var a = p.aNormalized.toDouble();
 
+      // Exposure + White balance + Tint
       r *= expMul * (1.0 + tempNorm * 0.18);
-      g *= expMul;
+      g *= expMul * (1.0 - tintNorm * 0.10);
       b *= expMul * (1.0 - tempNorm * 0.18);
 
+      // Shadows & Highlights
       final cLum = (0.2126 * r + 0.7152 * g + 0.0722 * b).clamp(0.0, 1.0);
       final shW = (1.0 - cLum) * (1.0 - cLum);
       final hiW = cLum * cLum;
@@ -259,14 +376,28 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
       g += g * (shadows * 0.55 * shW) + (1.0 - g) * (highlights * 0.40 * hiW);
       b += b * (shadows * 0.55 * shW) + (1.0 - b) * (highlights * 0.40 * hiW);
 
+      // Contrast
       r = ((r - 0.5) * contrastFactor + 0.5).clamp(0.0, 1.0);
       g = ((g - 0.5) * contrastFactor + 0.5).clamp(0.0, 1.0);
       b = ((b - 0.5) * contrastFactor + 0.5).clamp(0.0, 1.0);
 
-      r = masterLut[(r * 255).round()] / 255.0;
-      g = masterLut[(g * 255).round()] / 255.0;
-      b = masterLut[(b * 255).round()] / 255.0;
+      // Master + Per-channel RGB Curves
+      r = (masterLut[(r * 255).round()] / 255.0 + _sampleBias(r, redBias))
+          .clamp(0.0, 1.0);
+      g = (masterLut[(g * 255).round()] / 255.0 + _sampleBias(g, greenBias))
+          .clamp(0.0, 1.0);
+      b = (masterLut[(b * 255).round()] / 255.0 + _sampleBias(b, blueBias))
+          .clamp(0.0, 1.0);
 
+      // Selective HSL
+      if (hasHslEdits) {
+        final hslOut = _applyHslBands(r, g, b, hslVecs);
+        r = hslOut.$1;
+        g = hslOut.$2;
+        b = hslOut.$3;
+      }
+
+      // Saturation & Vibrance
       final lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       final maxC = math.max(r, math.max(g, b));
       final minC = math.min(r, math.min(g, b));
@@ -276,24 +407,35 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
       b = (lum + (b - lum) * satFactor).clamp(0.0, 1.0);
 
       // Selective masks
+      final uNorm = x / math.max(1, w - 1);
       for (final m in config.masks) {
         if (!m.enabled) continue;
         if (m.type == MaskLayerType.skyAi) {
           final skyY = ((0.55 - vNorm) / 0.43).clamp(0.0, 1.0);
-          final skyL = ((lum - 0.30) / 0.42).clamp(0.0, 1.0);
+          final skyL = ((lum - 0.28) / 0.44).clamp(0.0, 1.0);
           final mul = math.pow(2.0, m.localExposureEv * skyY * skyL).toDouble();
           r = (r * mul).clamp(0.0, 1.0);
           g = (g * mul).clamp(0.0, 1.0);
           b = (b * mul).clamp(0.0, 1.0);
         } else if (m.type == MaskLayerType.linearGradient) {
           final bm = ((vNorm - 0.45) / 0.50).clamp(0.0, 1.0);
-          final cf = 1.0 + (m.localContrast / 100.0) * 0.6 * bm;
+          final cf = 1.0 + (m.localContrast / 100.0) * 0.65 * bm;
           r = ((r - 0.5) * cf + 0.5).clamp(0.0, 1.0);
           g = ((g - 0.5) * cf + 0.5).clamp(0.0, 1.0);
           b = ((b - 0.5) * cf + 0.5).clamp(0.0, 1.0);
+        } else if (m.type == MaskLayerType.radialGradient) {
+          final rdx = (uNorm - 0.5) * 1.15;
+          final rdy = vNorm - 0.5;
+          final dist = math.sqrt(rdx * rdx + rdy * rdy);
+          final radMask = 1.0 - ((dist - 0.18) / 0.44).clamp(0.0, 1.0);
+          final mul = math.pow(2.0, m.localExposureEv * radMask).toDouble();
+          r = (r * mul).clamp(0.0, 1.0);
+          g = (g * mul).clamp(0.0, 1.0);
+          b = (b * mul).clamp(0.0, 1.0);
         }
       }
 
+      // Preset Look
       if (presetIdx > 0 && presetInt > 0.0) {
         var pr = r;
         var pg = g;
@@ -321,16 +463,13 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
         b = (b + (pb.clamp(0.0, 1.0) - b) * presetInt).clamp(0.0, 1.0);
       }
 
-      // Background replacement alpha/color
-      if (bgMode != BackgroundReplacementMode.none) {
-        final uNorm = x / math.max(1, w - 1);
-        final dx = (uNorm - 0.5) * 1.45;
-        final dy = (vNorm - 0.52) * 0.95;
-        final dist = math.sqrt(dx * dx + dy * dy);
-        final edge0 = 0.42 - feather * 0.5;
-        final edge1 = 0.46 + feather;
-        final t = ((dist - edge0) / math.max(0.001, edge1 - edge0)).clamp(0.0, 1.0);
-        final mask = 1.0 - (t * t * (3.0 - 2.0 * t));
+      // Real Subject Mask Background Replacement
+      if (subjectMatte != null) {
+        final rawMask = SubjectMaskEngine.sampleBilinear(subjectMatte, uNorm, vNorm);
+        final hi = 1.0 - edgeTight * 0.5;
+        final t = ((rawMask - edgeTight) / math.max(0.001, hi - edgeTight))
+            .clamp(0.0, 1.0);
+        final mask = t * t * (3.0 - 2.0 * t);
 
         if (bgMode == BackgroundReplacementMode.transparent &&
             payload.keepTransparency) {
@@ -343,6 +482,12 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
           r = 0.98 * (1.0 - mask) + r * mask;
           g = 0.98 * (1.0 - mask) + g * mask;
           b = 0.98 * (1.0 - mask) + b * mask;
+        } else if (bgMode == BackgroundReplacementMode.blur &&
+            blurredCopy != null) {
+          final bp = blurredCopy.getPixel(x, y);
+          r = bp.rNormalized * (1.0 - mask) + r * mask;
+          g = bp.gNormalized * (1.0 - mask) + g * mask;
+          b = bp.bNormalized * (1.0 - mask) + b * mask;
         }
       }
 
@@ -367,4 +512,82 @@ _ExportWorkerOutput _runExportWorker(_ExportWorkerPayload payload) {
     width: working.width,
     height: working.height,
   );
+}
+
+double _sampleBias(double x, List<double> b) {
+  final t = x.clamp(0.0, 1.0) * 3.0;
+  if (t < 1.0) return b[0] + (b[1] - b[0]) * t;
+  if (t < 2.0) return b[1] + (b[2] - b[1]) * (t - 1.0);
+  return b[2] + (b[3] - b[2]) * (t - 2.0);
+}
+
+double _hueWeight(double h, double center, double width) {
+  var dist = (h - center).abs();
+  if (dist > 0.5) dist = 1.0 - dist;
+  final t = ((width - dist) / width).clamp(0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+
+(double, double, double) _applyHslBands(
+  double r,
+  double g,
+  double b,
+  List<(double, double, double)> bands,
+) {
+  final maxC = math.max(r, math.max(g, b));
+  final minC = math.min(r, math.min(g, b));
+  var l = 0.5 * (maxC + minC);
+  final d = maxC - minC;
+  if (d <= 0.0001) return (r, g, b);
+  var s = l > 0.5 ? d / (2.0 - maxC - minC) : d / (maxC + minC);
+  if (s < 0.02) return (r, g, b);
+
+  double h;
+  if (maxC == r) {
+    h = (g - b) / d + (g < b ? 6.0 : 0.0);
+  } else if (maxC == g) {
+    h = (b - r) / d + 2.0;
+  } else {
+    h = (r - g) / d + 4.0;
+  }
+  h /= 6.0;
+
+  const centers = [0.00, 0.08, 0.16, 0.33, 0.50, 0.62, 0.77, 0.89];
+  const widths = [0.085, 0.085, 0.085, 0.13, 0.10, 0.12, 0.10, 0.10];
+
+  var dh = 0.0;
+  var ds = 0.0;
+  var dl = 0.0;
+  for (var i = 0; i < 8; i++) {
+    final w = _hueWeight(h, centers[i], widths[i]);
+    if (w > 0) {
+      dh += bands[i].$1 * w;
+      ds += bands[i].$2 * w;
+      dl += bands[i].$3 * w;
+    }
+  }
+
+  h = (h + dh * 0.12) % 1.0;
+  if (h < 0) h += 1.0;
+  s = (s * (1.0 + ds * 0.85)).clamp(0.0, 1.0);
+  l = (l + dl * 0.25 * s).clamp(0.0, 1.0);
+
+  if (s <= 0.0001) return (l, l, l);
+  final q = l < 0.5 ? l * (1.0 + s) : l + s - l * s;
+  final p = 2.0 * l - q;
+  return (
+    _hueToRgb(p, q, h + 1.0 / 3.0),
+    _hueToRgb(p, q, h),
+    _hueToRgb(p, q, h - 1.0 / 3.0),
+  );
+}
+
+double _hueToRgb(double p, double q, double t) {
+  var tt = t;
+  if (tt < 0) tt += 1.0;
+  if (tt > 1) tt -= 1.0;
+  if (tt < 1.0 / 6.0) return p + (q - p) * 6.0 * tt;
+  if (tt < 0.5) return q;
+  if (tt < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - tt) * 6.0;
+  return p;
 }

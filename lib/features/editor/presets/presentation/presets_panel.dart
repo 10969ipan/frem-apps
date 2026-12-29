@@ -82,7 +82,7 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
             const SizedBox(width: 8),
             InkWell(
               borderRadius: BorderRadius.circular(FremRadius.full),
-              onTap: () => _promptSavePreset(context, config),
+              onTap: () => _promptSavePreset(context, config, ctrl),
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -125,8 +125,10 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                         } else {
                           ctrl.update(
                             config.copyWith(
-                              preset: config.preset.copyWith(
+                              preset: PresetAdjustment(
                                 presetId: preset.id,
+                                intensity: config.preset.intensity,
+                                shaderIndex: preset.shaderIndex,
                               ),
                             ),
                           );
@@ -152,7 +154,10 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                               child: FremPhotoThumb(
                                 asset: widget.photo,
                                 cacheWidth: 160,
-                                presetId: preset.id,
+                                presetId: preset.customConfig == null
+                                    ? preset.id
+                                    : null,
+                                config: preset.customConfig,
                               ),
                             ),
                             Padding(
@@ -207,7 +212,11 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
     );
   }
 
-  Future<void> _promptSavePreset(BuildContext context, EditConfig config) async {
+  Future<void> _promptSavePreset(
+    BuildContext context,
+    EditConfig config,
+    EditHistoryController ctrl,
+  ) async {
     final textCtrl = TextEditingController();
     final savedName = await showDialog<String>(
       context: context,
@@ -234,7 +243,12 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
     );
     textCtrl.dispose();
     if (savedName != null && mounted) {
-      ref.read(photoLibraryProvider.notifier).saveCustomPreset(savedName, config);
+      final preset = ref
+          .read(photoLibraryProvider.notifier)
+          .saveCustomPreset(savedName, config);
+      if (preset.customConfig != null) {
+        ctrl.preview(preset.customConfig!);
+      }
       setState(() => _category = PresetCategory.custom);
     }
   }

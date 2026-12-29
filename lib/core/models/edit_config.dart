@@ -448,27 +448,39 @@ class PresetAdjustment {
   const PresetAdjustment({
     this.presetId = 'filmic',
     this.intensity = 0.80,
+    this.shaderIndex,
   });
 
   final String presetId;
   final double intensity;
+  final int? shaderIndex;
 
-  PresetAdjustment copyWith({String? presetId, double? intensity}) {
+  int get resolvedShaderIndex =>
+      shaderIndex ?? StudioPreset.shaderIndexForId(presetId);
+
+  PresetAdjustment copyWith({
+    String? presetId,
+    double? intensity,
+    int? shaderIndex,
+  }) {
     return PresetAdjustment(
       presetId: presetId ?? this.presetId,
       intensity: intensity ?? this.intensity,
+      shaderIndex: shaderIndex ?? this.shaderIndex,
     );
   }
 
   Map<String, dynamic> toJson() => {
         'presetId': presetId,
         'intensity': intensity,
+        if (shaderIndex != null) 'shaderIndex': shaderIndex,
       };
 
   factory PresetAdjustment.fromJson(Map<String, dynamic> json) {
     return PresetAdjustment(
       presetId: json['presetId'] as String? ?? 'natural',
       intensity: (json['intensity'] as num?)?.toDouble() ?? 1.0,
+      shaderIndex: (json['shaderIndex'] as num?)?.toInt(),
     );
   }
 }
@@ -534,14 +546,48 @@ class MaskLayer {
 
 enum BackgroundReplacementMode { none, transparent, black, white, blur }
 
+class MaskBrushStroke {
+  const MaskBrushStroke({
+    required this.x,
+    required this.y,
+    this.radius = 0.06,
+    this.restore = true,
+  });
+
+  final double x;
+  final double y;
+  final double radius;
+  final bool restore;
+
+  Map<String, dynamic> toJson() => {
+        'x': x,
+        'y': y,
+        'radius': radius,
+        'restore': restore,
+      };
+
+  factory MaskBrushStroke.fromJson(Map<String, dynamic> json) {
+    return MaskBrushStroke(
+      x: (json['x'] as num?)?.toDouble() ?? 0.5,
+      y: (json['y'] as num?)?.toDouble() ?? 0.5,
+      radius: (json['radius'] as num?)?.toDouble() ?? 0.06,
+      restore: json['restore'] as bool? ?? true,
+    );
+  }
+}
+
 class BackgroundRemovalAdjustment {
   const BackgroundRemovalAdjustment({
     this.mode = BackgroundReplacementMode.none,
     this.edgeSmoothness = 0.14,
+    this.edgeRefineEnabled = true,
+    this.brushStrokes = const <MaskBrushStroke>[],
   });
 
   final BackgroundReplacementMode mode;
   final double edgeSmoothness;
+  final bool edgeRefineEnabled;
+  final List<MaskBrushStroke> brushStrokes;
 
   int get shaderModeIndex => switch (mode) {
         BackgroundReplacementMode.none => 0,
@@ -554,25 +600,39 @@ class BackgroundRemovalAdjustment {
   BackgroundRemovalAdjustment copyWith({
     BackgroundReplacementMode? mode,
     double? edgeSmoothness,
+    bool? edgeRefineEnabled,
+    List<MaskBrushStroke>? brushStrokes,
   }) {
     return BackgroundRemovalAdjustment(
       mode: mode ?? this.mode,
       edgeSmoothness: edgeSmoothness ?? this.edgeSmoothness,
+      edgeRefineEnabled: edgeRefineEnabled ?? this.edgeRefineEnabled,
+      brushStrokes: brushStrokes ?? this.brushStrokes,
     );
   }
 
   Map<String, dynamic> toJson() => {
         'mode': mode.name,
         'edgeSmoothness': edgeSmoothness,
+        'edgeRefineEnabled': edgeRefineEnabled,
+        'brushStrokes': brushStrokes.map((s) => s.toJson()).toList(),
       };
 
   factory BackgroundRemovalAdjustment.fromJson(Map<String, dynamic> json) {
+    final rawStrokes = json['brushStrokes'] as List<dynamic>?;
     return BackgroundRemovalAdjustment(
       mode: BackgroundReplacementMode.values.firstWhere(
         (m) => m.name == json['mode'],
         orElse: () => BackgroundReplacementMode.none,
       ),
       edgeSmoothness: (json['edgeSmoothness'] as num?)?.toDouble() ?? 0.14,
+      edgeRefineEnabled: json['edgeRefineEnabled'] as bool? ?? true,
+      brushStrokes: rawStrokes != null
+          ? rawStrokes
+              .whereType<Map<String, dynamic>>()
+              .map(MaskBrushStroke.fromJson)
+              .toList()
+          : const <MaskBrushStroke>[],
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
@@ -76,6 +77,7 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: FremSpacing.gutterSm),
           _HeroRecentCard(
             photo: featured,
+            config: library.configFor(featured.id),
             dateText: _formatDate(featured.updatedAt),
             editLabel: l10n.navEdit,
             onOpenEditor: () => context.push('/editor/${featured.id}'),
@@ -116,6 +118,7 @@ class HomeScreen extends ConsumerWidget {
               final item = galleryItems[index];
               return _GalleryGridTile(
                 photo: item,
+                config: library.configFor(item.id),
                 dateText: _formatDate(item.updatedAt),
                 onTap: () => context.push('/editor/${item.id}'),
               );
@@ -130,12 +133,14 @@ class HomeScreen extends ConsumerWidget {
 class _HeroRecentCard extends StatelessWidget {
   const _HeroRecentCard({
     required this.photo,
+    required this.config,
     required this.dateText,
     required this.editLabel,
     required this.onOpenEditor,
   });
 
   final PhotoAsset photo;
+  final EditConfig config;
   final String dateText;
   final String editLabel;
   final VoidCallback onOpenEditor;
@@ -158,7 +163,11 @@ class _HeroRecentCard extends StatelessWidget {
           children: [
             AspectRatio(
               aspectRatio: 16 / 10,
-              child: FremPhotoThumb(asset: photo, cacheWidth: 720),
+              child: FremPhotoThumb(
+                asset: photo,
+                cacheWidth: 720,
+                config: config,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(FremSpacing.gutterSm),
@@ -215,11 +224,13 @@ class _HeroRecentCard extends StatelessWidget {
 class _GalleryGridTile extends StatelessWidget {
   const _GalleryGridTile({
     required this.photo,
+    required this.config,
     required this.dateText,
     required this.onTap,
   });
 
   final PhotoAsset photo;
+  final EditConfig config;
   final String dateText;
   final VoidCallback onTap;
 
@@ -240,7 +251,11 @@ class _GalleryGridTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: FremPhotoThumb(asset: photo, cacheWidth: 360),
+              child: FremPhotoThumb(
+                asset: photo,
+                cacheWidth: 360,
+                config: config,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(FremSpacing.gutterXs + 2),

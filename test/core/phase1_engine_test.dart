@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frem/core/engine/curve_lut.dart';
 import 'package:frem/core/engine/histogram_analyzer.dart';
+import 'package:frem/core/engine/subject_mask_engine.dart';
 import 'package:frem/core/models/edit_config.dart';
 
 void main() {
@@ -97,6 +98,36 @@ void main() {
       expect(restored.lens.lensDistortionEnabled, isTrue);
       expect(restored.preset.presetId, 'noir');
       expect(restored.backgroundRemoval.mode, BackgroundReplacementMode.transparent);
+    });
+  });
+
+  group('SubjectMaskEngine', () {
+    test('separates dark center subject from uniform bright studio background', () {
+      const size = SubjectMaskEngine.maskSize;
+      final rgba = Uint8List(size * size * 4);
+      for (var y = 0; y < size; y++) {
+        for (var x = 0; x < size; x++) {
+          final isSubject = x >= 28 && x <= 68 && y >= 20 && y <= 80;
+          final v = isSubject ? 25 : 235;
+          final o = (y * size + x) * 4;
+          rgba[o] = v;
+          rgba[o + 1] = v;
+          rgba[o + 2] = v;
+          rgba[o + 3] = 255;
+        }
+      }
+
+      final matte = SubjectMaskEngine.computeBaseMatte(rgba);
+      // Corner should be background (~0), center should be foreground (~255)
+      expect(matte[2 * size + 2], lessThan(30));
+      expect(matte[48 * size + 48], greaterThan(220));
+
+      // Manual restore brush stroke on corner restores foreground
+      final restored = SubjectMaskEngine.applyBrushStrokes(
+        matte,
+        const [MaskBrushStroke(x: 0.05, y: 0.05, radius: 0.08, restore: true)],
+      );
+      expect(restored[5 * size + 5], greaterThan(180));
     });
   });
 }

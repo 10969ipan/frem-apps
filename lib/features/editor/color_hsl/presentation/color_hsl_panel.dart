@@ -61,102 +61,173 @@ class _ColorHslPanelState extends ConsumerState<ColorHslPanel> {
               l10n.colorGradingHsl,
               style: Theme.of(context).textTheme.labelLarge,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: SizedBox(
-                height: 28,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _bands.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 6),
-                  itemBuilder: (context, index) {
-                    final item = _bands[index];
-                    final isSelected = activeBand == item.band;
-                    return GestureDetector(
-                      onTap: () => setState(() {
-                        _selectedBand = isSelected ? null : item.band;
-                      }),
-                      child: AnimatedContainer(
-                        duration: FremMotion.stateChange,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? scheme.primaryContainer
-                              : scheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(FremRadius.full),
-                          border: Border.all(
-                            color: isSelected
-                                ? scheme.primaryContainer
-                                : scheme.outlineVariant,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? scheme.onPrimaryContainer
-                                    : item.color,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              item.label,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
-                                  ?.copyWith(
-                                    color: isSelected
-                                        ? scheme.onPrimaryContainer
-                                        : scheme.onSurfaceVariant,
-                                  ),
-                            ),
-                          ],
-                        ),
+            const Spacer(),
+            GestureDetector(
+              onTap: () {
+                if (activeBand != null) {
+                  ctrl.update(
+                    config.copyWith(
+                      color: config.color.withChannel(
+                        activeBand,
+                        const HslChannelAdjustment(),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                } else {
+                  ctrl.update(
+                    config.copyWith(color: const ColorAdjustment()),
+                  );
+                }
+              },
+              child: Text(
+                l10n.resetLabel,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: FremSpacing.gutterSm),
+        const SizedBox(height: FremSpacing.gutterXs),
+        SizedBox(
+          height: 28,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _bands.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
+            itemBuilder: (context, index) {
+              final item = _bands[index];
+              final isSelected = activeBand == item.band;
+              final ch = config.color.channelFor(item.band);
+              final isModified =
+                  ch.hue != 0 || ch.saturation != 0 || ch.luminance != 0;
+              return GestureDetector(
+                onTap: () => setState(() {
+                  _selectedBand = isSelected ? null : item.band;
+                }),
+                child: AnimatedContainer(
+                  duration: FremMotion.stateChange,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? scheme.primaryContainer
+                        : scheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(FremRadius.full),
+                    border: Border.all(
+                      color: isSelected
+                          ? scheme.primaryContainer
+                          : (isModified
+                              ? scheme.primary
+                              : scheme.outlineVariant),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? scheme.onPrimaryContainer
+                              : item.color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        item.label,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: isSelected
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: FremSpacing.gutterXs),
 
         if (activeBand == null) ...[
-          FremSlider(
-            label: l10n.temperatureLabel,
-            valueText: '${config.color.temperatureK}K',
-            value: config.color.temperatureK.toDouble(),
-            min: 2000,
-            max: 10000,
-            onChangeStart: (_) => beginDrag(),
-            onChangeEnd: (_) => endDrag(),
-            onChanged: (v) => ctrl.preview(
-              config.copyWith(
-                color: config.color.copyWith(temperatureK: v.round()),
+          Row(
+            children: [
+              Expanded(
+                child: FremSlider(
+                  compact: true,
+                  label: l10n.temperatureLabel,
+                  valueText: '${config.color.temperatureK}K',
+                  value: config.color.temperatureK.toDouble(),
+                  min: 2000,
+                  max: 10000,
+                  onChangeStart: (_) => beginDrag(),
+                  onChangeEnd: (_) => endDrag(),
+                  onChanged: (v) => ctrl.preview(
+                    config.copyWith(
+                      color: config.color.copyWith(temperatureK: v.round()),
+                    ),
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: FremSpacing.gutterSm),
+              Expanded(
+                child: FremSlider(
+                  compact: true,
+                  label: 'Tint',
+                  valueText: _signedInt(config.color.tint),
+                  value: config.color.tint,
+                  min: -100,
+                  max: 100,
+                  onChangeStart: (_) => beginDrag(),
+                  onChangeEnd: (_) => endDrag(),
+                  onChanged: (v) => ctrl.preview(
+                    config.copyWith(color: config.color.copyWith(tint: v)),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          FremSlider(
-            label: l10n.saturationVibrance,
-            valueText: _signedInt(config.color.vibrance),
-            value: config.color.vibrance,
-            min: -100,
-            max: 100,
-            onChangeStart: (_) => beginDrag(),
-            onChangeEnd: (_) => endDrag(),
-            onChanged: (v) => ctrl.preview(
-              config.copyWith(color: config.color.copyWith(vibrance: v)),
-            ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: FremSlider(
+                  compact: true,
+                  label: 'Saturasi',
+                  valueText: _signedInt(config.color.saturation),
+                  value: config.color.saturation,
+                  min: -100,
+                  max: 100,
+                  onChangeStart: (_) => beginDrag(),
+                  onChangeEnd: (_) => endDrag(),
+                  onChanged: (v) => ctrl.preview(
+                    config.copyWith(
+                      color: config.color.copyWith(saturation: v),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: FremSpacing.gutterSm),
+              Expanded(
+                child: FremSlider(
+                  compact: true,
+                  label: 'Vibrance',
+                  valueText: _signedInt(config.color.vibrance),
+                  value: config.color.vibrance,
+                  min: -100,
+                  max: 100,
+                  onChangeStart: (_) => beginDrag(),
+                  onChangeEnd: (_) => endDrag(),
+                  onChanged: (v) => ctrl.preview(
+                    config.copyWith(color: config.color.copyWith(vibrance: v)),
+                  ),
+                ),
+              ),
+            ],
           ),
         ] else ...[
           _buildHslBandSliders(

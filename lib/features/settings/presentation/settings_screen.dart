@@ -293,7 +293,16 @@ class SettingsScreen extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(FremRadius.full),
                         ),
                       ),
-                      onPressed: controller.clearPreviewCache,
+                      onPressed: () async {
+                        await controller.clearPreviewCache();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Cache pratinjau berhasil dibersihkan.'),
+                            ),
+                          );
+                        }
+                      },
                       child: Text(l10n.clearLabel),
                     ),
                   ],

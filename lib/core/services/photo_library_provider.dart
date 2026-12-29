@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -17,6 +19,7 @@ class PhotoLibraryState {
     required this.customPresets,
     this.lastExportResult,
     this.activeExportOptions = const ExportOptions(),
+    this.shareAfterExport = false,
   });
 
   final List<PhotoAsset> photos;
@@ -24,6 +27,7 @@ class PhotoLibraryState {
   final List<StudioPreset> customPresets;
   final ExportResult? lastExportResult;
   final ExportOptions activeExportOptions;
+  final bool shareAfterExport;
 
   PhotoAsset photoById(String id) {
     for (final p in photos) {
@@ -46,6 +50,7 @@ class PhotoLibraryState {
     List<StudioPreset>? customPresets,
     ExportResult? lastExportResult,
     ExportOptions? activeExportOptions,
+    bool? shareAfterExport,
   }) {
     return PhotoLibraryState(
       photos: photos ?? this.photos,
@@ -53,6 +58,7 @@ class PhotoLibraryState {
       customPresets: customPresets ?? this.customPresets,
       lastExportResult: lastExportResult ?? this.lastExportResult,
       activeExportOptions: activeExportOptions ?? this.activeExportOptions,
+      shareAfterExport: shareAfterExport ?? this.shareAfterExport,
     );
   }
 }
@@ -71,8 +77,8 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       isEdited: true,
       presetLabel: 'Filmic',
       exportFormatTag: 'DNG RAW',
-      width: 4000,
-      height: 5333,
+      width: 896,
+      height: 1200,
       iso: 100,
       aperture: 'f/2.8',
       lensModel: 'FE 35mm f/1.4 GM',
@@ -87,8 +93,8 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       hasTransparentBackground: true,
       presetLabel: 'Natural',
       exportFormatTag: 'PNG Transparan',
-      width: 4000,
-      height: 5333,
+      width: 896,
+      height: 1200,
       iso: 100,
       aperture: 'f/2.0',
       lensModel: 'FE 50mm f/1.2 GM',
@@ -102,8 +108,8 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       isEdited: true,
       presetLabel: 'Noir',
       exportFormatTag: 'JPEG',
-      width: 3840,
-      height: 5120,
+      width: 896,
+      height: 1200,
       iso: 200,
       aperture: 'f/4.0',
       lensModel: 'FE 24mm f/1.4 GM',
@@ -117,8 +123,8 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       isEdited: true,
       presetLabel: 'Nordic',
       exportFormatTag: 'WebP',
-      width: 3000,
-      height: 4000,
+      width: 896,
+      height: 1200,
       iso: 160,
       aperture: 'f/2.8',
       lensModel: 'FE 85mm f/1.4 GM',
@@ -133,8 +139,8 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       isEdited: false,
       presetLabel: 'Nordic',
       exportFormatTag: 'DNG RAW',
-      width: 4000,
-      height: 5333,
+      width: 896,
+      height: 1200,
       iso: 100,
       aperture: 'f/5.6',
       lensModel: 'FE 35mm f/1.4 GM',
@@ -179,6 +185,37 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       final prefs = await SharedPreferences.getInstance();
       final rawConfigs = prefs.getString('frem_saved_configs');
       final rawPresets = prefs.getString('frem_custom_presets');
+      final rawImported = prefs.getString('frem_imported_photos');
+
+      final nextPhotos = <PhotoAsset>[];
+      if (rawImported != null) {
+        final list = jsonDecode(rawImported) as List<dynamic>;
+        for (final item in list.whereType<Map<String, dynamic>>()) {
+          final path = item['filePath'] as String? ?? '';
+          if (path.isNotEmpty && await File(path).exists()) {
+            nextPhotos.add(
+              PhotoAsset(
+                id: item['id'] as String? ?? 'import',
+                title: item['title'] as String? ?? 'Foto',
+                fileName: item['fileName'] as String? ?? 'photo.jpg',
+                filePath: path,
+                updatedAt: DateTime.tryParse(item['updatedAt'] as String? ?? '') ??
+                    DateTime.now(),
+                isAsset: false,
+                isRaw: item['isRaw'] as bool? ?? false,
+                isEdited: item['isEdited'] as bool? ?? false,
+                hasTransparentBackground:
+                    item['hasTransparentBackground'] as bool? ?? false,
+                presetLabel: item['presetLabel'] as String? ?? 'Natural',
+                exportFormatTag: item['exportFormatTag'] as String? ?? 'JPEG',
+                width: (item['width'] as num?)?.toInt() ?? 1080,
+                height: (item['height'] as num?)?.toInt() ?? 1440,
+              ),
+            );
+          }
+        }
+      }
+      nextPhotos.addAll(_seedPhotos);
 
       final nextConfigs = Map<String, EditConfig>.from(state.configs);
       if (rawConfigs != null) {
@@ -199,7 +236,11 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
             .toList();
       }
 
-      state = state.copyWith(configs: nextConfigs, customPresets: nextPresets);
+      state = state.copyWith(
+        photos: nextPhotos,
+        configs: nextConfigs,
+        customPresets: nextPresets,
+      );
     } catch (_) {}
   }
 
@@ -219,10 +260,49 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     } catch (_) {}
   }
 
+  Future<void> _persistImportedPhotos() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final imported = state.photos
+          .where((p) => !p.isAsset)
+          .map(
+            (p) => {
+              'id': p.id,
+              'title': p.title,
+              'fileName': p.fileName,
+              'filePath': p.filePath,
+              'updatedAt': p.updatedAt.toIso8601String(),
+              'isRaw': p.isRaw,
+              'isEdited': p.isEdited,
+              'hasTransparentBackground': p.hasTransparentBackground,
+              'presetLabel': p.presetLabel,
+              'exportFormatTag': p.exportFormatTag,
+              'width': p.width,
+              'height': p.height,
+            },
+          )
+          .toList();
+      await prefs.setString('frem_imported_photos', jsonEncode(imported));
+    } catch (_) {}
+  }
+
   Future<PhotoAsset?> importFromGallery() async {
     try {
       final picked = await _picker.pickImage(source: ImageSource.gallery);
       if (picked == null) return null;
+
+      var realW = 1080;
+      var realH = 1440;
+      try {
+        final bytes = await picked.readAsBytes();
+        final desc = await ui.ImageDescriptor.encoded(
+          await ui.ImmutableBuffer.fromUint8List(bytes),
+        );
+        realW = desc.width;
+        realH = desc.height;
+        desc.dispose();
+      } catch (_) {}
+
       final id = 'import-${DateTime.now().millisecondsSinceEpoch}';
       final lower = picked.name.toLowerCase();
       final asset = PhotoAsset(
@@ -234,11 +314,20 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
         isAsset: false,
         isRaw: lower.endsWith('.dng') || lower.endsWith('.raw'),
         exportFormatTag: lower.endsWith('.png') ? 'PNG Transparan' : 'JPEG',
+        width: realW,
+        height: realH,
       );
       state = state.copyWith(
         photos: [asset, ...state.photos],
-        configs: {...state.configs, id: const EditConfig()},
+        configs: {
+          ...state.configs,
+          id: const EditConfig(
+            preset: PresetAdjustment(presetId: 'natural', intensity: 1.0),
+          ),
+        },
       );
+      await _persistImportedPhotos();
+      await _persistConfigs();
       return asset;
     } catch (_) {
       return null;
@@ -269,25 +358,51 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     state = state.copyWith(photos: nextPhotos, configs: nextConfigs);
     if (persist) {
       _persistConfigs();
+      _persistImportedPhotos();
     }
   }
 
-  void saveCustomPreset(String name, EditConfig config) {
+  StudioPreset saveCustomPreset(String name, EditConfig config) {
+    final id = 'custom-${DateTime.now().millisecondsSinceEpoch}';
+    final resolvedShader = config.preset.resolvedShaderIndex;
+    final normalizedConfig = config.copyWith(
+      preset: config.preset.copyWith(
+        presetId: id,
+        shaderIndex: resolvedShader,
+      ),
+    );
     final preset = StudioPreset(
-      id: 'custom-${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim().isEmpty ? 'Kustom ${state.customPresets.length + 1}' : name.trim(),
+      id: id,
+      name: name.trim().isEmpty
+          ? 'Kustom ${state.customPresets.length + 1}'
+          : name.trim(),
       category: PresetCategory.custom,
-      shaderIndex: StudioPreset.shaderIndexForId(config.preset.presetId),
-      customConfig: config,
+      shaderIndex: resolvedShader,
+      customConfig: normalizedConfig,
     );
     state = state.copyWith(customPresets: [...state.customPresets, preset]);
     _persistCustomPresets();
+    return preset;
   }
 
-  void batchApplyConfig(Set<String> photoIds, EditConfig sourceConfig) {
+  void batchApplyConfig(
+    Set<String> photoIds,
+    EditConfig sourceConfig, {
+    bool adaptRawTone = false,
+  }) {
     final nextConfigs = Map<String, EditConfig>.from(state.configs);
     for (final id in photoIds) {
-      nextConfigs[id] = sourceConfig;
+      final photo = state.photoById(id);
+      var applied = sourceConfig;
+      if (adaptRawTone && photo.isRaw) {
+        // Gentle RAW highlight protection + exposure normalization
+        applied = applied.copyWith(
+          light: applied.light.copyWith(
+            highlights: applied.light.highlights.clamp(-45.0, -10.0),
+          ),
+        );
+      }
+      nextConfigs[id] = applied;
     }
     final nextPhotos = state.photos.map((p) {
       if (!photoIds.contains(p.id)) return p;
@@ -320,8 +435,14 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     _persistConfigs();
   }
 
-  void setActiveExportOptions(ExportOptions options) {
-    state = state.copyWith(activeExportOptions: options);
+  void setActiveExportOptions(
+    ExportOptions options, {
+    bool shareAfterExport = false,
+  }) {
+    state = state.copyWith(
+      activeExportOptions: options,
+      shareAfterExport: shareAfterExport,
+    );
   }
 
   void setLastExportResult(ExportResult result) {

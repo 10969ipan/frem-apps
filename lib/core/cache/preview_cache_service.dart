@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/painting.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Manages bounded Disk LRU Cache for preview proxies and temporary exports.
@@ -10,38 +11,47 @@ class PreviewCacheService {
 
   final int maxCacheBytes;
 
-  Future<Directory?> _cacheDir() async {
+  Future<List<Directory>> _cacheDirs() async {
     try {
       final base = await getTemporaryDirectory();
-      return Directory('${base.path}${Platform.pathSeparator}frem_cache');
+      return [
+        Directory('${base.path}${Platform.pathSeparator}frem_cache'),
+        Directory('${base.path}${Platform.pathSeparator}frem_exports'),
+      ];
     } catch (_) {
-      return null;
+      return const [];
     }
   }
 
   Future<int> getUsedCacheBytes() async {
-    final dir = await _cacheDir();
-    if (dir == null || !await dir.exists()) return 0;
+    final dirs = await _cacheDirs();
     var total = 0;
-    try {
-      await for (final entity in dir.list(recursive: true, followLinks: false)) {
-        if (entity is File) {
-          total += await entity.length();
+    for (final dir in dirs) {
+      if (!await dir.exists()) continue;
+      try {
+        await for (final entity
+            in dir.list(recursive: true, followLinks: false)) {
+          if (entity is File) {
+            total += await entity.length();
+          }
         }
-      }
-    } catch (_) {
-      return total;
+      } catch (_) {}
     }
     return total;
   }
 
   Future<void> clearCache() async {
-    final dir = await _cacheDir();
-    if (dir == null || !await dir.exists()) return;
     try {
-      await dir.delete(recursive: true);
-    } catch (_) {
-      // Ignore locked temporary files
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    } catch (_) {}
+
+    final dirs = await _cacheDirs();
+    for (final dir in dirs) {
+      if (!await dir.exists()) continue;
+      try {
+        await dir.delete(recursive: true);
+      } catch (_) {}
     }
   }
 }

@@ -14,7 +14,7 @@ class AppPreferencesState {
     this.saveRawCopy = true,
     this.autoDetectSubject = true,
     this.autoSaveEditHistory = true,
-    this.previewCacheBytes = 128 * 1024 * 1024,
+    this.previewCacheBytes = 0,
   });
 
   final ThemeMode themeMode;
@@ -27,9 +27,12 @@ class AppPreferencesState {
   final int previewCacheBytes;
 
   String get formattedCacheSize {
+    if (previewCacheBytes <= 0) return '0 MB';
     final mb = previewCacheBytes / (1024 * 1024);
-    if (mb < 0.1) return '0 MB';
-    return '${mb.round()} MB';
+    if (mb < 0.1) {
+      return '${(previewCacheBytes / 1024).round()} KB';
+    }
+    return '${mb.toStringAsFixed(1)} MB';
   }
 
   AppPreferencesState copyWith({
@@ -91,11 +94,14 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
             prefs.getBool('frem_auto_subject') ?? state.autoDetectSubject,
         autoSaveEditHistory:
             prefs.getBool('frem_auto_history') ?? state.autoSaveEditHistory,
-        previewCacheBytes: cacheBytes > 0 ? cacheBytes : state.previewCacheBytes,
+        previewCacheBytes: cacheBytes,
       );
-    } catch (_) {
-      // Safe fallback in unit/widget test environments without plugin channels
-    }
+    } catch (_) {}
+  }
+
+  Future<void> refreshCacheSize() async {
+    final bytes = await _cacheService.getUsedCacheBytes();
+    state = state.copyWith(previewCacheBytes: bytes);
   }
 
   Future<void> _save(Future<void> Function(SharedPreferences prefs) fn) async {

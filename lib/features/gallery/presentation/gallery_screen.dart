@@ -25,7 +25,8 @@ class GalleryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final photos = ref.watch(photoLibraryProvider).photos;
+    final library = ref.watch(photoLibraryProvider);
+    final photos = library.photos;
 
     return Scaffold(
       appBar: AppBar(
@@ -104,6 +105,7 @@ class GalleryScreen extends ConsumerWidget {
                         child: FremPhotoThumb(
                           asset: photos[i],
                           cacheWidth: 180,
+                          config: library.configFor(photos[i].id),
                         ),
                       ),
                     ),

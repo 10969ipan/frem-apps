@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,7 +12,8 @@ import '../../../core/models/export_options.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 
-/// Export completion screen (`ekspor_selesai_frem`).
+/// Export completion screen (`ekspor_selesai_frem`) displaying the actual
+/// exported image file, real gallery save status, and working Share action.
 class ExportDoneScreen extends ConsumerWidget {
   const ExportDoneScreen({required this.photoId, super.key});
 
@@ -22,6 +25,7 @@ class ExportDoneScreen extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
     final photo = library.photoById(photoId);
+    final config = library.configFor(photo.id);
     final result = library.lastExportResult;
     final options = library.activeExportOptions;
 
@@ -32,6 +36,12 @@ class ExportDoneScreen extends ConsumerWidget {
     final colorSpaceText = options.colorSpace == ExportColorSpace.displayP3
         ? 'Display P3'
         : 'sRGB';
+
+    final exportedFile =
+        result != null && File(result.outputPath).existsSync()
+            ? File(result.outputPath)
+            : null;
+    final savedOk = result?.savedToDeviceGallery ?? true;
 
     return Scaffold(
       appBar: AppBar(
@@ -70,7 +80,17 @@ class ExportDoneScreen extends ConsumerWidget {
                 child: SizedBox(
                   width: 196,
                   height: 248,
-                  child: FremPhotoThumb(asset: photo, cacheWidth: 480),
+                  child: exportedFile != null
+                      ? Image.file(
+                          exportedFile,
+                          fit: BoxFit.cover,
+                          cacheWidth: 480,
+                        )
+                      : FremPhotoThumb(
+                          asset: photo,
+                          cacheWidth: 480,
+                          config: config,
+                        ),
                 ),
               ),
               const SizedBox(height: FremSpacing.gutterLg),
@@ -78,18 +98,21 @@ class ExportDoneScreen extends ConsumerWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: 0.18),
+                  color: (savedOk ? scheme.primaryContainer : scheme.error)
+                      .withValues(alpha: 0.18),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  Icons.check_circle_outline_rounded,
+                  savedOk
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.info_outline_rounded,
                   size: 24,
-                  color: scheme.primary,
+                  color: savedOk ? scheme.primary : scheme.error,
                 ),
               ),
               const SizedBox(height: FremSpacing.gutterSm),
               Text(
-                l10n.savedToGallery,
+                savedOk ? l10n.savedToGallery : 'Ekspor Selesai (File Lokal)',
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: FremSpacing.gutterXs),
@@ -101,6 +124,17 @@ class ExportDoneScreen extends ConsumerWidget {
                   color: scheme.onSurfaceVariant,
                 ),
               ),
+              if (!savedOk && result?.errorMessage != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  result!.errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: scheme.error),
+                ),
+              ],
               const Spacer(),
               Row(
                 children: [
@@ -114,9 +148,16 @@ class ExportDoneScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(FremRadius.full),
                       ),
                     ),
-                    onPressed: () {
-                      if (result != null) {
-                        FremExportPipeline().shareFile(result.outputPath);
+                    onPressed: () async {
+                      if (result == null) return;
+                      final ok =
+                          await FremExportPipeline().shareFile(result.outputPath);
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('File ekspor belum tersedia untuk dibagikan.'),
+                          ),
+                        );
                       }
                     },
                     icon: const Icon(Icons.upload_rounded, size: 17),
