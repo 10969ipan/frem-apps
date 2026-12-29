@@ -576,9 +576,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         configFor: library.configFor,
         options: options,
         saveAlbumName: prefs.saveAlbumName,
-        watermarkText: prefs.watermarkEnabled ? prefs.watermarkText : null,
-        watermarkPositionIndex: prefs.watermarkPosition.index,
-        watermarkOpacity: prefs.watermarkOpacity,
+        watermark: WatermarkExportSpec.fromPreferences(prefs),
         onProgress: (cur, total, p) => progressNotifier.value = (cur, total, p),
       );
       ref.read(appPreferencesProvider.notifier).refreshCacheSize();

@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cache/preview_cache_service.dart';
 import '../models/export_options.dart';
+
+enum WatermarkType { text, image }
 
 enum WatermarkPosition { bottomRight, bottomLeft, bottomCenter, topRight }
 
@@ -23,9 +28,14 @@ class AppPreferencesState {
     this.autoDetectSubject = true,
     this.autoSaveEditHistory = true,
     this.watermarkEnabled = false,
+    this.watermarkType = WatermarkType.text,
     this.watermarkText = 'Shot with Frem',
+    this.watermarkImagePath,
     this.watermarkPosition = WatermarkPosition.bottomRight,
-    this.watermarkOpacity = 0.72,
+    this.watermarkX = 0.82,
+    this.watermarkY = 0.90,
+    this.watermarkScale = 0.24,
+    this.watermarkOpacity = 0.78,
     this.saveAlbumName = 'Frem',
     this.defaultGridMode = EditorGridMode.off,
     this.autoCleanHistory30Days = false,
@@ -44,16 +54,33 @@ class AppPreferencesState {
   final bool autoDetectSubject;
   final bool autoSaveEditHistory;
 
-  // Recommended Studio Settings (all wired live into Editor, Export & Collage)
+  // Flexible Watermark (Text OR any Image/Logo + free X/Y position + custom scale)
   final bool watermarkEnabled;
+  final WatermarkType watermarkType;
   final String watermarkText;
+  final String? watermarkImagePath;
   final WatermarkPosition watermarkPosition;
+
+  /// Normalized center X (`0.05..0.95`) where the watermark is placed.
+  final double watermarkX;
+
+  /// Normalized center Y (`0.05..0.95`) where the watermark is placed.
+  final double watermarkY;
+
+  /// Relative width/size scale (`0.08..0.60` of image width).
+  final double watermarkScale;
   final double watermarkOpacity;
+
   final String saveAlbumName;
   final EditorGridMode defaultGridMode;
   final bool autoCleanHistory30Days;
 
   final int previewCacheBytes;
+
+  bool get hasWatermarkImage =>
+      watermarkImagePath != null &&
+      watermarkImagePath!.isNotEmpty &&
+      File(watermarkImagePath!).existsSync();
 
   String get formattedCacheSize {
     if (previewCacheBytes <= 0) return '0 MB';
@@ -77,8 +104,14 @@ class AppPreferencesState {
     bool? autoDetectSubject,
     bool? autoSaveEditHistory,
     bool? watermarkEnabled,
+    WatermarkType? watermarkType,
     String? watermarkText,
+    String? watermarkImagePath,
+    bool clearWatermarkImage = false,
     WatermarkPosition? watermarkPosition,
+    double? watermarkX,
+    double? watermarkY,
+    double? watermarkScale,
     double? watermarkOpacity,
     String? saveAlbumName,
     EditorGridMode? defaultGridMode,
@@ -100,8 +133,15 @@ class AppPreferencesState {
       autoDetectSubject: autoDetectSubject ?? this.autoDetectSubject,
       autoSaveEditHistory: autoSaveEditHistory ?? this.autoSaveEditHistory,
       watermarkEnabled: watermarkEnabled ?? this.watermarkEnabled,
+      watermarkType: watermarkType ?? this.watermarkType,
       watermarkText: watermarkText ?? this.watermarkText,
+      watermarkImagePath: clearWatermarkImage
+          ? null
+          : (watermarkImagePath ?? this.watermarkImagePath),
       watermarkPosition: watermarkPosition ?? this.watermarkPosition,
+      watermarkX: watermarkX ?? this.watermarkX,
+      watermarkY: watermarkY ?? this.watermarkY,
+      watermarkScale: watermarkScale ?? this.watermarkScale,
       watermarkOpacity: watermarkOpacity ?? this.watermarkOpacity,
       saveAlbumName: saveAlbumName ?? this.saveAlbumName,
       defaultGridMode: defaultGridMode ?? this.defaultGridMode,
@@ -130,7 +170,9 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
       final resIdx = prefs.getInt('frem_export_resolution');
       final quality = prefs.getInt('frem_export_quality');
       final csIdx = prefs.getInt('frem_color_space');
+      final wmTypeIdx = prefs.getInt('frem_wm_type');
       final wmPosIdx = prefs.getInt('frem_wm_pos');
+      final wmImg = prefs.getString('frem_wm_image_path');
       final gridIdx = prefs.getInt('frem_grid_mode');
       final cacheBytes = await _cacheService.getUsedCacheBytes();
 
@@ -165,12 +207,25 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
             prefs.getBool('frem_auto_history') ?? state.autoSaveEditHistory,
         watermarkEnabled:
             prefs.getBool('frem_wm_enabled') ?? state.watermarkEnabled,
+        watermarkType:
+            wmTypeIdx != null && wmTypeIdx < WatermarkType.values.length
+                ? WatermarkType.values[wmTypeIdx]
+                : state.watermarkType,
         watermarkText:
             prefs.getString('frem_wm_text') ?? state.watermarkText,
+        watermarkImagePath: (wmImg != null && File(wmImg).existsSync())
+            ? wmImg
+            : state.watermarkImagePath,
         watermarkPosition:
             wmPosIdx != null && wmPosIdx < WatermarkPosition.values.length
                 ? WatermarkPosition.values[wmPosIdx]
                 : state.watermarkPosition,
+        watermarkX: (prefs.getDouble('frem_wm_x') ?? state.watermarkX)
+            .clamp(0.05, 0.95),
+        watermarkY: (prefs.getDouble('frem_wm_y') ?? state.watermarkY)
+            .clamp(0.05, 0.95),
+        watermarkScale: (prefs.getDouble('frem_wm_scale') ?? state.watermarkScale)
+            .clamp(0.08, 0.60),
         watermarkOpacity:
             prefs.getDouble('frem_wm_opacity') ?? state.watermarkOpacity,
         saveAlbumName:
@@ -259,19 +314,101 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
     _save((p) => p.setBool('frem_wm_enabled', value));
   }
 
+  void setWatermarkType(WatermarkType type) {
+    state = state.copyWith(watermarkType: type);
+    _save((p) => p.setInt('frem_wm_type', type.index));
+  }
+
   void setWatermarkText(String text) {
     final clean = text.trim().isEmpty ? 'Shot with Frem' : text.trim();
     state = state.copyWith(watermarkText: clean);
     _save((p) => p.setString('frem_wm_text', clean));
   }
 
+  /// Copies any user-picked image/logo/design file (PNG/JPG/WebP/HEIC/etc.)
+  /// into Frem's persistent storage and activates Image Watermark mode.
+  Future<String?> setWatermarkImageFile(String sourcePath) async {
+    try {
+      final src = File(sourcePath);
+      if (!await src.exists()) return null;
+      String savedPath = sourcePath;
+      try {
+        final docDir = await getApplicationDocumentsDirectory();
+        final wmDir =
+            Directory('${docDir.path}${Platform.pathSeparator}frem_watermark');
+        if (!await wmDir.exists()) await wmDir.create(recursive: true);
+        final ext = sourcePath.contains('.')
+            ? sourcePath.split('.').last.toLowerCase()
+            : 'png';
+        savedPath =
+            '${wmDir.path}${Platform.pathSeparator}wm_${DateTime.now().millisecondsSinceEpoch}.$ext';
+        await src.copy(savedPath);
+      } catch (_) {}
+
+      state = state.copyWith(
+        watermarkEnabled: true,
+        watermarkType: WatermarkType.image,
+        watermarkImagePath: savedPath,
+      );
+      await _save((p) async {
+        await p.setBool('frem_wm_enabled', true);
+        await p.setInt('frem_wm_type', WatermarkType.image.index);
+        await p.setString('frem_wm_image_path', savedPath);
+      });
+      return savedPath;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void clearWatermarkImage() {
+    state = state.copyWith(
+      clearWatermarkImage: true,
+      watermarkType: WatermarkType.text,
+    );
+    _save((p) async {
+      await p.remove('frem_wm_image_path');
+      await p.setInt('frem_wm_type', WatermarkType.text.index);
+    });
+  }
+
+  void setWatermarkOffset(double x, double y) {
+    final cx = x.clamp(0.06, 0.94);
+    final cy = y.clamp(0.06, 0.94);
+    state = state.copyWith(watermarkX: cx, watermarkY: cy);
+    _save((p) async {
+      await p.setDouble('frem_wm_x', cx);
+      await p.setDouble('frem_wm_y', cy);
+    });
+  }
+
+  void setWatermarkScale(double scale) {
+    final s = scale.clamp(0.08, 0.60);
+    state = state.copyWith(watermarkScale: s);
+    _save((p) => p.setDouble('frem_wm_scale', s));
+  }
+
   void setWatermarkPosition(WatermarkPosition pos) {
-    state = state.copyWith(watermarkPosition: pos);
-    _save((p) => p.setInt('frem_wm_pos', pos.index));
+    final (x, y) = switch (pos) {
+      WatermarkPosition.bottomRight => (0.82, 0.90),
+      WatermarkPosition.bottomLeft => (0.18, 0.90),
+      WatermarkPosition.bottomCenter => (0.50, 0.90),
+      WatermarkPosition.topRight => (0.82, 0.12),
+    };
+    state = state.copyWith(
+      watermarkPosition: pos,
+      watermarkX: x,
+      watermarkY: y,
+    );
+    _save((p) async {
+      await p.setInt('frem_wm_pos', pos.index);
+      await p.setDouble('frem_wm_x', x);
+      await p.setDouble('frem_wm_y', y);
+    });
   }
 
   void setWatermarkOpacity(double value) {
-    final clamped = value.clamp(0.25, 1.0);
+    final clamped = value.clamp(0.15, 1.0);
     state = state.copyWith(watermarkOpacity: clamped);
     _save((p) => p.setDouble('frem_wm_opacity', clamped));
   }
@@ -313,8 +450,13 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
         'frem_auto_subject',
         'frem_auto_history',
         'frem_wm_enabled',
+        'frem_wm_type',
         'frem_wm_text',
+        'frem_wm_image_path',
         'frem_wm_pos',
+        'frem_wm_x',
+        'frem_wm_y',
+        'frem_wm_scale',
         'frem_wm_opacity',
         'frem_save_album',
         'frem_grid_mode',

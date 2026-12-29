@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
@@ -11,12 +12,55 @@ import 'package:share_plus/share_plus.dart';
 import '../models/edit_config.dart';
 import '../models/export_options.dart';
 import '../models/photo_asset.dart';
+import '../services/app_preferences_provider.dart';
 import '../services/gallery_saver_service.dart';
 import 'curve_lut.dart';
 import 'dng_raw_decoder.dart';
 import 'exif_reader.dart';
 import 'icc_exif_writer.dart';
 import 'subject_mask_engine.dart';
+
+class WatermarkExportSpec {
+  const WatermarkExportSpec({
+    this.text,
+    this.imagePath,
+    this.x = 0.82,
+    this.y = 0.90,
+    this.scale = 0.24,
+    this.opacity = 0.78,
+  });
+
+  final String? text;
+  final String? imagePath;
+  final double x;
+  final double y;
+  final double scale;
+  final double opacity;
+
+  bool get hasImage => imagePath != null && imagePath!.isNotEmpty;
+  bool get hasText => text != null && text!.trim().isNotEmpty;
+  bool get isActive => hasImage || hasText;
+
+  static WatermarkExportSpec? fromPreferences(AppPreferencesState prefs) {
+    if (!prefs.watermarkEnabled) return null;
+    if (prefs.watermarkType == WatermarkType.image && prefs.hasWatermarkImage) {
+      return WatermarkExportSpec(
+        imagePath: prefs.watermarkImagePath,
+        x: prefs.watermarkX,
+        y: prefs.watermarkY,
+        scale: prefs.watermarkScale,
+        opacity: prefs.watermarkOpacity,
+      );
+    }
+    return WatermarkExportSpec(
+      text: prefs.watermarkText,
+      x: prefs.watermarkX,
+      y: prefs.watermarkY,
+      scale: prefs.watermarkScale,
+      opacity: prefs.watermarkOpacity,
+    );
+  }
+}
 
 class ExportResult {
   const ExportResult({
@@ -94,6 +138,46 @@ class FremExportPipeline {
         ExportFormat.webp => 'webp',
       };
 
+  /// Pre-decodes any user watermark image (PNG/WebP/JPEG/HEIC/GIF/BMP) via
+  /// Flutter's native codec into raw RGBA pixels so the background Isolate can
+  /// composite ANY image format cleanly with full alpha transparency.
+  static Future<(Uint8List rgba, int w, int h)?> _decodeWatermarkRgba(
+    String path,
+  ) async {
+    try {
+      final f = File(path);
+      if (!await f.exists()) return null;
+      final bytes = await f.readAsBytes();
+      try {
+        final codec = await ui.instantiateImageCodec(bytes, targetWidth: 640);
+        final frame = await codec.getNextFrame();
+        final im = frame.image;
+        final bd = await im.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final w = im.width;
+        final h = im.height;
+        im.dispose();
+        codec.dispose();
+        if (bd != null) {
+          return (bd.buffer.asUint8List(), w, h);
+        }
+      } catch (_) {
+        // Headless fallback for Dart VM unit tests
+        final decoded = img.decodeImage(bytes);
+        if (decoded != null) {
+          final rgbaImg = decoded.numChannels == 4
+              ? decoded
+              : decoded.convert(numChannels: 4);
+          return (
+            rgbaImg.getBytes(order: img.ChannelOrder.rgba),
+            rgbaImg.width,
+            rgbaImg.height,
+          );
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<ExportResult> export({
     required PhotoAsset asset,
     required EditConfig config,
@@ -101,9 +185,7 @@ class FremExportPipeline {
     required void Function(double progress, String statusStage) onProgress,
     bool saveToGallery = true,
     String saveAlbumName = 'Frem',
-    String? watermarkText,
-    int watermarkPositionIndex = 0,
-    double watermarkOpacity = 0.72,
+    WatermarkExportSpec? watermark,
   }) async {
     _cancelled = false;
     onProgress(0.04, 'Memuat berkas resolusi penuh...');
@@ -116,6 +198,18 @@ class FremExportPipeline {
         ? FremExifReader.extractJpegExifPayload(sourceBytes)
         : null;
 
+    Uint8List? wmRgba;
+    var wmW = 0;
+    var wmH = 0;
+    if (watermark != null && watermark.hasImage) {
+      final decodedWm = await _decodeWatermarkRgba(watermark.imagePath!);
+      if (decodedWm != null) {
+        wmRgba = decodedWm.$1;
+        wmW = decodedWm.$2;
+        wmH = decodedWm.$3;
+      }
+    }
+
     if (_cancelled) throw StateError('Export cancelled');
     onProgress(0.08, 'Mendekode piksel sumber...');
 
@@ -127,9 +221,14 @@ class FremExportPipeline {
         resolution: options.resolution,
         quality: options.compressionQuality,
         keepTransparency: options.keepTransparency,
-        watermarkText: watermarkText,
-        watermarkPositionIndex: watermarkPositionIndex,
-        watermarkOpacity: watermarkOpacity,
+        watermarkText: (wmRgba == null) ? watermark?.text : null,
+        watermarkRgba: wmRgba,
+        watermarkWidth: wmW,
+        watermarkHeight: wmH,
+        watermarkX: watermark?.x ?? 0.82,
+        watermarkY: watermark?.y ?? 0.90,
+        watermarkScale: watermark?.scale ?? 0.24,
+        watermarkOpacity: watermark?.opacity ?? 0.78,
       ),
       onProgress: onProgress,
     );
@@ -163,9 +262,14 @@ class FremExportPipeline {
 
     String outputPath;
     try {
-      final dir = await getTemporaryDirectory();
+      Directory baseDir;
+      try {
+        baseDir = await getTemporaryDirectory();
+      } catch (_) {
+        baseDir = Directory.systemTemp;
+      }
       final outDir =
-          Directory('${dir.path}${Platform.pathSeparator}frem_exports');
+          Directory('${baseDir.path}${Platform.pathSeparator}frem_exports');
       if (!await outDir.exists()) {
         await outDir.create(recursive: true);
       }
@@ -264,9 +368,7 @@ class FremExportPipeline {
     required void Function(int currentIndex, int total, double itemProgress)
         onProgress,
     String saveAlbumName = 'Frem',
-    String? watermarkText,
-    int watermarkPositionIndex = 0,
-    double watermarkOpacity = 0.72,
+    WatermarkExportSpec? watermark,
   }) async {
     _cancelled = false;
     final results = <ExportResult>[];
@@ -278,9 +380,7 @@ class FremExportPipeline {
         config: configFor(item.id),
         options: options,
         saveAlbumName: saveAlbumName,
-        watermarkText: watermarkText,
-        watermarkPositionIndex: watermarkPositionIndex,
-        watermarkOpacity: watermarkOpacity,
+        watermark: watermark,
         onProgress: (p, _) => onProgress(i + 1, assets.length, p),
       );
       results.add(res);
@@ -321,8 +421,13 @@ class _ExportWorkerPayload {
     required this.quality,
     required this.keepTransparency,
     this.watermarkText,
-    this.watermarkPositionIndex = 0,
-    this.watermarkOpacity = 0.72,
+    this.watermarkRgba,
+    this.watermarkWidth = 0,
+    this.watermarkHeight = 0,
+    this.watermarkX = 0.82,
+    this.watermarkY = 0.90,
+    this.watermarkScale = 0.24,
+    this.watermarkOpacity = 0.78,
   });
 
   final Uint8List bytes;
@@ -332,7 +437,12 @@ class _ExportWorkerPayload {
   final int quality;
   final bool keepTransparency;
   final String? watermarkText;
-  final int watermarkPositionIndex;
+  final Uint8List? watermarkRgba;
+  final int watermarkWidth;
+  final int watermarkHeight;
+  final double watermarkX;
+  final double watermarkY;
+  final double watermarkScale;
   final double watermarkOpacity;
 }
 
@@ -691,12 +801,27 @@ _ExportWorkerOutput _runExportWorker(
     }
   }
 
-  if (payload.watermarkText != null &&
+  if (payload.watermarkRgba != null &&
+      payload.watermarkWidth > 0 &&
+      payload.watermarkHeight > 0) {
+    _drawImageWatermarkInWorker(
+      working,
+      rgba: payload.watermarkRgba!,
+      srcW: payload.watermarkWidth,
+      srcH: payload.watermarkHeight,
+      normX: payload.watermarkX,
+      normY: payload.watermarkY,
+      scale: payload.watermarkScale,
+      opacity: payload.watermarkOpacity,
+    );
+  } else if (payload.watermarkText != null &&
       payload.watermarkText!.trim().isNotEmpty) {
-    _drawWatermarkInWorker(
+    _drawTextWatermarkInWorker(
       working,
       text: payload.watermarkText!.trim(),
-      positionIndex: payload.watermarkPositionIndex,
+      normX: payload.watermarkX,
+      normY: payload.watermarkY,
+      scale: payload.watermarkScale,
       opacity: payload.watermarkOpacity,
     );
   }
@@ -717,57 +842,129 @@ _ExportWorkerOutput _runExportWorker(
   );
 }
 
-void _drawWatermarkInWorker(
+void _drawImageWatermarkInWorker(
   img.Image target, {
-  required String text,
-  required int positionIndex,
+  required Uint8List rgba,
+  required int srcW,
+  required int srcH,
+  required double normX,
+  required double normY,
+  required double scale,
   required double opacity,
 }) {
-  final font = target.width >= 1400
-      ? img.arial48
-      : (target.width >= 680 ? img.arial24 : img.arial14);
-  final charW = font == img.arial48 ? 26 : (font == img.arial24 ? 13 : 8);
-  final textH = font == img.arial48 ? 48 : (font == img.arial24 ? 24 : 14);
-  final estW = text.length * charW;
-  final pad = math.max(14, (math.min(target.width, target.height) * 0.032).round());
+  final wmImg = img.Image.fromBytes(
+    width: srcW,
+    height: srcH,
+    bytes: rgba.buffer,
+    bytesOffset: rgba.offsetInBytes,
+    numChannels: 4,
+    order: img.ChannelOrder.rgba,
+  );
+  final desiredW =
+      (target.width * scale.clamp(0.08, 0.70)).round().clamp(16, target.width);
+  final desiredH = (desiredW * srcH / math.max(1, srcW))
+      .round()
+      .clamp(12, target.height);
+  final resized = img.copyResize(
+    wmImg,
+    width: desiredW,
+    height: desiredH,
+    interpolation: img.Interpolation.linear,
+  );
 
-  int x;
-  int y;
-  switch (positionIndex) {
-    case 1: // bottomLeft
-      x = pad;
-      y = target.height - textH - pad;
-    case 2: // bottomCenter
-      x = (target.width - estW) ~/ 2;
-      y = target.height - textH - pad;
-    case 3: // topRight
-      x = target.width - estW - pad;
-      y = pad;
-    default: // bottomRight
-      x = target.width - estW - pad;
-      y = target.height - textH - pad;
+  final dstX = (target.width * normX - desiredW * 0.5)
+      .round()
+      .clamp(0, math.max(0, target.width - desiredW))
+      .toInt();
+  final dstY = (target.height * normY - desiredH * 0.5)
+      .round()
+      .clamp(0, math.max(0, target.height - desiredH))
+      .toInt();
+
+  final op = opacity.clamp(0.15, 1.0);
+  for (var y = 0; y < resized.height; y++) {
+    final ty = dstY + y;
+    if (ty < 0 || ty >= target.height) continue;
+    for (var x = 0; x < resized.width; x++) {
+      final tx = dstX + x;
+      if (tx < 0 || tx >= target.width) continue;
+      final sp = resized.getPixel(x, y);
+      final sa = (sp.aNormalized * op).clamp(0.0, 1.0);
+      if (sa <= 0.004) continue;
+      final dp = target.getPixel(tx, ty);
+      dp.rNormalized = dp.rNormalized * (1.0 - sa) + sp.rNormalized * sa;
+      dp.gNormalized = dp.gNormalized * (1.0 - sa) + sp.gNormalized * sa;
+      dp.bNormalized = dp.bNormalized * (1.0 - sa) + sp.bNormalized * sa;
+    }
   }
-  x = x.clamp(8, math.max(8, target.width - 16));
-  y = y.clamp(8, math.max(8, target.height - textH - 4));
+}
 
-  final alpha = (opacity.clamp(0.25, 1.0) * 255).round();
-  final shadowAlpha = (alpha * 0.55).round();
+void _drawTextWatermarkInWorker(
+  img.Image target, {
+  required String text,
+  required double normX,
+  required double normY,
+  required double scale,
+  required double opacity,
+}) {
+  // Render crisp text onto a tight RGBA stamp, then scale to exact requested width
+  final font = img.arial48;
+  final rawW = math.max(48, text.length * 28 + 20);
+  const rawH = 64;
+  final stamp = img.Image(width: rawW, height: rawH, numChannels: 4);
   img.drawString(
-    target,
+    stamp,
     text,
     font: font,
-    x: x + 2,
-    y: y + 2,
-    color: img.ColorRgba8(0, 0, 0, shadowAlpha),
+    x: 10,
+    y: 10,
+    color: img.ColorRgba8(0, 0, 0, 150),
   );
   img.drawString(
-    target,
+    stamp,
     text,
     font: font,
-    x: x,
-    y: y,
-    color: img.ColorRgba8(255, 255, 255, alpha),
+    x: 8,
+    y: 8,
+    color: img.ColorRgba8(255, 255, 255, 255),
   );
+
+  final desiredW =
+      (target.width * scale.clamp(0.10, 0.70)).round().clamp(32, target.width);
+  final desiredH =
+      (desiredW * rawH / rawW).round().clamp(12, target.height);
+  final resized = img.copyResize(
+    stamp,
+    width: desiredW,
+    height: desiredH,
+    interpolation: img.Interpolation.linear,
+  );
+
+  final dstX = (target.width * normX - desiredW * 0.5)
+      .round()
+      .clamp(0, math.max(0, target.width - desiredW))
+      .toInt();
+  final dstY = (target.height * normY - desiredH * 0.5)
+      .round()
+      .clamp(0, math.max(0, target.height - desiredH))
+      .toInt();
+
+  final op = opacity.clamp(0.15, 1.0);
+  for (var y = 0; y < resized.height; y++) {
+    final ty = dstY + y;
+    if (ty < 0 || ty >= target.height) continue;
+    for (var x = 0; x < resized.width; x++) {
+      final tx = dstX + x;
+      if (tx < 0 || tx >= target.width) continue;
+      final sp = resized.getPixel(x, y);
+      final sa = (sp.aNormalized * op).clamp(0.0, 1.0);
+      if (sa <= 0.004) continue;
+      final dp = target.getPixel(tx, ty);
+      dp.rNormalized = dp.rNormalized * (1.0 - sa) + sp.rNormalized * sa;
+      dp.gNormalized = dp.gNormalized * (1.0 - sa) + sp.gNormalized * sa;
+      dp.bNormalized = dp.bNormalized * (1.0 - sa) + sp.bNormalized * sa;
+    }
+  }
 }
 
 (double, double, double) _applyPresetInWorker(

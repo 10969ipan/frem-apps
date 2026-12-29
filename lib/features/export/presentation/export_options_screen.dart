@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -133,10 +135,65 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                           color: scheme.surfaceContainerLowest,
                           borderRadius: BorderRadius.circular(FremRadius.md),
                         ),
-                        child: FremLiveEditedPreview(
-                          asset: photo,
-                          config: config,
-                          borderRadius: FremRadius.sm,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final wmW =
+                                (constraints.maxWidth * prefs.watermarkScale)
+                                    .clamp(24.0, constraints.maxWidth * 0.68);
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                FremLiveEditedPreview(
+                                  asset: photo,
+                                  config: config,
+                                  borderRadius: FremRadius.sm,
+                                ),
+                                if (prefs.watermarkEnabled)
+                                  IgnorePointer(
+                                    child: Align(
+                                      alignment: Alignment(
+                                        prefs.watermarkX * 2 - 1,
+                                        prefs.watermarkY * 2 - 1,
+                                      ),
+                                      child: Opacity(
+                                        opacity: prefs.watermarkOpacity
+                                            .clamp(0.15, 1.0),
+                                        child: (prefs.watermarkType ==
+                                                    WatermarkType.image &&
+                                                prefs.hasWatermarkImage)
+                                            ? Image.file(
+                                                File(prefs.watermarkImagePath!),
+                                                width: wmW,
+                                                fit: BoxFit.contain,
+                                              )
+                                            : SizedBox(
+                                                width: wmW,
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  child: Text(
+                                                    prefs.watermarkText,
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 18,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      shadows: [
+                                                        Shadow(
+                                                          color: Colors.black54,
+                                                          blurRadius: 4,
+                                                          offset: Offset(1, 1),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(height: FremSpacing.gutterSm),

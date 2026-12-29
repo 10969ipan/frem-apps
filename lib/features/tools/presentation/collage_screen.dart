@@ -271,40 +271,76 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
           );
       }
 
-      // Optional Studio Watermark from Settings
+      // Optional Studio Watermark (Image/Logo OR Text) at custom X/Y & Scale
       final prefs = ref.read(appPreferencesProvider);
-      if (prefs.watermarkEnabled && prefs.watermarkText.trim().isNotEmpty) {
-        final tp = TextPainter(
-          text: TextSpan(
-            text: prefs.watermarkText.trim(),
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: prefs.watermarkOpacity),
-              fontSize: outW * 0.026,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-              shadows: [
-                Shadow(
-                  color: Colors.black
-                      .withValues(alpha: prefs.watermarkOpacity * 0.6),
-                  blurRadius: 6,
-                  offset: const Offset(1.5, 1.5),
-                ),
-              ],
+      if (prefs.watermarkEnabled) {
+        if (prefs.watermarkType == WatermarkType.image &&
+            prefs.hasWatermarkImage) {
+          try {
+            final wmBytes = await File(prefs.watermarkImagePath!).readAsBytes();
+            final wmCodec =
+                await ui.instantiateImageCodec(wmBytes, targetWidth: 640);
+            final wmFrame = await wmCodec.getNextFrame();
+            final wmImg = wmFrame.image;
+            wmCodec.dispose();
+
+            final wmW = (outW * prefs.watermarkScale).clamp(32.0, outW * 0.75);
+            final wmH = wmW * (wmImg.height / math.max(1, wmImg.width));
+            final left =
+                (outW * prefs.watermarkX - wmW * 0.5).clamp(0.0, outW - wmW);
+            final top =
+                (outH * prefs.watermarkY - wmH * 0.5).clamp(0.0, outH - wmH);
+
+            canvas.drawImageRect(
+              wmImg,
+              Rect.fromLTWH(
+                0,
+                0,
+                wmImg.width.toDouble(),
+                wmImg.height.toDouble(),
+              ),
+              Rect.fromLTWH(left, top, wmW, wmH),
+              Paint()
+                ..color = Color.fromRGBO(
+                  255,
+                  255,
+                  255,
+                  prefs.watermarkOpacity.clamp(0.15, 1.0),
+                )
+                ..filterQuality = FilterQuality.high,
+            );
+            wmImg.dispose();
+          } catch (_) {}
+        } else if (prefs.watermarkText.trim().isNotEmpty) {
+          final fontSize = (outW * prefs.watermarkScale * 0.14).clamp(16.0, 96.0);
+          final tp = TextPainter(
+            text: TextSpan(
+              text: prefs.watermarkText.trim(),
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: prefs.watermarkOpacity),
+                fontSize: fontSize,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+                shadows: [
+                  Shadow(
+                    color: Colors.black
+                        .withValues(alpha: prefs.watermarkOpacity * 0.6),
+                    blurRadius: 6,
+                    offset: const Offset(1.5, 1.5),
+                  ),
+                ],
+              ),
             ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        final wmPad = outW * 0.032;
-        final offset = switch (prefs.watermarkPosition) {
-          WatermarkPosition.bottomLeft =>
-            Offset(wmPad, outH - tp.height - wmPad),
-          WatermarkPosition.bottomCenter =>
-            Offset((outW - tp.width) * 0.5, outH - tp.height - wmPad),
-          WatermarkPosition.topRight => Offset(outW - tp.width - wmPad, wmPad),
-          WatermarkPosition.bottomRight =>
-            Offset(outW - tp.width - wmPad, outH - tp.height - wmPad),
-        };
-        tp.paint(canvas, offset);
+            textDirection: TextDirection.ltr,
+          )..layout();
+          final left = (outW * prefs.watermarkX - tp.width * 0.5)
+              .clamp(8.0, math.max(8.0, outW - tp.width - 8.0))
+              .toDouble();
+          final top = (outH * prefs.watermarkY - tp.height * 0.5)
+              .clamp(8.0, math.max(8.0, outH - tp.height - 8.0))
+              .toDouble();
+          tp.paint(canvas, Offset(left, top));
+        }
       }
 
       final picture = recorder.endRecording();

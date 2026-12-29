@@ -51,9 +51,7 @@ class _ExportProgressScreenState extends ConsumerState<ExportProgressScreen> {
         config: config,
         options: options,
         saveAlbumName: prefs.saveAlbumName,
-        watermarkText: prefs.watermarkEnabled ? prefs.watermarkText : null,
-        watermarkPositionIndex: prefs.watermarkPosition.index,
-        watermarkOpacity: prefs.watermarkOpacity,
+        watermark: WatermarkExportSpec.fromPreferences(prefs),
         onProgress: (p, stage) {
           if (mounted) {
             setState(() {

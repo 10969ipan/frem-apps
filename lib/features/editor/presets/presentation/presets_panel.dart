@@ -6,9 +6,11 @@ import '../../../../core/engine/edit_history_controller.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/models/edit_config.dart';
 import '../../../../core/models/photo_asset.dart';
+import '../../../../core/models/preset_change_summary.dart';
 import '../../../../core/services/photo_library_provider.dart';
 import '../../../../core/widgets/frem_photo_thumb.dart';
 import '../../../../core/widgets/frem_slider.dart';
+import '../../../../core/widgets/preset_details_sheet.dart';
 
 /// 3D LUT Presets panel (`workspace_editor_utama`) with crash-free custom preset saving.
 class PresetsPanel extends ConsumerStatefulWidget {
@@ -36,6 +38,13 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
       if (_category == PresetCategory.all) return true;
       return p.category == _category;
     }).toList();
+
+    final activePreset = allPresets
+        .where((p) => p.id == config.preset.presetId)
+        .firstOrNull;
+    final activeChanges = activePreset != null
+        ? PresetChangeSummary.forPreset(activePreset)
+        : PresetChangeSummary.fromConfig(config);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -248,6 +257,61 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                 ),
         ),
         const SizedBox(height: FremSpacing.gutterXs),
+
+        // Live summary of what the selected preset changes + tap for full breakdown
+        InkWell(
+          borderRadius: BorderRadius.circular(FremRadius.base),
+          onTap: () {
+            if (activePreset != null) {
+              showStudioPresetDetails(context, activePreset);
+            } else {
+              showPresetDetailsSheet(
+                context: context,
+                title: 'Detail Perubahan Aktif',
+                changes: activeChanges,
+              );
+            }
+          },
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(FremRadius.base),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 13,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    PresetChangeSummary.compactSummary(activeChanges, maxItems: 3),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(fontSize: 10.5),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Detail',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontSize: 10.5,
+                        color: scheme.primary,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
 
         FremSlider(
           compact: true,

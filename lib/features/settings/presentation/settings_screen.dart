@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -14,6 +15,7 @@ import '../../../core/models/export_options.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/services/share_service.dart';
+import '../../../core/widgets/frem_photo_thumb.dart';
 import '../../../core/widgets/frem_slider.dart';
 
 enum _SettingsSegment {
@@ -94,7 +96,7 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Icons.branding_watermark_outlined,
                 title: 'Watermark & Komposisi',
                 subtitle:
-                    '${prefs.watermarkEnabled ? 'Watermark "${prefs.watermarkText}"' : 'Watermark mati'} · Grid ${_SettingsLabels.gridShort(prefs.defaultGridMode)}',
+                    '${prefs.watermarkEnabled ? (prefs.watermarkType == WatermarkType.image && prefs.hasWatermarkImage ? 'Watermark Logo/Foto' : 'Watermark "${prefs.watermarkText}"') : 'Watermark mati'} · Grid ${_SettingsLabels.gridShort(prefs.defaultGridMode)}',
                 onTap: () => openSegment(_SettingsSegment.watermarkAndGrid),
               ),
               const Divider(),
@@ -138,7 +140,7 @@ class SettingsScreen extends ConsumerWidget {
               _SegmentMenuRow(
                 icon: Icons.info_outline_rounded,
                 title: 'Tentang & Utilitas',
-                subtitle: 'Bagikan Frem · Reset pengaturan · Info mesin',
+                subtitle: 'Versi 1.0 · Tentang Frem · Bagikan & Reset',
                 onTap: () => openSegment(_SettingsSegment.aboutAndUtilities),
               ),
             ],
@@ -295,40 +297,214 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
     AppPreferencesState prefs,
     AppPreferencesController controller,
   ) {
+    final scheme = Theme.of(context).colorScheme;
     return [
       _GroupedCard(
         children: [
           _SwitchRow(
             label: 'Watermark / Tanda Air Otomatis',
             subtitle: prefs.watermarkEnabled
-                ? 'Aktif · "${prefs.watermarkText}" disematkan saat ekspor & kolase'
-                : 'Tambahkan teks tanda air otomatis pada hasil ekspor',
+                ? 'Aktif · disematkan otomatis saat ekspor & kolase'
+                : 'Tambahkan tanda air teks atau foto/logo pada hasil ekspor',
             value: prefs.watermarkEnabled,
             onChanged: controller.setWatermarkEnabled,
           ),
           if (prefs.watermarkEnabled) ...[
             const Divider(),
-            _NavRow(
-              label: 'Teks Watermark',
-              value: prefs.watermarkText,
-              highlightValue: true,
-              onTap: () => _editWatermarkText(context, prefs, controller),
+            // Type selector: Text vs Photo/Logo Design (any format)
+            Padding(
+              padding: const EdgeInsets.all(FremSpacing.gutterSm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Jenis Watermark',
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: FremSpacing.gutterXs),
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainer,
+                      borderRadius: BorderRadius.circular(FremRadius.full),
+                    ),
+                    child: Row(
+                      children: [
+                        _ModePill(
+                          icon: Icons.text_fields_rounded,
+                          label: 'Teks',
+                          selected: prefs.watermarkType == WatermarkType.text,
+                          onTap: () =>
+                              controller.setWatermarkType(WatermarkType.text),
+                        ),
+                        _ModePill(
+                          icon: Icons.image_outlined,
+                          label: 'Foto / Logo',
+                          selected: prefs.watermarkType == WatermarkType.image,
+                          onTap: () =>
+                              controller.setWatermarkType(WatermarkType.image),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
             const Divider(),
-            _NavRow(
-              label: 'Posisi Watermark',
-              value: _SettingsLabels.watermarkPos(prefs.watermarkPosition),
-              onTap: () => _pickWatermarkPosition(context, prefs, controller),
+            if (prefs.watermarkType == WatermarkType.text)
+              _NavRow(
+                label: 'Teks Watermark',
+                value: prefs.watermarkText,
+                highlightValue: true,
+                onTap: () => _editWatermarkText(context, prefs, controller),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.all(FremSpacing.gutterSm),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(FremRadius.md),
+                        border: Border.all(color: scheme.outlineVariant),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: prefs.hasWatermarkImage
+                          ? Image.file(
+                              File(prefs.watermarkImagePath!),
+                              fit: BoxFit.contain,
+                            )
+                          : Icon(
+                              Icons.add_photo_alternate_outlined,
+                              size: 22,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            prefs.hasWatermarkImage
+                                ? 'Desain / Logo Terpasang'
+                                : 'Belum Ada Foto / Logo',
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Mendukung PNG transparan, JPG, WebP, HEIC & format gambar lainnya',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () async {
+                        final picked = await ImagePicker()
+                            .pickImage(source: ImageSource.gallery);
+                        if (picked != null) {
+                          await controller.setWatermarkImageFile(picked.path);
+                        }
+                      },
+                      child: Text(prefs.hasWatermarkImage ? 'Ganti' : 'Pilih'),
+                    ),
+                  ],
+                ),
+              ),
+            const Divider(),
+
+            // Interactive Free-Drag Watermark Canvas
+            Padding(
+              padding: const EdgeInsets.all(FremSpacing.gutterSm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Posisi & Pratinjau (Geser Bebas)',
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      Text(
+                        'X ${(prefs.watermarkX * 100).round()}% · Y ${(prefs.watermarkY * 100).round()}%',
+                        style: FremTypography.mono(
+                          fontSize: 10.5,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  _WatermarkPositionCanvas(
+                    prefs: prefs,
+                    onMoved: (x, y) => controller.setWatermarkOffset(x, y),
+                  ),
+                  const SizedBox(height: 8),
+                  // Quick position snap pills
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _QuickPosChip(
+                        label: 'Kiri Atas',
+                        onTap: () => controller.setWatermarkOffset(0.18, 0.14),
+                      ),
+                      _QuickPosChip(
+                        label: 'Kanan Atas',
+                        onTap: () => controller.setWatermarkOffset(0.82, 0.14),
+                      ),
+                      _QuickPosChip(
+                        label: 'Tengah',
+                        onTap: () => controller.setWatermarkOffset(0.50, 0.50),
+                      ),
+                      _QuickPosChip(
+                        label: 'Kiri Bawah',
+                        onTap: () => controller.setWatermarkOffset(0.18, 0.88),
+                      ),
+                      _QuickPosChip(
+                        label: 'Kanan Bawah',
+                        onTap: () => controller.setWatermarkOffset(0.82, 0.88),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
             const Divider(),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+              child: FremSlider(
+                compact: true,
+                label: 'Ukuran Watermark',
+                valueText: '${(prefs.watermarkScale * 100).round()}%',
+                value: prefs.watermarkScale,
+                min: 0.08,
+                max: 0.60,
+                onChanged: controller.setWatermarkScale,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
               child: FremSlider(
                 compact: true,
                 label: 'Opasitas Watermark',
                 valueText: '${(prefs.watermarkOpacity * 100).round()}%',
                 value: prefs.watermarkOpacity,
-                min: 0.25,
+                min: 0.15,
                 max: 1.0,
                 onChanged: controller.setWatermarkOpacity,
               ),
@@ -625,6 +801,47 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
     return [
       _GroupedCard(
         children: [
+          Padding(
+            padding: const EdgeInsets.all(FremSpacing.gutterMd),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const FremLogo(height: 22),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(FremRadius.full),
+                        border: Border.all(color: scheme.outlineVariant),
+                      ),
+                      child: Text(
+                        'Versi 1.0',
+                        style: FremTypography.mono(
+                          fontSize: 11,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Frem adalah studio edit foto minimalis untuk Android dan iOS yang dirancang ringan untuk segala jenis smartphone. Dilengkapi penyesuaian cahaya, kurva warna RGB, HSL, crop berbagai ukuran, hapus & ganti latar belakang, kolase foto, serta preset kustom non-destruktif.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        height: 1.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(),
           _NavRow(
             label: 'Bagikan Aplikasi Frem',
             subtitle:
@@ -652,26 +869,6 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
                 );
               }
             },
-          ),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.all(FremSpacing.gutterSm),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Frem Studio Engine',
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-                Text(
-                  'v1.0 · GPU Shader + C++17',
-                  style: FremTypography.mono(
-                    fontSize: 11,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -843,37 +1040,6 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
       ),
     );
     if (text != null) controller.setWatermarkText(text);
-  }
-
-  Future<void> _pickWatermarkPosition(
-    BuildContext context,
-    AppPreferencesState prefs,
-    AppPreferencesController controller,
-  ) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final pos in WatermarkPosition.values)
-              ListTile(
-                title: Text(_SettingsLabels.watermarkPos(pos)),
-                trailing: prefs.watermarkPosition == pos
-                    ? Icon(
-                        Icons.check_rounded,
-                        color: Theme.of(context).colorScheme.primary,
-                      )
-                    : null,
-                onTap: () {
-                  controller.setWatermarkPosition(pos);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _pickGridMode(
@@ -1077,13 +1243,6 @@ abstract final class _SettingsLabels {
         ExportColorSpace.srgb => 'sRGB',
       };
 
-  static String watermarkPos(WatermarkPosition pos) => switch (pos) {
-        WatermarkPosition.bottomRight => 'Kanan Bawah',
-        WatermarkPosition.bottomLeft => 'Kiri Bawah',
-        WatermarkPosition.bottomCenter => 'Tengah Bawah',
-        WatermarkPosition.topRight => 'Kanan Atas',
-      };
-
   static String gridShort(EditorGridMode mode) => switch (mode) {
         EditorGridMode.off => 'Mati',
         EditorGridMode.ruleOfThirds => '3×3',
@@ -1097,6 +1256,169 @@ abstract final class _SettingsLabels {
         EditorGridMode.goldenRatio => 'Golden Ratio',
         EditorGridMode.diagonal => 'Diagonal',
       };
+}
+
+class _WatermarkPositionCanvas extends StatelessWidget {
+  const _WatermarkPositionCanvas({
+    required this.prefs,
+    required this.onMoved,
+  });
+
+  final AppPreferencesState prefs;
+  final void Function(double x, double y) onMoved;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AspectRatio(
+      aspectRatio: 4 / 3,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final h = constraints.maxHeight;
+          final wmW = (w * prefs.watermarkScale).clamp(28.0, w * 0.75);
+
+          void handlePos(Offset local) {
+            if (w <= 0 || h <= 0) return;
+            onMoved(
+              (local.dx / w).clamp(0.06, 0.94),
+              (local.dy / h).clamp(0.06, 0.94),
+            );
+          }
+
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (d) => handlePos(d.localPosition),
+            onPanStart: (d) => handlePos(d.localPosition),
+            onPanUpdate: (d) => handlePos(d.localPosition),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(FremRadius.md),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF1F2430), Color(0xFF0E1016)],
+                  ),
+                  border: Border.all(color: scheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(FremRadius.md),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Subtle rule-of-thirds guide
+                    CustomPaint(painter: _MiniGuidePainter()),
+                    // Draggable watermark preview centered at (watermarkX, watermarkY)
+                    Align(
+                      alignment: Alignment(
+                        prefs.watermarkX * 2 - 1,
+                        prefs.watermarkY * 2 - 1,
+                      ),
+                      child: Opacity(
+                        opacity: prefs.watermarkOpacity.clamp(0.15, 1.0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: scheme.primary.withValues(alpha: 0.75),
+                              width: 1,
+                            ),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: (prefs.watermarkType == WatermarkType.image &&
+                                  prefs.hasWatermarkImage)
+                              ? Image.file(
+                                  File(prefs.watermarkImagePath!),
+                                  width: wmW,
+                                  fit: BoxFit.contain,
+                                )
+                              : SizedBox(
+                                  width: wmW,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      prefs.watermarkText,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w600,
+                                        shadows: [
+                                          Shadow(
+                                            color: Colors.black54,
+                                            blurRadius: 4,
+                                            offset: Offset(1, 1),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _MiniGuidePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = Colors.white.withValues(alpha: 0.12)
+      ..strokeWidth = 0.8;
+    for (var i = 1; i <= 2; i++) {
+      canvas.drawLine(
+        Offset(size.width * i / 3, 0),
+        Offset(size.width * i / 3, size.height),
+        p,
+      );
+      canvas.drawLine(
+        Offset(0, size.height * i / 3),
+        Offset(size.width, size.height * i / 3),
+        p,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MiniGuidePainter oldDelegate) => false;
+}
+
+class _QuickPosChip extends StatelessWidget {
+  const _QuickPosChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(FremRadius.full),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10.5),
+        ),
+      ),
+    );
+  }
 }
 
 class _SegmentMenuRow extends StatelessWidget {

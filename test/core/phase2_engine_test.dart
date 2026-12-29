@@ -11,6 +11,7 @@ import 'package:frem/core/engine/icc_exif_writer.dart';
 import 'package:frem/core/models/edit_config.dart';
 import 'package:frem/core/models/export_options.dart';
 import 'package:frem/core/models/photo_asset.dart';
+import 'package:frem/core/models/preset_change_summary.dart';
 import 'package:frem/core/services/app_preferences_provider.dart';
 import 'package:frem/core/services/photo_library_provider.dart';
 import 'package:frem/core/services/share_service.dart';
@@ -317,6 +318,76 @@ void main() {
       expect(container.read(photoLibraryProvider).photos, isEmpty);
       // Original RAW file MUST still exist on disk untouched!
       expect(await rawFile.exists(), isTrue);
+    });
+
+    test('PresetChangeSummary extracts custom and built-in parameter changes', () {
+      const customCfg = EditConfig(
+        light: LightAdjustment(exposureEv: 0.45, contrast: 18, shadows: 22),
+        color: ColorAdjustment(temperatureK: 6200, saturation: 14),
+        retouch: RetouchAdjustment(skinSmooth: 0.35),
+        preset: PresetAdjustment(
+          presetId: 'kodak_gold',
+          intensity: 0.85,
+          shaderIndex: 5,
+        ),
+      );
+      final items = PresetChangeSummary.fromConfig(customCfg);
+      final labels = items.map((e) => e.label).toList();
+      expect(labels, containsAll(['Eksposur', 'Kontras', 'Bayangan', 'Temperatur', 'Saturasi', 'Haluskan Kulit']));
+      expect(PresetChangeSummary.compactSummary(items), contains('+0.45 EV'));
+
+      final builtInItems = PresetChangeSummary.builtInChangesFor('teal_orange');
+      expect(builtInItems.length, greaterThanOrEqualTo(3));
+    });
+
+    test('FremExportPipeline composites PNG image watermark at custom X/Y and scale', () async {
+      final tmpDir = await Directory.systemTemp.createTemp('frem_wm_img_');
+      addTearDown(() => tmpDir.delete(recursive: true));
+
+      final base = img.Image(width: 120, height: 120);
+      img.fill(base, color: img.ColorRgb8(20, 20, 20));
+      final baseFile = File('${tmpDir.path}${Platform.pathSeparator}base.jpg');
+      await baseFile.writeAsBytes(img.encodeJpg(base, quality: 95));
+
+      final logo = img.Image(width: 32, height: 32, numChannels: 4);
+      img.fill(logo, color: img.ColorRgba8(255, 255, 255, 255));
+      final logoFile = File('${tmpDir.path}${Platform.pathSeparator}logo.png');
+      await logoFile.writeAsBytes(img.encodePng(logo));
+
+      final asset = PhotoAsset(
+        id: 'wm-test',
+        title: 'base',
+        fileName: 'base.jpg',
+        filePath: baseFile.path,
+        updatedAt: DateTime.now(),
+        isAsset: false,
+        width: 120,
+        height: 120,
+      );
+      final result = await FremExportPipeline().export(
+        asset: asset,
+        config: const EditConfig(
+          preset: PresetAdjustment(presetId: 'natural', intensity: 1.0),
+        ),
+        options: const ExportOptions(format: ExportFormat.pngTransparent),
+        saveToGallery: false,
+        watermark: WatermarkExportSpec(
+          imagePath: logoFile.path,
+          x: 0.50,
+          y: 0.50,
+          scale: 0.30,
+          opacity: 1.0,
+        ),
+        onProgress: (_, _) {},
+      );
+      expect(result.width, 120);
+      expect(result.height, 120);
+      final outBytes = await File(result.outputPath).readAsBytes();
+      final decodedOut = img.decodePng(outBytes)!;
+      // Center pixel (60, 60) should now be bright white from logo watermark!
+      expect(decodedOut.getPixel(60, 60).r, greaterThan(200));
+      // Corner pixel (2, 2) should remain dark!
+      expect(decodedOut.getPixel(2, 2).r, lessThan(40));
     });
   });
 }

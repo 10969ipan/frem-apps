@@ -7,11 +7,13 @@ import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/models/edit_config.dart';
+import '../../../core/models/preset_change_summary.dart';
 import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/widgets/copied_preset_banner.dart';
 import '../../../core/widgets/device_asset_thumb.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
+import '../../../core/widgets/preset_details_sheet.dart';
 
 /// Edit tab hub (`edit_frem`) — displays ONLY recently-used presets and copies
 /// presets silently with a slim top banner (`Preset tersalin: ...`), never
@@ -317,43 +319,102 @@ class EditHubScreen extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Expanded(
-                                child: GestureDetector(
-                                  onTap: () {
-                                    if (latest != null) {
-                                      ref
-                                          .read(photoLibraryProvider.notifier)
-                                          .savePhotoConfig(
-                                            latest.id,
-                                            recent.config.copyWith(
-                                              crop: library
-                                                  .configFor(latest.id)
-                                                  .crop,
-                                            ),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    GestureDetector(
+                                      onTap: () {
+                                        if (latest != null) {
+                                          ref
+                                              .read(photoLibraryProvider.notifier)
+                                              .savePhotoConfig(
+                                                latest.id,
+                                                recent.config.copyWith(
+                                                  crop: library
+                                                      .configFor(latest.id)
+                                                      .crop,
+                                                ),
+                                              );
+                                          context.push('/editor/${latest.id}');
+                                        } else {
+                                          _copyPresetOnly(
+                                            context,
+                                            ref,
+                                            recent.config,
+                                            recent.name,
                                           );
-                                      context.push('/editor/${latest.id}');
-                                    } else {
-                                      _copyPresetOnly(
-                                        context,
-                                        ref,
-                                        recent.config,
-                                        recent.name,
-                                      );
-                                    }
-                                  },
-                                  child: latest != null
-                                      ? FremPhotoThumb(
-                                          asset: latest,
-                                          cacheWidth: 220,
-                                          config: recent.config,
-                                        )
-                                      : Container(
-                                          color: scheme.surfaceContainer,
-                                          alignment: Alignment.center,
-                                          child: Icon(
-                                            Icons.style_outlined,
-                                            color: scheme.primary,
+                                        }
+                                      },
+                                      child: latest != null
+                                          ? FremPhotoThumb(
+                                              asset: latest,
+                                              cacheWidth: 220,
+                                              config: recent.config,
+                                            )
+                                          : Container(
+                                              color: scheme.surfaceContainer,
+                                              alignment: Alignment.center,
+                                              child: Icon(
+                                                Icons.style_outlined,
+                                                color: scheme.primary,
+                                              ),
+                                            ),
+                                    ),
+                                    Positioned(
+                                      top: 4,
+                                      right: 4,
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          final matchedPreset = library.allPresets
+                                              .where(
+                                                  (p) => p.id == recent.presetId)
+                                              .firstOrNull;
+                                          final changes =
+                                              matchedPreset != null &&
+                                                      matchedPreset.customConfig ==
+                                                          null
+                                                  ? [
+                                                      ...PresetChangeSummary
+                                                          .builtInChangesFor(
+                                                        matchedPreset.id,
+                                                      ),
+                                                      ...PresetChangeSummary
+                                                          .fromConfig(
+                                                        recent.config,
+                                                      ).where((c) =>
+                                                          c.category != 'Filter' &&
+                                                          c.category != 'Umum'),
+                                                    ]
+                                                  : PresetChangeSummary.fromConfig(
+                                                      recent.config,
+                                                    );
+                                          showPresetDetailsSheet(
+                                            context: context,
+                                            title:
+                                                'Detail Preset · ${recent.name}',
+                                            subtitle:
+                                                'Terakhir digunakan ${_formatDate(recent.usedAt)}',
+                                            changes: changes,
+                                          );
+                                        },
+                                        child: Container(
+                                          width: 22,
+                                          height: 22,
+                                          decoration: BoxDecoration(
+                                            color: Colors.black
+                                                .withValues(alpha: 0.65),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.info_outline_rounded,
+                                            size: 13,
+                                            color: Colors.white,
                                           ),
                                         ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               Padding(

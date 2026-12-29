@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/models/edit_config.dart';
+import '../../../core/models/preset_change_summary.dart';
 import '../../../core/services/photo_library_provider.dart';
+import '../../../core/widgets/preset_details_sheet.dart';
 
 /// Preset Manager screen (`/tools/presets`) — manage Custom Presets (rename,
 /// delete, apply) and inspect Built-in Studio Presets.
@@ -169,6 +171,12 @@ class PresetManagerScreen extends ConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
+                            tooltip: 'Detail Perubahan',
+                            icon: const Icon(Icons.info_outline_rounded, size: 18),
+                            onPressed: () =>
+                                showStudioPresetDetails(context, custom[i]),
+                          ),
+                          IconButton(
                             tooltip: 'Ubah Nama',
                             icon: const Icon(Icons.edit_outlined, size: 18),
                             onPressed: () async {
@@ -277,13 +285,28 @@ class PresetManagerScreen extends ConsumerWidget {
                     leading: const Icon(Icons.auto_awesome_outlined, size: 19),
                     title: Text(builtIn[i].name),
                     subtitle: Text(
-                      builtIn[i].category.name.toUpperCase(),
-                      style: FremTypography.mono(
-                        fontSize: 11,
-                        color: scheme.onSurfaceVariant,
+                      PresetChangeSummary.compactSummary(
+                        PresetChangeSummary.forPreset(builtIn[i]),
+                        maxItems: 2,
                       ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontSize: 11,
+                          ),
                     ),
-                    trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Detail Perubahan',
+                          icon: const Icon(Icons.info_outline_rounded, size: 18),
+                          onPressed: () =>
+                              showStudioPresetDetails(context, builtIn[i]),
+                        ),
+                        const Icon(Icons.chevron_right_rounded, size: 18),
+                      ],
+                    ),
                     onTap: () => _applyPresetToPhoto(context, ref, builtIn[i]),
                   ),
                 ],
@@ -296,11 +319,8 @@ class PresetManagerScreen extends ConsumerWidget {
   }
 
   String _describePreset(StudioPreset preset) {
-    final cfg = preset.customConfig;
-    if (cfg == null) return 'Preset Studio';
-    return 'EV ${cfg.light.exposureEv.toStringAsFixed(2)} · '
-        'K ${cfg.color.temperatureK}K · '
-        'Int ${(cfg.preset.intensity * 100).round()}%';
+    final items = PresetChangeSummary.forPreset(preset);
+    return PresetChangeSummary.compactSummary(items, maxItems: 3);
   }
 
   Future<void> _applyPresetToPhoto(
