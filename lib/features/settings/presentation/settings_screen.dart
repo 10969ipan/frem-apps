@@ -2,75 +2,498 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/frem_tokens.dart';
+import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/models/export_options.dart';
 import '../../../core/services/app_preferences_provider.dart';
 
+/// Studio Settings screen (`pengaturan_frem` & `pengaturan_mode_terang`).
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
+
+  static const _languageChips = [
+    (code: 'id', label: 'Indonesia'),
+    (code: 'en', label: 'English'),
+    (code: 'ja', label: '日本語'),
+    (code: 'zh', label: '中文'),
+    (code: 'ko', label: '한국어'),
+  ];
+
+  String _formatLabel(ExportFormat f) => switch (f) {
+        ExportFormat.pngTransparent => 'PNG Transparan',
+        ExportFormat.jpeg => 'JPEG',
+        ExportFormat.dngRaw => 'DNG RAW',
+        ExportFormat.webp => 'WebP',
+      };
+
+  String _colorSpaceLabel(ExportColorSpace cs) => switch (cs) {
+        ExportColorSpace.displayP3 => 'Display P3',
+        ExportColorSpace.srgb => 'sRGB',
+      };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final prefs = ref.watch(appPreferencesProvider);
     final controller = ref.read(appPreferencesProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settingsTitle)),
-      body: ListView(
-        padding: const EdgeInsets.all(FremSpacing.pageMargin),
-        children: [
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: const Text('Simpan Salinan RAW (DNG)'),
-                  value: prefs.saveRawCopy,
-                  onChanged: controller.setSaveRawCopy,
+      appBar: AppBar(
+        titleSpacing: FremSpacing.pageMargin,
+        title: Text(
+          l10n.settingsTitle,
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: FremSpacing.pageMargin),
+            child: Center(
+              child: Text(
+                'iOS & Android',
+                style: FremTypography.mono(
+                  fontSize: 11,
+                  color: scheme.onSurfaceVariant,
                 ),
-                const Divider(),
-                SwitchListTile(
-                  title: const Text('Deteksi Subjek Otomatis'),
-                  value: prefs.autoDetectSubject,
-                  onChanged: controller.setAutoDetectSubject,
-                ),
-                const Divider(),
-                SwitchListTile(
-                  title: const Text('Simpan Riwayat Edit Otomatis'),
-                  value: prefs.autoSaveEditHistory,
-                  onChanged: controller.setAutoSaveEditHistory,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: FremSpacing.gutterMd),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(FremSpacing.gutterSm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Mode Tampilan',
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                  const SizedBox(height: FremSpacing.gutterXs),
-                  SegmentedButton<ThemeMode>(
-                    segments: const [
-                      ButtonSegment(value: ThemeMode.dark, label: Text('Gelap')),
-                      ButtonSegment(
-                          value: ThemeMode.light, label: Text('Terang')),
-                      ButtonSegment(
-                          value: ThemeMode.system, label: Text('Sistem')),
-                    ],
-                    selected: {prefs.themeMode},
-                    onSelectionChanged: (modes) =>
-                        controller.setThemeMode(modes.first),
-                  ),
-                ],
               ),
             ),
           ),
         ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(FremSpacing.pageMargin),
+        children: [
+          // Section 1: Ekspor & Warna
+          _SectionLabel(l10n.exportAndColor),
+          const SizedBox(height: FremSpacing.gutterXs),
+          _GroupedCard(
+            children: [
+              _NavRow(
+                label: l10n.defaultExportFormat,
+                value: _formatLabel(prefs.defaultExportFormat),
+                highlightValue: true,
+                onTap: () => _pickDefaultFormat(context, prefs, controller),
+              ),
+              const Divider(),
+              _NavRow(
+                label: l10n.colorSpaceLabel,
+                value: _colorSpaceLabel(prefs.defaultColorSpace),
+                onTap: () => controller.setDefaultColorSpace(
+                  prefs.defaultColorSpace == ExportColorSpace.displayP3
+                      ? ExportColorSpace.srgb
+                      : ExportColorSpace.displayP3,
+                ),
+              ),
+              const Divider(),
+              _SwitchRow(
+                label: l10n.saveRawCopy,
+                value: prefs.saveRawCopy,
+                onChanged: controller.setSaveRawCopy,
+              ),
+            ],
+          ),
+
+          const SizedBox(height: FremSpacing.gutterLg),
+
+          // Section 2: AI & Otomatisasi
+          _SectionLabel(l10n.aiAndAutomation),
+          const SizedBox(height: FremSpacing.gutterXs),
+          _GroupedCard(
+            children: [
+              _SwitchRow(
+                label: l10n.autoDetectSubject,
+                value: prefs.autoDetectSubject,
+                onChanged: controller.setAutoDetectSubject,
+              ),
+              const Divider(),
+              _SwitchRow(
+                label: l10n.autoSaveHistory,
+                value: prefs.autoSaveEditHistory,
+                onChanged: controller.setAutoSaveEditHistory,
+              ),
+            ],
+          ),
+
+          const SizedBox(height: FremSpacing.gutterLg),
+
+          // Section 3: Tampilan & Penyimpanan
+          _SectionLabel(l10n.appearanceAndStorage),
+          const SizedBox(height: FremSpacing.gutterXs),
+          _GroupedCard(
+            children: [
+              // Theme Mode selector
+              Padding(
+                padding: const EdgeInsets.all(FremSpacing.gutterSm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          l10n.displayMode,
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        Text(
+                          switch (prefs.themeMode) {
+                            ThemeMode.dark => l10n.darkLabel,
+                            ThemeMode.light => l10n.lightLabel,
+                            ThemeMode.system => l10n.systemLabel,
+                          },
+                          style: FremTypography.mono(
+                            fontSize: 11,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: FremSpacing.gutterXs),
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(FremRadius.full),
+                      ),
+                      child: Row(
+                        children: [
+                          _ModePill(
+                            icon: Icons.dark_mode_outlined,
+                            label: l10n.darkLabel,
+                            selected: prefs.themeMode == ThemeMode.dark,
+                            onTap: () => controller.setThemeMode(ThemeMode.dark),
+                          ),
+                          _ModePill(
+                            icon: Icons.light_mode_outlined,
+                            label: l10n.lightLabel,
+                            selected: prefs.themeMode == ThemeMode.light,
+                            onTap: () =>
+                                controller.setThemeMode(ThemeMode.light),
+                          ),
+                          _ModePill(
+                            icon: Icons.contrast_rounded,
+                            label: l10n.systemLabel,
+                            selected: prefs.themeMode == ThemeMode.system,
+                            onTap: () =>
+                                controller.setThemeMode(ThemeMode.system),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(),
+
+              // Language selector
+              Padding(
+                padding: const EdgeInsets.all(FremSpacing.gutterSm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          l10n.languageLabel,
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        Text(
+                          _languageChips
+                              .firstWhere(
+                                (c) => c.code == prefs.locale.languageCode,
+                                orElse: () => _languageChips.first,
+                              )
+                              .label,
+                          style: FremTypography.mono(
+                            fontSize: 11,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: FremSpacing.gutterXs),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final item in _languageChips)
+                          GestureDetector(
+                            onTap: () =>
+                                controller.setLocale(Locale(item.code)),
+                            child: AnimatedContainer(
+                              duration: FremMotion.stateChange,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: prefs.locale.languageCode == item.code
+                                    ? scheme.primaryContainer
+                                    : scheme.surfaceContainer,
+                                borderRadius:
+                                    BorderRadius.circular(FremRadius.full),
+                                border: Border.all(
+                                  color: prefs.locale.languageCode == item.code
+                                      ? scheme.primaryContainer
+                                      : scheme.outlineVariant,
+                                ),
+                              ),
+                              child: Text(
+                                item.label,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      color:
+                                          prefs.locale.languageCode == item.code
+                                              ? scheme.onPrimaryContainer
+                                              : scheme.onSurfaceVariant,
+                                    ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(),
+
+              // Preview Cache row
+              Padding(
+                padding: const EdgeInsets.all(FremSpacing.gutterSm),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.previewCache,
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${prefs.formattedCacheSize} terpakai',
+                            style: FremTypography.mono(
+                              fontSize: 11,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(FremRadius.full),
+                        ),
+                      ),
+                      onPressed: controller.clearPreviewCache,
+                      child: Text(l10n.clearLabel),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickDefaultFormat(
+    BuildContext context,
+    AppPreferencesState prefs,
+    AppPreferencesController controller,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final fmt in ExportFormat.values)
+              ListTile(
+                title: Text(_formatLabel(fmt)),
+                trailing: prefs.defaultExportFormat == fmt
+                    ? Icon(
+                        Icons.check_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                      )
+                    : null,
+                onTap: () {
+                  controller.setDefaultExportFormat(fmt);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+      ),
+    );
+  }
+}
+
+class _GroupedCard extends StatelessWidget {
+  const _GroupedCard({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(FremRadius.lg),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: children),
+    );
+  }
+}
+
+class _NavRow extends StatelessWidget {
+  const _NavRow({
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.highlightValue = false,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+  final bool highlightValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: FremSpacing.gutterSm,
+          vertical: FremSpacing.gutterSm,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label, style: Theme.of(context).textTheme.labelMedium),
+            ),
+            Text(
+              value,
+              style: FremTypography.mono(
+                fontSize: 12,
+                color: highlightValue ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: FremSpacing.gutterSm,
+        vertical: 4,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label, style: Theme.of(context).textTheme.labelMedium),
+          ),
+          Switch(value: value, onChanged: onChanged),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModePill extends StatelessWidget {
+  const _ModePill({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fg = selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: FremMotion.stateChange,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? scheme.primaryContainer : Colors.transparent,
+            borderRadius: BorderRadius.circular(FremRadius.full),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15, color: fg),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: fg,
+                    ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

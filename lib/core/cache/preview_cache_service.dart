@@ -1,16 +1,47 @@
-/// Manages bounded Disk LRU Cache for DNG half-size proxies and gallery thumbnails.
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+/// Manages bounded Disk LRU Cache for preview proxies and temporary exports.
 ///
-/// Default cap is 150 MB to stay friendly on entry-level devices with limited storage.
+/// Default cap is 150 MB to stay friendly on entry-level devices.
 class PreviewCacheService {
   PreviewCacheService({this.maxCacheBytes = 150 * 1024 * 1024});
 
   final int maxCacheBytes;
-  int _usedBytes = 0;
 
-  Future<int> getUsedCacheBytes() async => _usedBytes;
+  Future<Directory?> _cacheDir() async {
+    try {
+      final base = await getTemporaryDirectory();
+      return Directory('${base.path}${Platform.pathSeparator}frem_cache');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<int> getUsedCacheBytes() async {
+    final dir = await _cacheDir();
+    if (dir == null || !await dir.exists()) return 0;
+    var total = 0;
+    try {
+      await for (final entity in dir.list(recursive: true, followLinks: false)) {
+        if (entity is File) {
+          total += await entity.length();
+        }
+      }
+    } catch (_) {
+      return total;
+    }
+    return total;
+  }
 
   Future<void> clearCache() async {
-    _usedBytes = 0;
-    // TODO(Phase 1): Delete files in temporary preview cache directory.
+    final dir = await _cacheDir();
+    if (dir == null || !await dir.exists()) return;
+    try {
+      await dir.delete(recursive: true);
+    } catch (_) {
+      // Ignore locked temporary files
+    }
   }
 }

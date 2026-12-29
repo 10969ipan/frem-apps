@@ -271,6 +271,432 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Lihat Semua'**
   String get viewAll;
+
+  /// No description provided for @tapToEdit.
+  ///
+  /// In id, this message translates to:
+  /// **'Ketuk untuk Edit'**
+  String get tapToEdit;
+
+  /// No description provided for @recommendedPresets.
+  ///
+  /// In id, this message translates to:
+  /// **'Rekomendasi Preset Terakhir'**
+  String get recommendedPresets;
+
+  /// No description provided for @beforeLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Sebelum'**
+  String get beforeLabel;
+
+  /// No description provided for @afterLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesudah'**
+  String get afterLabel;
+
+  /// No description provided for @sliderMode.
+  ///
+  /// In id, this message translates to:
+  /// **'Slider'**
+  String get sliderMode;
+
+  /// No description provided for @rgbCurveMode.
+  ///
+  /// In id, this message translates to:
+  /// **'Kurva RGB'**
+  String get rgbCurveMode;
+
+  /// No description provided for @autoLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Auto'**
+  String get autoLabel;
+
+  /// No description provided for @resetLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Reset'**
+  String get resetLabel;
+
+  /// No description provided for @exposureLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Eksposur'**
+  String get exposureLabel;
+
+  /// No description provided for @contrastLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Kontras'**
+  String get contrastLabel;
+
+  /// No description provided for @highlightsLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Highlight'**
+  String get highlightsLabel;
+
+  /// No description provided for @shadowsLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Bayangan'**
+  String get shadowsLabel;
+
+  /// No description provided for @colorGradingHsl.
+  ///
+  /// In id, this message translates to:
+  /// **'Color Grading & HSL'**
+  String get colorGradingHsl;
+
+  /// No description provided for @temperatureLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Temperatur'**
+  String get temperatureLabel;
+
+  /// No description provided for @saturationVibrance.
+  ///
+  /// In id, this message translates to:
+  /// **'Saturasi / Vibrance'**
+  String get saturationVibrance;
+
+  /// No description provided for @selectiveMaskingTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Layer Masking Selektif'**
+  String get selectiveMaskingTitle;
+
+  /// No description provided for @addMask.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah Mask'**
+  String get addMask;
+
+  /// No description provided for @skyAiDetect.
+  ///
+  /// In id, this message translates to:
+  /// **'Langit · AI Deteksi'**
+  String get skyAiDetect;
+
+  /// No description provided for @linearGradientBottom.
+  ///
+  /// In id, this message translates to:
+  /// **'Gradien Linear Bawah'**
+  String get linearGradientBottom;
+
+  /// No description provided for @autoBgRemovalAi.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus Latar Otomatis · AI'**
+  String get autoBgRemovalAi;
+
+  /// No description provided for @readyLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Siap'**
+  String get readyLabel;
+
+  /// No description provided for @bgTransparent.
+  ///
+  /// In id, this message translates to:
+  /// **'Transparan'**
+  String get bgTransparent;
+
+  /// No description provided for @bgBlack.
+  ///
+  /// In id, this message translates to:
+  /// **'Hitam'**
+  String get bgBlack;
+
+  /// No description provided for @bgWhite.
+  ///
+  /// In id, this message translates to:
+  /// **'Putih'**
+  String get bgWhite;
+
+  /// No description provided for @bgBlur.
+  ///
+  /// In id, this message translates to:
+  /// **'Blur'**
+  String get bgBlur;
+
+  /// No description provided for @refineEdge.
+  ///
+  /// In id, this message translates to:
+  /// **'Perhalus Tepi'**
+  String get refineEdge;
+
+  /// No description provided for @restoreArea.
+  ///
+  /// In id, this message translates to:
+  /// **'Pulihkan Area'**
+  String get restoreArea;
+
+  /// No description provided for @edgeSmoothness.
+  ///
+  /// In id, this message translates to:
+  /// **'Kehalusan Tepi'**
+  String get edgeSmoothness;
+
+  /// No description provided for @geometryAndLens.
+  ///
+  /// In id, this message translates to:
+  /// **'Geometri & Lensa'**
+  String get geometryAndLens;
+
+  /// No description provided for @autoCenterRotate.
+  ///
+  /// In id, this message translates to:
+  /// **'Auto Center Rotasi'**
+  String get autoCenterRotate;
+
+  /// No description provided for @horizonRotation.
+  ///
+  /// In id, this message translates to:
+  /// **'Rotasi Horizon'**
+  String get horizonRotation;
+
+  /// No description provided for @straightLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Lurus'**
+  String get straightLabel;
+
+  /// No description provided for @lensDistortionFix.
+  ///
+  /// In id, this message translates to:
+  /// **'Koreksi Distorsi Lensa'**
+  String get lensDistortionFix;
+
+  /// No description provided for @chromaticAberrationFix.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus Aberasi Kromatik'**
+  String get chromaticAberrationFix;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua'**
+  String get filterAll;
+
+  /// No description provided for @filterFilm.
+  ///
+  /// In id, this message translates to:
+  /// **'Film'**
+  String get filterFilm;
+
+  /// No description provided for @filterMono.
+  ///
+  /// In id, this message translates to:
+  /// **'Mono'**
+  String get filterMono;
+
+  /// No description provided for @filterCustom.
+  ///
+  /// In id, this message translates to:
+  /// **'Kustom'**
+  String get filterCustom;
+
+  /// No description provided for @savePreset.
+  ///
+  /// In id, this message translates to:
+  /// **'Simpan'**
+  String get savePreset;
+
+  /// No description provided for @filterIntensity.
+  ///
+  /// In id, this message translates to:
+  /// **'Intensitas Filter'**
+  String get filterIntensity;
+
+  /// No description provided for @readyToExport.
+  ///
+  /// In id, this message translates to:
+  /// **'Siap Ekspor'**
+  String get readyToExport;
+
+  /// No description provided for @savedEdits.
+  ///
+  /// In id, this message translates to:
+  /// **'Hasil Edit Tersimpan'**
+  String get savedEdits;
+
+  /// No description provided for @selectAll.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih Semua'**
+  String get selectAll;
+
+  /// No description provided for @rawAdaptationTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Adaptasi Warna RAW Otomatis'**
+  String get rawAdaptationTitle;
+
+  /// No description provided for @rawAdaptationSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Samakan tone meski profil RAW berbeda'**
+  String get rawAdaptationSubtitle;
+
+  /// No description provided for @pasteAll.
+  ///
+  /// In id, this message translates to:
+  /// **'Tempel Semua'**
+  String get pasteAll;
+
+  /// No description provided for @removeBackground.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus Latar'**
+  String get removeBackground;
+
+  /// No description provided for @fileFormat.
+  ///
+  /// In id, this message translates to:
+  /// **'Format File'**
+  String get fileFormat;
+
+  /// No description provided for @resolutionLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Resolusi'**
+  String get resolutionLabel;
+
+  /// No description provided for @originalLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Asli'**
+  String get originalLabel;
+
+  /// No description provided for @compressionQuality.
+  ///
+  /// In id, this message translates to:
+  /// **'Kualitas Kompresi'**
+  String get compressionQuality;
+
+  /// No description provided for @keepTransparency.
+  ///
+  /// In id, this message translates to:
+  /// **'Pertahankan Transparansi Latar'**
+  String get keepTransparency;
+
+  /// No description provided for @includeExif.
+  ///
+  /// In id, this message translates to:
+  /// **'Sertakan Metadata EXIF'**
+  String get includeExif;
+
+  /// No description provided for @displayP3Profile.
+  ///
+  /// In id, this message translates to:
+  /// **'Profil Warna Display P3'**
+  String get displayP3Profile;
+
+  /// No description provided for @viewInGallery.
+  ///
+  /// In id, this message translates to:
+  /// **'Lihat di Galeri'**
+  String get viewInGallery;
+
+  /// No description provided for @renderingDisplayP3.
+  ///
+  /// In id, this message translates to:
+  /// **'Merender warna Display P3...'**
+  String get renderingDisplayP3;
+
+  /// No description provided for @exportAndColor.
+  ///
+  /// In id, this message translates to:
+  /// **'Ekspor & Warna'**
+  String get exportAndColor;
+
+  /// No description provided for @defaultExportFormat.
+  ///
+  /// In id, this message translates to:
+  /// **'Format Ekspor Default'**
+  String get defaultExportFormat;
+
+  /// No description provided for @colorSpaceLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Ruang Warna'**
+  String get colorSpaceLabel;
+
+  /// No description provided for @saveRawCopy.
+  ///
+  /// In id, this message translates to:
+  /// **'Simpan Salinan RAW (DNG)'**
+  String get saveRawCopy;
+
+  /// No description provided for @aiAndAutomation.
+  ///
+  /// In id, this message translates to:
+  /// **'AI & Otomatisasi'**
+  String get aiAndAutomation;
+
+  /// No description provided for @autoDetectSubject.
+  ///
+  /// In id, this message translates to:
+  /// **'Deteksi Subjek Otomatis'**
+  String get autoDetectSubject;
+
+  /// No description provided for @autoSaveHistory.
+  ///
+  /// In id, this message translates to:
+  /// **'Simpan Riwayat Edit Otomatis'**
+  String get autoSaveHistory;
+
+  /// No description provided for @appearanceAndStorage.
+  ///
+  /// In id, this message translates to:
+  /// **'Tampilan & Penyimpanan'**
+  String get appearanceAndStorage;
+
+  /// No description provided for @displayMode.
+  ///
+  /// In id, this message translates to:
+  /// **'Mode Tampilan'**
+  String get displayMode;
+
+  /// No description provided for @darkLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Gelap'**
+  String get darkLabel;
+
+  /// No description provided for @lightLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Terang'**
+  String get lightLabel;
+
+  /// No description provided for @systemLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Sistem'**
+  String get systemLabel;
+
+  /// No description provided for @languageLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Bahasa'**
+  String get languageLabel;
+
+  /// No description provided for @previewCache.
+  ///
+  /// In id, this message translates to:
+  /// **'Cache Pratinjau'**
+  String get previewCache;
+
+  /// No description provided for @clearLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Bersihkan'**
+  String get clearLabel;
 }
 
 class _AppLocalizationsDelegate

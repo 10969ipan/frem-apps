@@ -8,7 +8,22 @@ class EditConfig {
     this.color = const ColorAdjustment(),
     this.lens = const LensAdjustment(),
     this.preset = const PresetAdjustment(),
-    this.masks = const <MaskLayer>[],
+    this.masks = const <MaskLayer>[
+      MaskLayer(
+        id: 'mask_sky_ai',
+        type: MaskLayerType.skyAi,
+        label: 'Langit · AI Deteksi',
+        enabled: false,
+        localExposureEv: -0.40,
+      ),
+      MaskLayer(
+        id: 'mask_grad_bottom',
+        type: MaskLayerType.linearGradient,
+        label: 'Gradien Linear Bawah',
+        enabled: false,
+        localContrast: 12.0,
+      ),
+    ],
     this.backgroundRemoval = const BackgroundRemovalAdjustment(),
     this.showOriginal = false,
   });
@@ -49,7 +64,38 @@ class EditConfig {
         'masks': masks.map((m) => m.toJson()).toList(),
         'backgroundRemoval': backgroundRemoval.toJson(),
       };
+
+  factory EditConfig.fromJson(Map<String, dynamic> json) {
+    final masksRaw = json['masks'] as List<dynamic>?;
+    return EditConfig(
+      light: json['light'] is Map<String, dynamic>
+          ? LightAdjustment.fromJson(json['light'] as Map<String, dynamic>)
+          : const LightAdjustment(),
+      color: json['color'] is Map<String, dynamic>
+          ? ColorAdjustment.fromJson(json['color'] as Map<String, dynamic>)
+          : const ColorAdjustment(),
+      lens: json['lens'] is Map<String, dynamic>
+          ? LensAdjustment.fromJson(json['lens'] as Map<String, dynamic>)
+          : const LensAdjustment(),
+      preset: json['preset'] is Map<String, dynamic>
+          ? PresetAdjustment.fromJson(json['preset'] as Map<String, dynamic>)
+          : const PresetAdjustment(),
+      masks: masksRaw != null
+          ? masksRaw
+              .whereType<Map<String, dynamic>>()
+              .map(MaskLayer.fromJson)
+              .toList()
+          : const EditConfig().masks,
+      backgroundRemoval: json['backgroundRemoval'] is Map<String, dynamic>
+          ? BackgroundRemovalAdjustment.fromJson(
+              json['backgroundRemoval'] as Map<String, dynamic>,
+            )
+          : const BackgroundRemovalAdjustment(),
+    );
+  }
 }
+
+enum ToneCurveChannel { rgb, red, green, blue }
 
 class LightAdjustment {
   const LightAdjustment({
@@ -57,18 +103,47 @@ class LightAdjustment {
     this.contrast = 0.0,
     this.highlights = 0.0,
     this.shadows = 0.0,
-    this.curvePoints = const [
-      CurvePoint(0.0, 0.0),
-      CurvePoint(0.5, 0.5),
-      CurvePoint(1.0, 1.0),
-    ],
+    this.curvePoints = defaultCurve,
+    this.redCurvePoints = defaultCurve,
+    this.greenCurvePoints = defaultCurve,
+    this.blueCurvePoints = defaultCurve,
   });
+
+  static const List<CurvePoint> defaultCurve = [
+    CurvePoint(0.0, 0.0),
+    CurvePoint(0.25, 0.25),
+    CurvePoint(0.5, 0.5),
+    CurvePoint(0.75, 0.75),
+    CurvePoint(1.0, 1.0),
+  ];
 
   final double exposureEv;
   final double contrast;
   final double highlights;
   final double shadows;
   final List<CurvePoint> curvePoints;
+  final List<CurvePoint> redCurvePoints;
+  final List<CurvePoint> greenCurvePoints;
+  final List<CurvePoint> blueCurvePoints;
+
+  List<CurvePoint> pointsForChannel(ToneCurveChannel channel) =>
+      switch (channel) {
+        ToneCurveChannel.rgb => curvePoints,
+        ToneCurveChannel.red => redCurvePoints,
+        ToneCurveChannel.green => greenCurvePoints,
+        ToneCurveChannel.blue => blueCurvePoints,
+      };
+
+  LightAdjustment withChannelPoints(
+    ToneCurveChannel channel,
+    List<CurvePoint> points,
+  ) =>
+      switch (channel) {
+        ToneCurveChannel.rgb => copyWith(curvePoints: points),
+        ToneCurveChannel.red => copyWith(redCurvePoints: points),
+        ToneCurveChannel.green => copyWith(greenCurvePoints: points),
+        ToneCurveChannel.blue => copyWith(blueCurvePoints: points),
+      };
 
   LightAdjustment copyWith({
     double? exposureEv,
@@ -76,6 +151,9 @@ class LightAdjustment {
     double? highlights,
     double? shadows,
     List<CurvePoint>? curvePoints,
+    List<CurvePoint>? redCurvePoints,
+    List<CurvePoint>? greenCurvePoints,
+    List<CurvePoint>? blueCurvePoints,
   }) {
     return LightAdjustment(
       exposureEv: exposureEv ?? this.exposureEv,
@@ -83,6 +161,9 @@ class LightAdjustment {
       highlights: highlights ?? this.highlights,
       shadows: shadows ?? this.shadows,
       curvePoints: curvePoints ?? this.curvePoints,
+      redCurvePoints: redCurvePoints ?? this.redCurvePoints,
+      greenCurvePoints: greenCurvePoints ?? this.greenCurvePoints,
+      blueCurvePoints: blueCurvePoints ?? this.blueCurvePoints,
     );
   }
 
@@ -92,7 +173,39 @@ class LightAdjustment {
         'highlights': highlights,
         'shadows': shadows,
         'curvePoints': curvePoints.map((p) => [p.x, p.y]).toList(),
+        'redCurvePoints': redCurvePoints.map((p) => [p.x, p.y]).toList(),
+        'greenCurvePoints': greenCurvePoints.map((p) => [p.x, p.y]).toList(),
+        'blueCurvePoints': blueCurvePoints.map((p) => [p.x, p.y]).toList(),
       };
+
+  static List<CurvePoint> _parseCurve(dynamic raw) {
+    if (raw is! List) return defaultCurve;
+    final parsed = <CurvePoint>[];
+    for (final item in raw) {
+      if (item is List && item.length >= 2) {
+        parsed.add(
+          CurvePoint(
+            (item[0] as num).toDouble(),
+            (item[1] as num).toDouble(),
+          ),
+        );
+      }
+    }
+    return parsed.length >= 2 ? parsed : defaultCurve;
+  }
+
+  factory LightAdjustment.fromJson(Map<String, dynamic> json) {
+    return LightAdjustment(
+      exposureEv: (json['exposureEv'] as num?)?.toDouble() ?? 0.0,
+      contrast: (json['contrast'] as num?)?.toDouble() ?? 0.0,
+      highlights: (json['highlights'] as num?)?.toDouble() ?? 0.0,
+      shadows: (json['shadows'] as num?)?.toDouble() ?? 0.0,
+      curvePoints: _parseCurve(json['curvePoints']),
+      redCurvePoints: _parseCurve(json['redCurvePoints']),
+      greenCurvePoints: _parseCurve(json['greenCurvePoints']),
+      blueCurvePoints: _parseCurve(json['blueCurvePoints']),
+    );
+  }
 }
 
 class CurvePoint {
@@ -114,11 +227,31 @@ class HslChannelAdjustment {
   final double saturation;
   final double luminance;
 
+  HslChannelAdjustment copyWith({
+    double? hue,
+    double? saturation,
+    double? luminance,
+  }) {
+    return HslChannelAdjustment(
+      hue: hue ?? this.hue,
+      saturation: saturation ?? this.saturation,
+      luminance: luminance ?? this.luminance,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'hue': hue,
         'saturation': saturation,
         'luminance': luminance,
       };
+
+  factory HslChannelAdjustment.fromJson(Map<String, dynamic> json) {
+    return HslChannelAdjustment(
+      hue: (json['hue'] as num?)?.toDouble() ?? 0.0,
+      saturation: (json['saturation'] as num?)?.toDouble() ?? 0.0,
+      luminance: (json['luminance'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
 }
 
 class ColorAdjustment {
@@ -135,6 +268,15 @@ class ColorAdjustment {
   final double saturation;
   final double vibrance;
   final Map<HslColorBand, HslChannelAdjustment> hsl;
+
+  HslChannelAdjustment channelFor(HslColorBand band) =>
+      hsl[band] ?? const HslChannelAdjustment();
+
+  ColorAdjustment withChannel(HslColorBand band, HslChannelAdjustment value) {
+    final next = Map<HslColorBand, HslChannelAdjustment>.from(hsl);
+    next[band] = value;
+    return copyWith(hsl: next);
+  }
 
   ColorAdjustment copyWith({
     int? temperatureK,
@@ -159,6 +301,26 @@ class ColorAdjustment {
         'vibrance': vibrance,
         'hsl': hsl.map((k, v) => MapEntry(k.name, v.toJson())),
       };
+
+  factory ColorAdjustment.fromJson(Map<String, dynamic> json) {
+    final hslMap = <HslColorBand, HslChannelAdjustment>{};
+    final rawHsl = json['hsl'];
+    if (rawHsl is Map<String, dynamic>) {
+      for (final band in HslColorBand.values) {
+        final v = rawHsl[band.name];
+        if (v is Map<String, dynamic>) {
+          hslMap[band] = HslChannelAdjustment.fromJson(v);
+        }
+      }
+    }
+    return ColorAdjustment(
+      temperatureK: (json['temperatureK'] as num?)?.toInt() ?? 5400,
+      tint: (json['tint'] as num?)?.toDouble() ?? 0.0,
+      saturation: (json['saturation'] as num?)?.toDouble() ?? 0.0,
+      vibrance: (json['vibrance'] as num?)?.toDouble() ?? 0.0,
+      hsl: hslMap,
+    );
+  }
 }
 
 class LensAdjustment {
@@ -191,12 +353,101 @@ class LensAdjustment {
         'lensDistortionEnabled': lensDistortionEnabled,
         'chromaticAberrationFix': chromaticAberrationFix,
       };
+
+  factory LensAdjustment.fromJson(Map<String, dynamic> json) {
+    return LensAdjustment(
+      horizonDegrees: (json['horizonDegrees'] as num?)?.toDouble() ?? 0.0,
+      lensDistortionEnabled: json['lensDistortionEnabled'] as bool? ?? false,
+      chromaticAberrationFix: json['chromaticAberrationFix'] as bool? ?? false,
+    );
+  }
+}
+
+enum PresetCategory { all, film, mono, custom }
+
+class StudioPreset {
+  const StudioPreset({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.shaderIndex,
+    this.customConfig,
+  });
+
+  final String id;
+  final String name;
+  final PresetCategory category;
+  final int shaderIndex;
+  final EditConfig? customConfig;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'category': category.name,
+        'shaderIndex': shaderIndex,
+        'customConfig': customConfig?.toJson(),
+      };
+
+  factory StudioPreset.fromJson(Map<String, dynamic> json) {
+    return StudioPreset(
+      id: json['id'] as String? ?? 'custom',
+      name: json['name'] as String? ?? 'Kustom',
+      category: PresetCategory.values.firstWhere(
+        (c) => c.name == json['category'],
+        orElse: () => PresetCategory.custom,
+      ),
+      shaderIndex: (json['shaderIndex'] as num?)?.toInt() ?? 0,
+      customConfig: json['customConfig'] is Map<String, dynamic>
+          ? EditConfig.fromJson(json['customConfig'] as Map<String, dynamic>)
+          : null,
+    );
+  }
+
+  static const List<StudioPreset> builtIn = [
+    StudioPreset(
+      id: 'natural',
+      name: 'Natural',
+      category: PresetCategory.all,
+      shaderIndex: 0,
+    ),
+    StudioPreset(
+      id: 'filmic',
+      name: 'Filmic',
+      category: PresetCategory.film,
+      shaderIndex: 1,
+    ),
+    StudioPreset(
+      id: 'noir',
+      name: 'Noir',
+      category: PresetCategory.mono,
+      shaderIndex: 2,
+    ),
+    StudioPreset(
+      id: 'nordic',
+      name: 'Nordic',
+      category: PresetCategory.film,
+      shaderIndex: 3,
+    ),
+    StudioPreset(
+      id: 'cobalt',
+      name: 'Cobalt',
+      category: PresetCategory.film,
+      shaderIndex: 4,
+    ),
+  ];
+
+  static int shaderIndexForId(String id) {
+    for (final p in builtIn) {
+      if (p.id == id) return p.shaderIndex;
+    }
+    return 0;
+  }
 }
 
 class PresetAdjustment {
   const PresetAdjustment({
-    this.presetId = 'natural',
-    this.intensity = 1.0,
+    this.presetId = 'filmic',
+    this.intensity = 0.80,
   });
 
   final String presetId;
@@ -213,6 +464,13 @@ class PresetAdjustment {
         'presetId': presetId,
         'intensity': intensity,
       };
+
+  factory PresetAdjustment.fromJson(Map<String, dynamic> json) {
+    return PresetAdjustment(
+      presetId: json['presetId'] as String? ?? 'natural',
+      intensity: (json['intensity'] as num?)?.toDouble() ?? 1.0,
+    );
+  }
 }
 
 enum MaskLayerType { skyAi, subjectAi, linearGradient, radialGradient, brush }
@@ -234,6 +492,22 @@ class MaskLayer {
   final double localExposureEv;
   final double localContrast;
 
+  MaskLayer copyWith({
+    bool? enabled,
+    double? localExposureEv,
+    double? localContrast,
+    String? label,
+  }) {
+    return MaskLayer(
+      id: id,
+      type: type,
+      label: label ?? this.label,
+      enabled: enabled ?? this.enabled,
+      localExposureEv: localExposureEv ?? this.localExposureEv,
+      localContrast: localContrast ?? this.localContrast,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'type': type.name,
@@ -242,6 +516,20 @@ class MaskLayer {
         'localExposureEv': localExposureEv,
         'localContrast': localContrast,
       };
+
+  factory MaskLayer.fromJson(Map<String, dynamic> json) {
+    return MaskLayer(
+      id: json['id'] as String? ?? 'mask',
+      type: MaskLayerType.values.firstWhere(
+        (t) => t.name == json['type'],
+        orElse: () => MaskLayerType.linearGradient,
+      ),
+      label: json['label'] as String? ?? 'Mask',
+      enabled: json['enabled'] as bool? ?? true,
+      localExposureEv: (json['localExposureEv'] as num?)?.toDouble() ?? 0.0,
+      localContrast: (json['localContrast'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
 }
 
 enum BackgroundReplacementMode { none, transparent, black, white, blur }
@@ -254,6 +542,14 @@ class BackgroundRemovalAdjustment {
 
   final BackgroundReplacementMode mode;
   final double edgeSmoothness;
+
+  int get shaderModeIndex => switch (mode) {
+        BackgroundReplacementMode.none => 0,
+        BackgroundReplacementMode.transparent => 1,
+        BackgroundReplacementMode.black => 2,
+        BackgroundReplacementMode.white => 3,
+        BackgroundReplacementMode.blur => 4,
+      };
 
   BackgroundRemovalAdjustment copyWith({
     BackgroundReplacementMode? mode,
@@ -269,4 +565,14 @@ class BackgroundRemovalAdjustment {
         'mode': mode.name,
         'edgeSmoothness': edgeSmoothness,
       };
+
+  factory BackgroundRemovalAdjustment.fromJson(Map<String, dynamic> json) {
+    return BackgroundRemovalAdjustment(
+      mode: BackgroundReplacementMode.values.firstWhere(
+        (m) => m.name == json['mode'],
+        orElse: () => BackgroundReplacementMode.none,
+      ),
+      edgeSmoothness: (json['edgeSmoothness'] as num?)?.toDouble() ?? 0.14,
+    );
+  }
 }

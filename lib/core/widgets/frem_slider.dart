@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/frem_typography.dart';
 
-/// Precision technical slider with tabular monospaced numeric readout.
+/// Precision technical slider with tabular monospaced numeric readout and
+/// undo-checkpoint drag hooks.
 class FremSlider extends StatelessWidget {
   const FremSlider({
     required this.label,
@@ -11,6 +12,9 @@ class FremSlider extends StatelessWidget {
     required this.min,
     required this.max,
     required this.onChanged,
+    this.onChangeStart,
+    this.onChangeEnd,
+    this.compact = false,
     super.key,
   });
 
@@ -20,6 +24,9 @@ class FremSlider extends StatelessWidget {
   final double min;
   final double max;
   final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onChangeStart;
+  final ValueChanged<double>? onChangeEnd;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -31,21 +38,36 @@ class FremSlider extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: Theme.of(context).textTheme.labelMedium),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurface,
+                    ),
+              ),
+            ),
+            const SizedBox(width: 8),
             Text(
               valueText,
-              style: FremTypography.mono(color: scheme.primary),
+              style: FremTypography.mono(
+                fontSize: compact ? 11 : 12,
+                color: value == 0 ? scheme.onSurfaceVariant : scheme.primary,
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         SizedBox(
-          height: 28,
+          height: compact ? 24 : 28,
           child: Slider(
             value: value.clamp(min, max),
             min: min,
             max: max,
             onChanged: onChanged,
+            onChangeStart: onChangeStart,
+            onChangeEnd: onChangeEnd,
           ),
         ),
       ],

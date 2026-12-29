@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/frem_tokens.dart';
+import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/services/app_preferences_provider.dart';
+import '../../../core/widgets/frem_photo_thumb.dart';
 
 class LanguageSelectionScreen extends ConsumerWidget {
   const LanguageSelectionScreen({super.key});
@@ -20,14 +22,38 @@ class LanguageSelectionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final selectedCode = ref.watch(appPreferencesProvider).locale.languageCode;
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+          onPressed: () => context.go('/splash'),
+        ),
+        centerTitle: true,
+        title: const FremWordmark(fontSize: 20),
         actions: [
-          TextButton(
-            onPressed: () => context.go('/home'),
-            child: Text(l10n.skip),
+          Padding(
+            padding: const EdgeInsets.only(right: FremSpacing.pageMargin),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(FremRadius.full),
+              onTap: () => context.go('/home'),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(FremRadius.full),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Text(
+                  l10n.skip,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -37,6 +63,7 @@ class LanguageSelectionScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const SizedBox(height: FremSpacing.gutterLg),
               Text(
                 l10n.selectLanguageTitle,
                 style: Theme.of(context).textTheme.headlineLarge,
@@ -47,34 +74,91 @@ class LanguageSelectionScreen extends ConsumerWidget {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: FremSpacing.gutterLg),
-              Card(
+              Container(
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(FremRadius.lg),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
                     for (var i = 0; i < _languages.length; i++) ...[
                       if (i > 0) const Divider(),
-                      ListTile(
-                        title: Text(_languages[i].title),
-                        subtitle: Text(_languages[i].subtitle),
-                        trailing: selectedCode == _languages[i].code
-                            ? Icon(
-                                Icons.check_circle_outline_rounded,
-                                color: Theme.of(context).colorScheme.primary,
-                              )
-                            : null,
+                      InkWell(
                         onTap: () => ref
                             .read(appPreferencesProvider.notifier)
                             .setLocale(Locale(_languages[i].code)),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: FremSpacing.gutterMd,
+                            vertical: FremSpacing.gutterSm + 2,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _languages[i].title,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _languages[i].subtitle,
+                                      style: FremTypography.mono(
+                                        fontSize: 11,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (selectedCode == _languages[i].code)
+                                Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  size: 20,
+                                  color: scheme.primary,
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
               const Spacer(),
-              FilledButton.icon(
-                onPressed: () => context.go('/home'),
-                iconAlignment: IconAlignment.end,
-                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: Text(l10n.continueToStudio),
+              SizedBox(
+                height: 48,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(FremRadius.full),
+                    ),
+                  ),
+                  onPressed: () => context.go('/home'),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        l10n.continueToStudio,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              color: scheme.onPrimaryContainer,
+                            ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 18,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

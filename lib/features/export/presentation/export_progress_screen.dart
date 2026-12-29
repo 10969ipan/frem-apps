@@ -1,44 +1,201 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/frem_tokens.dart';
+import '../../../app/theme/frem_typography.dart';
+import '../../../core/engine/export_pipeline.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/models/export_options.dart';
+import '../../../core/services/photo_library_provider.dart';
+import '../../../core/widgets/frem_photo_thumb.dart';
 
-class ExportProgressScreen extends StatelessWidget {
+/// Export progress screen (`proses_ekspor_frem`) running real Isolate export.
+class ExportProgressScreen extends ConsumerStatefulWidget {
   const ExportProgressScreen({required this.photoId, super.key});
 
   final String photoId;
 
   @override
+  ConsumerState<ExportProgressScreen> createState() =>
+      _ExportProgressScreenState();
+}
+
+class _ExportProgressScreenState extends ConsumerState<ExportProgressScreen> {
+  final _pipeline = FremExportPipeline();
+  double _progress = 0.08;
+  String _stage = 'Menyiapkan pipeline ekspor...';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runExport());
+  }
+
+  Future<void> _runExport() async {
+    final library = ref.read(photoLibraryProvider);
+    final photo = library.photoById(widget.photoId);
+    final config = library.configFor(photo.id);
+    final options = library.activeExportOptions;
+
+    try {
+      final result = await _pipeline.export(
+        asset: photo,
+        config: config,
+        options: options,
+        onProgress: (p, stage) {
+          if (mounted) {
+            setState(() {
+              _progress = p;
+              _stage = stage;
+            });
+          }
+        },
+      );
+      if (!mounted) return;
+      ref.read(photoLibraryProvider.notifier).setLastExportResult(result);
+      context.go('/export/${widget.photoId}/done');
+    } catch (_) {
+      if (mounted && context.canPop()) {
+        context.pop();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _pipeline.cancel();
+    super.dispose();
+  }
+
+  String _formatTag(ExportFormat f) => switch (f) {
+        ExportFormat.pngTransparent => 'PNG',
+        ExportFormat.jpeg => 'JPEG',
+        ExportFormat.dngRaw => 'DNG',
+        ExportFormat.webp => 'WEBP',
+      };
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final library = ref.watch(photoLibraryProvider);
+    final photo = library.photoById(widget.photoId);
+    final options = library.activeExportOptions;
+    final outName =
+        '${photo.fileName.replaceAll(RegExp(r'\.[^.]+$'), '')}.${FremExportPipeline.displayExtensionForFormat(options.format)}';
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.exportingTitle)),
-      body: Padding(
-        padding: const EdgeInsets.all(FremSpacing.pageMargin),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const LinearProgressIndicator(value: 0.78),
-            const SizedBox(height: FremSpacing.gutterMd),
-            const Text('Merender warna Display P3...'),
-            const SizedBox(height: FremSpacing.gutterLg),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                OutlinedButton(
-                  onPressed: () => context.pop(),
-                  child: Text(l10n.cancel),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded, size: 20),
+          onPressed: () {
+            _pipeline.cancel();
+            context.pop();
+          },
+        ),
+        centerTitle: true,
+        title: Text(
+          l10n.exportingTitle,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: FremSpacing.pageMargin),
+            child: Center(
+              child: Text(
+                _formatTag(options.format),
+                style: FremTypography.mono(
+                  fontSize: 12,
+                  color: scheme.primary,
                 ),
-                const SizedBox(width: FremSpacing.gutterSm),
-                FilledButton(
-                  onPressed: () => context.go('/export/$photoId/done'),
-                  child: Text(l10n.exportDoneTitle),
-                ),
-              ],
+              ),
             ),
-          ],
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(FremSpacing.pageMargin),
+          child: Column(
+            children: [
+              const Spacer(),
+              Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(FremRadius.lg),
+                  child: SizedBox(
+                    width: 196,
+                    height: 248,
+                    child: FremPhotoThumb(asset: photo, cacheWidth: 480),
+                  ),
+                ),
+              ),
+              const SizedBox(height: FremSpacing.gutterXl),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      _stage,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  Text(
+                    '${(_progress * 100).round()}%',
+                    style: FremTypography.mono(color: scheme.primary),
+                  ),
+                ],
+              ),
+              const SizedBox(height: FremSpacing.gutterXs),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(FremRadius.full),
+                child: LinearProgressIndicator(
+                  value: _progress,
+                  minHeight: 5,
+                  backgroundColor: scheme.surfaceContainerHigh,
+                  color: scheme.primaryContainer,
+                ),
+              ),
+              const SizedBox(height: FremSpacing.gutterXs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    outName,
+                    style: FremTypography.mono(
+                      fontSize: 11,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    '${photo.width} × ${photo.height}',
+                    style: FremTypography.mono(
+                      fontSize: 11,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 28, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(FremRadius.full),
+                  ),
+                ),
+                onPressed: () {
+                  _pipeline.cancel();
+                  context.pop();
+                },
+                child: Text(l10n.cancel),
+              ),
+              const SizedBox(height: FremSpacing.gutterSm),
+            ],
+          ),
         ),
       ),
     );
