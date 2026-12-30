@@ -155,24 +155,27 @@ class FremGpuPhotoView extends StatefulWidget {
     // safely dispose preview/mask images right after initiating capture.
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
+    final shader = program.fragmentShader();
     final painter = _FremShaderPainter(
-      program: program,
+      shader: shader,
       image: image,
       subjectMaskImage: subjectMaskImage,
       config: config.copyWith(showOriginal: false),
       applyCrop: true,
       splitCompareX: 0.0,
     );
-    painter.paint(canvas, Size(outW.toDouble(), outH.toDouble()));
-    final picture = recorder.endRecording();
+    ui.Picture? picture;
     ui.Image? rendered;
     try {
+      painter.paint(canvas, Size(outW.toDouble(), outH.toDouble()));
+      picture = recorder.endRecording();
       rendered = await picture.toImage(outW, outH);
       final data = await rendered.toByteData(format: ui.ImageByteFormat.png);
       return data?.buffer.asUint8List();
     } finally {
       rendered?.dispose();
-      picture.dispose();
+      picture?.dispose();
+      shader.dispose();
     }
   }
 
@@ -181,7 +184,7 @@ class FremGpuPhotoView extends StatefulWidget {
 }
 
 class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
-  ui.FragmentProgram? _program;
+  ui.FragmentShader? _shader;
   Offset? _brushCursor;
 
   @override
@@ -189,9 +192,15 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
     super.initState();
     FremShaderCache.load().then((program) {
       if (mounted && program != null) {
-        setState(() => _program = program);
+        setState(() => _shader = program.fragmentShader());
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _shader?.dispose();
+    super.dispose();
   }
 
   @override
@@ -226,10 +235,10 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (_program != null)
+                  if (_shader != null)
                     CustomPaint(
                       painter: _FremShaderPainter(
-                        program: _program!,
+                        shader: _shader!,
                         image: image,
                         subjectMaskImage: widget.subjectMaskImage,
                         config: widget.config,
@@ -307,7 +316,7 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
 
 class _FremShaderPainter extends CustomPainter {
   _FremShaderPainter({
-    required this.program,
+    required this.shader,
     required this.image,
     required this.subjectMaskImage,
     required this.config,
@@ -316,7 +325,7 @@ class _FremShaderPainter extends CustomPainter {
     this.splitCompareXListenable,
   }) : super(repaint: splitCompareXListenable);
 
-  final ui.FragmentProgram program;
+  final ui.FragmentShader shader;
   final ui.Image image;
   final ui.Image? subjectMaskImage;
   final EditConfig config;
@@ -333,7 +342,6 @@ class _FremShaderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final shader = program.fragmentShader();
 
     var idx = 0;
     void setFloat(double value) => shader.setFloat(idx++, value);
@@ -492,13 +500,15 @@ class _FremShaderPainter extends CustomPainter {
       setFloat(v);
     }
 
-    // 8 HSL bands (vec4 each)
+    // Use the spare fourth component of the last band for a uniform fast path.
+    var hasHsl = false;
     for (final band in HslColorBand.values) {
       final ch = config.color.channelFor(band);
+      hasHsl |= ch.hue != 0 || ch.saturation != 0 || ch.luminance != 0;
       setFloat(ch.hue / 100.0);
       setFloat(ch.saturation / 100.0);
       setFloat(ch.luminance / 100.0);
-      setFloat(0.0);
+      setFloat(band == HslColorBand.magenta && hasHsl ? 1.0 : 0.0);
     }
 
     shader.setImageSampler(0, image);

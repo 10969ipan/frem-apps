@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -14,7 +15,6 @@ class DecodedPhotoProxy {
     required this.maskProxyRgba,
     required this.maskWidth,
     required this.maskHeight,
-    required this.sourceBytes,
   });
 
   /// Downsampled GPU-ready image (max 1080px edge) to prevent OOM on entry-level phones.
@@ -29,101 +29,140 @@ class DecodedPhotoProxy {
   final int maskWidth;
   final int maskHeight;
 
-  /// Original encoded bytes kept lazily for export.
-  final Uint8List sourceBytes;
+  // Independent image handles share the same underlying pixels. Evicting a
+  // cache entry must not invalidate an editor or export preview still on screen.
+  DecodedPhotoProxy retain() => DecodedPhotoProxy(
+    previewImage: previewImage.clone(),
+    histogramRgba: histogramRgba,
+    maskProxyRgba: maskProxyRgba,
+    maskWidth: maskWidth,
+    maskHeight: maskHeight,
+  );
+
+  void dispose() => previewImage.dispose();
 }
 
-/// Entry-level memory-safe image loader with bounded LRU eviction.
 class PhotoProxyLoader {
-  PhotoProxyLoader({this.maxPreviewEdgePx = 1080, this.maxCachedProxies = 1});
+  PhotoProxyLoader({this.maxPreviewEdgePx = 1080, this.maxCachedProxies = 1})
+    : assert(maxCachedProxies > 0),
+      assert(maxPreviewEdgePx > 0);
 
   final int maxPreviewEdgePx;
   final int maxCachedProxies;
   final Map<String, DecodedPhotoProxy> _lru = {};
+  Future<void> _pending = Future.value();
+  int _epoch = 0;
+  bool _compact = false;
 
-  Future<DecodedPhotoProxy> load(PhotoAsset asset) async {
+  /// Serializing decodes bounds peak memory when swiping rapidly.
+  /// Each caller owns one handle and must dispose it.
+  Future<DecodedPhotoProxy> load(PhotoAsset asset) {
+    final epoch = _epoch;
+    final result = _pending.then((_) => _load(asset, epoch));
+    _pending = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  Future<DecodedPhotoProxy> _load(PhotoAsset asset, int epoch) async {
     final existing = _lru.remove(asset.id);
     if (existing != null) {
       _lru[asset.id] = existing;
-      return existing;
+      return existing.retain();
     }
 
-    final rawBytes = await _readBytes(asset);
-    final bytes = DngRawDecoder.extractDisplayableBytes(rawBytes);
-
-    // 1. Downsampled GPU preview image (preserving aspect ratio)
-    final previewCodec = await ui.instantiateImageCodec(
-      bytes,
-      targetWidth: maxPreviewEdgePx,
-    );
-    final previewFrame = await previewCodec.getNextFrame();
-    final previewImage = previewFrame.image;
-    previewCodec.dispose();
-
-    // 2. Tiny 96x96 RGBA proxy for sub-millisecond histogram & Auto-Light
-    final histCodec = await ui.instantiateImageCodec(
-      bytes,
-      targetWidth: 96,
-      targetHeight: 96,
-    );
-    final histFrame = await histCodec.getNextFrame();
-    final histByteData = await histFrame.image.toByteData(
-      format: ui.ImageByteFormat.rawRgba,
-    );
-    histFrame.image.dispose();
-    histCodec.dispose();
-
-    // 3. Aspect-preserving high-res RGBA proxy (up to 640px long edge) for
-    //    razor-sharp Color-Guided Filter background removal (zero distortion!)
-    final (maskW, maskH) = SubjectMaskEngine.computeMatteDimensions(
-      previewImage.width,
-      previewImage.height,
-      maxEdge: SubjectMaskEngine.maxMaskEdge,
-    );
-    final maskCodec = await ui.instantiateImageCodec(
-      bytes,
-      targetWidth: maskW,
-      targetHeight: maskH,
-    );
-    final maskFrame = await maskCodec.getNextFrame();
-    final maskByteData = await maskFrame.image.toByteData(
-      format: ui.ImageByteFormat.rawRgba,
-    );
-    final actualMaskW = maskFrame.image.width;
-    final actualMaskH = maskFrame.image.height;
-    maskFrame.image.dispose();
-    maskCodec.dispose();
-
-    final proxy = DecodedPhotoProxy(
-      previewImage: previewImage,
-      histogramRgba: histByteData?.buffer.asUint8List() ?? Uint8List(0),
-      maskProxyRgba: maskByteData?.buffer.asUint8List() ?? Uint8List(0),
-      maskWidth: actualMaskW,
-      maskHeight: actualMaskH,
-      sourceBytes: bytes,
-    );
-
-    while (_lru.length >= maxCachedProxies) {
-      final oldestKey = _lru.keys.first;
-      final evicted = _lru.remove(oldestKey);
-      evicted?.previewImage.dispose();
+    final buffer = await _open(asset);
+    ui.ImageDescriptor? descriptor;
+    ui.Image? preview;
+    try {
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
+      final edge = _compact
+          ? math.min(720, maxPreviewEdgePx)
+          : maxPreviewEdgePx;
+      final scale = math.min(
+        1.0,
+        edge / math.max(descriptor.width, descriptor.height),
+      );
+      final width = math.max(1, (descriptor.width * scale).round());
+      final height = math.max(1, (descriptor.height * scale).round());
+      preview = await _decode(descriptor, width, height);
+      final (mw, mh) = SubjectMaskEngine.computeMatteDimensions(
+        width,
+        height,
+        maxEdge: edge <= 720 ? 384 : SubjectMaskEngine.maxMaskEdge,
+      );
+      final hist = await _rgba(descriptor, 96, 96);
+      final mask = await _rgba(descriptor, mw, mh);
+      final proxy = DecodedPhotoProxy(
+        previewImage: preview,
+        histogramRgba: hist,
+        maskProxyRgba: mask,
+        maskWidth: mw,
+        maskHeight: mh,
+      );
+      preview = null;
+      if (epoch != _epoch) return proxy;
+      while (_lru.length >= maxCachedProxies) {
+        _lru.remove(_lru.keys.first)?.dispose();
+      }
+      _lru[asset.id] = proxy;
+      return proxy.retain();
+    } finally {
+      preview?.dispose();
+      descriptor?.dispose();
+      buffer.dispose();
     }
-
-    _lru[asset.id] = proxy;
-    return proxy;
   }
 
-  Future<Uint8List> _readBytes(PhotoAsset asset) async {
-    if (asset.isAsset) {
-      final data = await rootBundle.load(asset.filePath);
-      return data.buffer.asUint8List();
+  Future<ui.ImmutableBuffer> _open(PhotoAsset asset) async {
+    if (!asset.isRaw &&
+        RegExp(
+          r'\.(jpe?g|webp|png|heic|heif)$',
+          caseSensitive: false,
+        ).hasMatch(asset.filePath)) {
+      return asset.isAsset
+          ? rootBundle.loadBuffer(asset.filePath)
+          : ui.ImmutableBuffer.fromFilePath(asset.filePath);
     }
-    return File(asset.filePath).readAsBytes();
+    final bytes = asset.isAsset
+        ? Uint8List.sublistView(await rootBundle.load(asset.filePath))
+        : await File(asset.filePath).readAsBytes();
+    return ui.ImmutableBuffer.fromUint8List(
+      DngRawDecoder.extractDisplayableBytes(bytes),
+    );
+  }
+
+  Future<ui.Image> _decode(ui.ImageDescriptor descriptor, int w, int h) async {
+    final codec = await descriptor.instantiateCodec(
+      targetWidth: w,
+      targetHeight: h,
+    );
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  Future<Uint8List> _rgba(ui.ImageDescriptor descriptor, int w, int h) async {
+    final image = await _decode(descriptor, w, h);
+    try {
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (bytes == null) throw StateError('Could not decode RGBA preview');
+      return Uint8List.sublistView(bytes);
+    } finally {
+      image.dispose();
+    }
+  }
+
+  void reduceMemory() {
+    _compact = true;
+    clear();
   }
 
   void clear() {
+    _epoch++;
     for (final item in _lru.values) {
-      item.previewImage.dispose();
+      item.dispose();
     }
     _lru.clear();
   }

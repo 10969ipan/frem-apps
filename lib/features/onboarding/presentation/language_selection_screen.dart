@@ -8,6 +8,7 @@ import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
+import 'enter_studio.dart';
 
 class LanguageSelectionScreen extends ConsumerWidget {
   const LanguageSelectionScreen({super.key});
@@ -39,9 +40,12 @@ class LanguageSelectionScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(right: FremSpacing.pageMargin),
             child: InkWell(
               borderRadius: BorderRadius.circular(FremRadius.full),
-              onTap: () => context.go('/home'),
+              onTap: () => enterStudio(context, ref),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(FremRadius.full),
@@ -50,8 +54,8 @@ class LanguageSelectionScreen extends ConsumerWidget {
                 child: Text(
                   l10n.skip,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -64,75 +68,82 @@ class LanguageSelectionScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: FremSpacing.gutterLg),
-              Text(
-                l10n.selectLanguageTitle,
-                style: Theme.of(context).textTheme.headlineLarge,
-              ),
-              const SizedBox(height: FremSpacing.gutterXs),
-              Text(
-                l10n.selectLanguageSubtitle,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: FremSpacing.gutterLg),
-              Container(
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(FremRadius.lg),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
+              Expanded(
+                child: ListView(
                   children: [
-                    for (var i = 0; i < _languages.length; i++) ...[
-                      if (i > 0) const Divider(),
-                      InkWell(
-                        onTap: () => ref
-                            .read(appPreferencesProvider.notifier)
-                            .setLocale(Locale(_languages[i].code)),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: FremSpacing.gutterMd,
-                            vertical: FremSpacing.gutterSm + 2,
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: FremSpacing.gutterLg),
+                    Text(
+                      l10n.selectLanguageTitle,
+                      style: Theme.of(context).textTheme.headlineLarge,
+                    ),
+                    const SizedBox(height: FremSpacing.gutterXs),
+                    Text(
+                      l10n.selectLanguageSubtitle,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: FremSpacing.gutterLg),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(FremRadius.lg),
+                        border: Border.all(color: scheme.outlineVariant),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < _languages.length; i++) ...[
+                            if (i > 0) const Divider(),
+                            InkWell(
+                              onTap: () => ref
+                                  .read(appPreferencesProvider.notifier)
+                                  .setLocale(Locale(_languages[i].code)),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: FremSpacing.gutterMd,
+                                  vertical: FremSpacing.gutterSm + 2,
+                                ),
+                                child: Row(
                                   children: [
-                                    Text(
-                                      _languages[i].title,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _languages[i].subtitle,
-                                      style: FremTypography.mono(
-                                        fontSize: 11,
-                                        color: scheme.onSurfaceVariant,
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _languages[i].title,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.titleSmall,
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            _languages[i].subtitle,
+                                            style: FremTypography.mono(
+                                              fontSize: 11,
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
+                                    if (selectedCode == _languages[i].code)
+                                      Icon(
+                                        Symbols.check_circle_rounded,
+                                        size: 20,
+                                        color: scheme.primary,
+                                      ),
                                   ],
                                 ),
                               ),
-                              if (selectedCode == _languages[i].code)
-                                Icon(
-                                  Symbols.check_circle_rounded,
-                                  size: 20,
-                                  color: scheme.primary,
-                                ),
-                            ],
-                          ),
-                        ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
-              const Spacer(),
+              const SizedBox(height: FremSpacing.gutterSm),
               SizedBox(
                 height: 48,
                 child: FilledButton(
@@ -141,15 +152,19 @@ class LanguageSelectionScreen extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(FremRadius.full),
                     ),
                   ),
-                  onPressed: () => context.go('/home'),
+                  onPressed: () => enterStudio(context, ref),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        l10n.continueToStudio,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              color: scheme.onPrimaryContainer,
-                            ),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            l10n.continueToStudio,
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(color: scheme.onPrimaryContainer),
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Icon(

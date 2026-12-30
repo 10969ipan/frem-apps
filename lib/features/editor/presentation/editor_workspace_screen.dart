@@ -238,6 +238,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     _zoomController.dispose();
     _splitCompareX.dispose();
     _pageController.dispose();
+    _proxy?.dispose();
     _subjectMaskImage?.dispose();
     super.dispose();
   }
@@ -272,6 +273,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     _resetZoom();
 
     final oldMask = _subjectMaskImage;
+    _proxy?.dispose();
     setState(() {
       _loadingPhoto = true;
       _proxy = null;
@@ -320,8 +322,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     _loadedConfigJson = jsonEncode(initialConfig.toJson());
     ref.read(editHistoryProvider.notifier).loadSession(photo.id, initialConfig);
 
+    DecodedPhotoProxy? pending;
     try {
       final proxy = await ref.read(photoProxyLoaderProvider).load(photo);
+      pending = proxy;
       if (!mounted || gen != _loadGeneration) return;
 
       // Instant baseline aspect-preserving matte so frame renders immediately
@@ -333,6 +337,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       FremSubjectMatteCache.put(photo.id, baseMatte);
       setState(() {
         _proxy = proxy;
+        pending = null;
         _baseSubjectMatte = baseMatte;
         _lastHistConfig = null;
         _loadingPhoto = false;
@@ -365,6 +370,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       if (mounted && gen == _loadGeneration) {
         setState(() => _loadingPhoto = false);
       }
+    } finally {
+      pending?.dispose();
     }
   }
 
@@ -473,7 +480,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           .importDevicePhotoAsStudioCopy(transient, initialConfig: cfgSnapshot)
           .then((studioCopy) {
         slot.studioPhotoId = studioCopy.id;
-        if (previewImg != null) {
+        if (mounted && previewImg != null && previewImg == _proxy?.previewImage && maskImg == _subjectMaskImage) {
           FremEditedThumbCache.renderAndCacheFromGpu(
             photoId: studioCopy.id,
             config: cfgSnapshot,
@@ -532,7 +539,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     if (_baseSubjectMatte != null) {
       FremSubjectMatteCache.put(studioCopy.id, _baseSubjectMatte!);
     }
-    if (previewImg != null) {
+    if (mounted && previewImg != null && previewImg == _proxy?.previewImage && maskImg == _subjectMaskImage) {
       await FremEditedThumbCache.renderAndCacheFromGpu(
         photoId: studioCopy.id,
         config: history.current,

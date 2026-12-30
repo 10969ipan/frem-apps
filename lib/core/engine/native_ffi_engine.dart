@@ -200,15 +200,17 @@ class NativeFfiEngine {
   }
 
   double? estimateHorizonDeg(Uint8List rgba, int width, int height) {
-    if (!isAvailable || _horizonFn == null || rgba.length < width * height * 4) {
+    if (width < 8 || height < 8 || width > rgba.length ~/ 4 ~/ height) {
       return null;
     }
-    final buf = calloc<Uint8>(rgba.length);
+    if (!isAvailable || _horizonFn == null) return null;
+    final length = width * height * 4;
+    final buf = malloc<Uint8>(length);
     try {
-      buf.asTypedList(rgba.length).setAll(0, rgba);
+      buf.asTypedList(length).setRange(0, length, rgba);
       return _horizonFn!(buf, width, height);
     } finally {
-      calloc.free(buf);
+      malloc.free(buf);
     }
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -6,12 +7,13 @@ import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
+import 'enter_studio.dart';
 
-class SplashScreen extends StatelessWidget {
+class SplashScreen extends ConsumerWidget {
   const SplashScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
 
@@ -33,7 +35,7 @@ class SplashScreen extends StatelessWidget {
                   ),
                   InkWell(
                     borderRadius: BorderRadius.circular(FremRadius.full),
-                    onTap: () => context.go('/home'),
+                    onTap: () => enterStudio(context, ref),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,

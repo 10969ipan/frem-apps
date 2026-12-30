@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -208,9 +209,14 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
         });
       }
 
+      // Imports can finish while the stored files are still being checked.
+      final activeIds = state.photos.map((p) => p.id).toSet();
       state = state.copyWith(
-        photos: nextPhotos,
-        configs: nextConfigs,
+        photos: [
+          ...state.photos,
+          ...nextPhotos.where((p) => !activeIds.contains(p.id)),
+        ],
+        configs: {...nextConfigs, ...state.configs},
         customPresets: nextPresets,
         recentPresets: nextRecentPresets,
         snapshots: nextSnapshots,
@@ -425,27 +431,52 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     try {
       final picked = await _picker.pickImage(source: ImageSource.gallery);
       if (picked == null) return null;
+      return await _importFile(picked);
+    } catch (_) {
+      return null;
+    }
+  }
 
-      final bytes = await picked.readAsBytes();
-      final displayBytes = DngRawDecoder.extractDisplayableBytes(bytes);
-      final exif = await FremExifReader.readFromBytes(
-        bytes,
-        fileName: picked.name,
-      );
+  Future<PhotoAsset?> importCameraPhoto(String path) async {
+    final photo = await _importFile(XFile(path), camera: true);
+    if (photo != null && photo.filePath != path) {
+      try {
+        await File(path).delete();
+      } on FileSystemException {
+        // The source is a temporary copy in the Android cache.
+      }
+    }
+    return photo;
+  }
+
+  Future<PhotoAsset?> _importFile(XFile picked, {bool camera = false}) async {
+    try {
+      final bytes = camera ? null : await picked.readAsBytes();
+      final exif = bytes == null
+          ? await FremExifReader.readFromFile(picked.path)
+          : await FremExifReader.readFromBytes(bytes, fileName: picked.name);
 
       var realW = 1080;
       var realH = 1440;
       try {
-        final desc = await ui.ImageDescriptor.encoded(
-          await ui.ImmutableBuffer.fromUint8List(displayBytes),
-        );
-        realW = desc.width;
-        realH = desc.height;
-        desc.dispose();
+        final buffer = bytes == null
+            ? await ui.ImmutableBuffer.fromFilePath(picked.path)
+            : await ui.ImmutableBuffer.fromUint8List(
+                DngRawDecoder.extractDisplayableBytes(bytes),
+              );
+        try {
+          final desc = await ui.ImageDescriptor.encoded(buffer);
+          realW = desc.width;
+          realH = desc.height;
+          desc.dispose();
+        } finally {
+          buffer.dispose();
+        }
       } catch (_) {}
 
       final id = 'studio-${DateTime.now().millisecondsSinceEpoch}';
       final copiedPath = await _copyIntoStudioFolder(picked.path, picked.name);
+      if (camera && copiedPath == picked.path) return null;
       final lower = picked.name.toLowerCase();
       final isRaw = exif.isDng || lower.endsWith('.dng') || lower.endsWith('.raw');
       final asset = PhotoAsset(
@@ -828,6 +859,14 @@ final photoLibraryProvider =
   PhotoLibraryController.new,
 );
 
+class _PreviewObserver with WidgetsBindingObserver {
+  _PreviewObserver(this.loader);
+  final PhotoProxyLoader loader;
+
+  @override
+  void didHaveMemoryPressure() => loader.reduceMemory();
+}
+
 final photoProxyLoaderProvider = Provider<PhotoProxyLoader>((ref) {
   final lowRam = ref.watch(
     appPreferencesProvider.select((p) => p.lowRamPreviewMode),
@@ -836,6 +875,11 @@ final photoProxyLoaderProvider = Provider<PhotoProxyLoader>((ref) {
     maxPreviewEdgePx: lowRam ? 720 : 1080,
     maxCachedProxies: 1,
   );
-  ref.onDispose(loader.clear);
+  final observer = _PreviewObserver(loader);
+  WidgetsBinding.instance.addObserver(observer);
+  ref.onDispose(() {
+    WidgetsBinding.instance.removeObserver(observer);
+    loader.clear();
+  });
   return loader;
 });

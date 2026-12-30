@@ -53,7 +53,9 @@ class _DeviceAssetThumbState extends ConsumerState<DeviceAssetThumb> {
   @override
   void didUpdateWidget(covariant DeviceAssetThumb oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.entity.id != widget.entity.id) {
+    if (oldWidget.entity.id != widget.entity.id ||
+        oldWidget.entity.modifiedDateSecond != widget.entity.modifiedDateSecond ||
+        oldWidget.thumbSize != widget.thumbSize) {
       _future = ref
           .read(deviceGalleryProvider.notifier)
           .getThumbnail(widget.entity, size: widget.thumbSize);

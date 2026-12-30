@@ -1,11 +1,13 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../engine/exif_reader.dart';
 import '../models/photo_asset.dart';
+import 'android_gallery.dart';
 
 enum GalleryAccessStatus { loading, authorized, denied, unavailable }
 
@@ -76,17 +78,35 @@ class DeviceGalleryState {
 
 /// Real Android MediaStore / iOS PhotoKit gallery feed supporting ALL device
 /// albums (Recent/All, Camera, Screenshots, WhatsApp, Frem, etc.) sorted newest-first.
-class DeviceGalleryController extends Notifier<DeviceGalleryState> {
+class DeviceGalleryController extends Notifier<DeviceGalleryState>
+    with WidgetsBindingObserver {
   static const int _pageSize = 30;
   AssetPathEntity? _activeAlbum;
   int _activeAlbumTotal = 0;
   int _currentPage = 0;
 
-  // Bounded in-memory thumbnail cache (evicted above 80 entries ~2 MB total)
+  final _android = AndroidGallery();
+  int _cacheLimit = 80;
+  int _cachedBytes = 0;
+  int _generation = 0;
   final Map<String, Uint8List> _thumbCache = {};
 
   @override
+  void didHaveMemoryPressure() {
+    _cacheLimit = 16;
+    _clearThumbnails();
+  }
+
+  void _clearThumbnails() {
+    _generation++;
+    _cachedBytes = 0;
+    _thumbCache.clear();
+  }
+
+  @override
   DeviceGalleryState build() {
+    WidgetsBinding.instance.addObserver(this);
+    ref.onDispose(() => WidgetsBinding.instance.removeObserver(this));
     Future.microtask(loadInitial);
     return const DeviceGalleryState();
   }
@@ -102,6 +122,7 @@ class DeviceGalleryController extends Notifier<DeviceGalleryState> {
       return;
     }
 
+    _clearThumbnails();
     state = state.copyWith(status: GalleryAccessStatus.loading);
     try {
       final perm = await PhotoManager.requestPermissionExtend();
@@ -115,6 +136,9 @@ class DeviceGalleryController extends Notifier<DeviceGalleryState> {
         return;
       }
 
+      if (Platform.isAndroid) {
+        _cacheLimit = await _android.initialize() ? 32 : 80;
+      }
       final paths = await PhotoManager.getAssetPathList(
         type: RequestType.image,
         onlyAll: false,
@@ -136,8 +160,8 @@ class DeviceGalleryController extends Notifier<DeviceGalleryState> {
         AssetEntity? cover;
         if (!path.isAll) {
           try {
-            final top = await path.getAssetListPaged(page: 0, size: 1);
-            cover = top.firstOrNull;
+            cover = await _android.cover(path.id);
+            cover ??= (await path.getAssetListPaged(page: 0, size: 1)).firstOrNull;
           } catch (_) {}
         }
         albumInfos.add(
@@ -245,19 +269,27 @@ class DeviceGalleryController extends Notifier<DeviceGalleryState> {
   }
 
   Future<Uint8List?> getThumbnail(AssetEntity entity, {int size = 240}) async {
-    final key = '${entity.id}_$size';
-    final cached = _thumbCache[key];
-    if (cached != null) return cached;
+    final key = '${entity.id}_${entity.modifiedDateSecond}_$size';
+    final generation = _generation;
+    final cached = _thumbCache.remove(key);
+    if (cached != null) {
+      _thumbCache[key] = cached;
+      return cached;
+    }
     try {
-      final data = await entity.thumbnailDataWithSize(
-        ThumbnailSize.square(size),
-        quality: 75,
-      );
-      if (data != null) {
-        if (_thumbCache.length >= 80) {
-          _thumbCache.remove(_thumbCache.keys.first);
-        }
+      final data = await _android.thumbnail(entity.id, size) ??
+          await entity.thumbnailDataWithSize(
+            ThumbnailSize.square(size),
+            quality: 75,
+          );
+      if (data != null && generation == _generation) {
+        _cachedBytes -= _thumbCache.remove(key)?.lengthInBytes ?? 0;
         _thumbCache[key] = data;
+        _cachedBytes += data.lengthInBytes;
+        while (_thumbCache.length > _cacheLimit ||
+            _cachedBytes > _cacheLimit * 32 * 1024) {
+          _cachedBytes -= _thumbCache.remove(_thumbCache.keys.first)!.lengthInBytes;
+        }
       }
       return data;
     } catch (_) {

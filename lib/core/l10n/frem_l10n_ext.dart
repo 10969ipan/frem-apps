@@ -4,6 +4,27 @@ import 'app_localizations.dart';
 /// covering every studio tool, gallery sheet, settings segment, watermark control,
 /// crop panel, collage tool, and preset backup/import UI.
 extension FremL10nExt on AppLocalizations {
+  String get trOpenCamera => _t(
+    id: 'Buka kamera', en: 'Open camera', ja: 'カメラを開く',
+    zh: '打开相机', ko: '카메라 열기',
+  );
+
+  String get trCameraPermission => _t(
+    id: 'Izinkan akses kamera untuk Frem di pengaturan perangkat.',
+    en: 'Allow camera access for Frem in device settings.',
+    ja: '端末設定でFremのカメラへのアクセスを許可してください。',
+    zh: '请在设备设置中允许 Frem 使用相机。',
+    ko: '기기 설정에서 Frem의 카메라 접근을 허용하세요.',
+  );
+
+  String get trCameraFailed => _t(
+    id: 'Foto tidak dapat diambil atau disimpan. Coba lagi.',
+    en: 'Could not take or save the photo. Try again.',
+    ja: '撮影または保存できませんでした。もう一度お試しください。',
+    zh: '无法拍摄或保存照片，请重试。',
+    ko: '사진을 찍거나 저장할 수 없습니다. 다시 시도하세요.',
+  );
+
   String _t({
     required String id,
     required String en,

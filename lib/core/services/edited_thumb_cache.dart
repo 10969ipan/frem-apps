@@ -16,7 +16,15 @@ import '../models/photo_asset.dart';
 /// true after-edit photo (including background removal color change, bokeh,
 /// crop, rotation, perspective, 3-way grading, LUT, and retouch).
 abstract final class FremEditedThumbCache {
-  static const int _maxMemEntries = 28;
+  static int _maxMemEntries = 28;
+  static int _byteLimit = 6 * 1024 * 1024;
+  static Future<void> _renderQueue = Future.value();
+
+  static void reduceMemory() {
+    _maxMemEntries = 10;
+    _byteLimit = 2 * 1024 * 1024;
+    _mem.clear();
+  }
   static final Map<String, Uint8List> _mem = <String, Uint8List>{};
   static final Set<String> _inFlight = <String>{};
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
@@ -69,7 +77,9 @@ abstract final class FremEditedThumbCache {
   static void _putMemory(String key, Uint8List bytes) {
     _mem.remove(key);
     _mem[key] = bytes;
-    while (_mem.length > _maxMemEntries) {
+    var size = _mem.values.fold<int>(0, (sum, item) => sum + item.lengthInBytes);
+    while (_mem.length > _maxMemEntries || size > _byteLimit) {
+      size -= _mem.values.first.lengthInBytes;
       _mem.remove(_mem.keys.first);
     }
     revision.value++;
@@ -141,7 +151,8 @@ abstract final class FremEditedThumbCache {
       if (!needsRenderedThumbnail(config) || asset.isAsset) return;
       if (!await File(asset.filePath).exists()) return;
 
-      final res = await FremExportPipeline().export(
+      // A grid may request many misses at once. Only decode one full source at a time.
+      final job = _renderQueue.then((_) => FremExportPipeline().export(
         asset: asset,
         config: config.copyWith(showOriginal: false),
         options: const ExportOptions(
@@ -152,7 +163,9 @@ abstract final class FremEditedThumbCache {
         ),
         saveToGallery: false,
         onProgress: (_, _) {},
-      );
+      ));
+      _renderQueue = job.then<void>((_) {}, onError: (Object _) {});
+      final res = await job;
       final outFile = File(res.outputPath);
       if (await outFile.exists()) {
         final bytes = await outFile.readAsBytes();

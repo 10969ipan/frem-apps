@@ -6,10 +6,7 @@ import '../../app/theme/frem_tokens.dart';
 import '../l10n/app_localizations.dart';
 
 class FremScaffoldShell extends StatelessWidget {
-  const FremScaffoldShell({
-    required this.navigationShell,
-    super.key,
-  });
+  const FremScaffoldShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
@@ -90,30 +87,34 @@ class _NavItem extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final color = selected ? scheme.primary : scheme.onSurfaceVariant;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(FremRadius.lg),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 21,
-              color: color,
-              fill: selected ? 1.0 : 0.0,
-              weight: selected ? 500 : 350,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: Theme.of(context)
-                  .textTheme
-                  .labelSmall
-                  ?.copyWith(color: color),
-            ),
-          ],
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(FremRadius.lg),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 21,
+                color: color,
+                fill: selected ? 1.0 : 0.0,
+                weight: selected ? 500 : 350,
+              ),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: color),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

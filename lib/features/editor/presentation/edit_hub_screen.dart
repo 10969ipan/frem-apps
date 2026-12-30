@@ -18,6 +18,7 @@ import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/services/share_service.dart';
 import '../../../core/widgets/copied_preset_banner.dart';
+import '../../../core/widgets/camera_button.dart';
 import '../../../core/widgets/device_asset_thumb.dart';
 import '../../../core/widgets/frem_floating_action_dock.dart';
 import '../../../core/widgets/frem_justified_photo_grid.dart';
@@ -356,6 +357,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               actions: [
+                const CameraButton(),
                 IconButton(
                   tooltip: l10n.trImport,
                   icon: const Icon(Symbols.add_photo_alternate_rounded, size: 22),

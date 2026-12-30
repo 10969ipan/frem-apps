@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cache/preview_cache_service.dart';
 import '../models/export_options.dart';
+import 'app_startup.dart';
 
 enum WatermarkType { text, image }
 
@@ -157,14 +158,14 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
   @override
   AppPreferencesState build() {
     _hydrate();
-    return const AppPreferencesState();
+    final startup = ref.read(startupProvider);
+    return AppPreferencesState(locale: startup.locale, lowRamPreviewMode: startup.compactPreview);
   }
 
   Future<void> _hydrate() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final themeIdx = prefs.getInt('frem_theme_mode');
-      final langCode = prefs.getString('frem_locale');
       final formatIdx = prefs.getInt('frem_export_format');
       final resIdx = prefs.getInt('frem_export_resolution');
       final quality = prefs.getInt('frem_export_quality');
@@ -179,7 +180,6 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
         themeMode: themeIdx != null && themeIdx < ThemeMode.values.length
             ? ThemeMode.values[themeIdx]
             : state.themeMode,
-        locale: langCode != null ? Locale(langCode) : state.locale,
         defaultExportFormat:
             formatIdx != null && formatIdx < ExportFormat.values.length
                 ? ExportFormat.values[formatIdx]
@@ -255,6 +255,14 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
   void setThemeMode(ThemeMode mode) {
     state = state.copyWith(themeMode: mode);
     _save((p) => p.setInt('frem_theme_mode', mode.index));
+  }
+
+  Future<void> completeOnboarding() async {
+    final language = state.locale.languageCode;
+    await _save((prefs) async {
+      await prefs.setString('frem_locale', language);
+      await prefs.setBool(AppStartup.completionKey, true);
+    });
   }
 
   void setLocale(Locale locale) {
@@ -435,7 +443,7 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
 
   Future<void> resetDefaults() async {
     final cacheBytes = state.previewCacheBytes;
-    state = AppPreferencesState(previewCacheBytes: cacheBytes);
+    state = AppPreferencesState(previewCacheBytes: cacheBytes, locale: state.locale, lowRamPreviewMode: ref.read(startupProvider).lowMemory);
     await _save((p) async {
       for (final key in [
         'frem_theme_mode',

@@ -51,6 +51,10 @@ kotlin {
     }
 }
 
+dependencies {
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
+}
+
 flutter {
     source = "../.."
 }

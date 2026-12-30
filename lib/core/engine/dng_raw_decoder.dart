@@ -9,6 +9,12 @@ import 'native_ffi_engine.dart';
 /// provides an identical pure-Dart TIFF/DNG IFD fallback for tests & Isolates.
 abstract final class DngRawDecoder {
   static DngHeaderInfo parseHeader(Uint8List bytes) {
+    // Avoid copying an entire JPEG/PNG into the native TIFF parser.
+    if (bytes.length < 8 ||
+        bytes[0] != bytes[1] ||
+        (bytes[0] != 0x49 && bytes[0] != 0x4d)) {
+      return const DngHeaderInfo();
+    }
     final native = NativeFfiEngine.instance.parseDngHeader(bytes);
     if (native != null) return native;
     return _parseDartFallback(bytes);

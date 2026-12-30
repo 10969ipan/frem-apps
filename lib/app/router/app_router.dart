@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/services/app_startup.dart';
 import '../../core/widgets/frem_scaffold_shell.dart';
 import '../../features/editor/presentation/edit_hub_screen.dart';
 import '../../features/editor/presentation/editor_workspace_screen.dart';
@@ -19,9 +20,11 @@ import '../../features/tools/presentation/preset_manager_screen.dart';
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'frem_root');
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  final done = ref.read(startupProvider).completed;
+  final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/splash',
+    initialLocation: done ? '/home' : '/splash',
+    redirect: (_, state) => done && const {'/language', '/splash'}.contains(state.uri.path) ? '/home' : null,
     routes: [
       GoRoute(
         path: '/splash',
@@ -125,4 +128,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.onDispose(router.dispose);
+  return router;
 });

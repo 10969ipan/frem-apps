@@ -59,7 +59,7 @@ uniform vec4 u_hslGreen;
 uniform vec4 u_hslAqua;
 uniform vec4 u_hslBlue;
 uniform vec4 u_hslPurple;
-uniform vec4 u_hslMagenta;
+uniform vec4 u_hslMagenta; // w: any selective HSL adjustment enabled
 
 uniform sampler2D u_image;
 uniform sampler2D u_subjectMask;
@@ -643,7 +643,9 @@ void main() {
   );
 
   // 6. Selective HSL
-  color = applyHslBands(color);
+  if (u_hslMagenta.w > 0.5) {
+    color = applyHslBands(color);
+  }
 
   // 7. Saturation & Vibrance
   float l = getLuma(color);

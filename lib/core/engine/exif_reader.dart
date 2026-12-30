@@ -3,9 +3,43 @@ import 'dart:typed_data';
 
 import 'package:exif/exif.dart';
 
+import '../services/android_gallery.dart';
 import 'dng_raw_decoder.dart';
 
 class PhotoExifSummary {
+  factory PhotoExifSummary.fromAndroid(Map tags) {
+    final f = (tags['aperture'] as num?) ?? 1.8;
+    final aperture = 'f/${f.toStringAsFixed(1)}';
+    final mm = tags['focal'] as num?;
+    final focal = mm == null ? null : '${mm.round()}mm';
+    final make = (tags['make'] as String? ?? '').trim();
+    final model = (tags['model'] as String? ?? '').trim();
+    final camera = model.toLowerCase().startsWith(make.toLowerCase())
+        ? model
+        : '$make $model'.trim();
+    final lens = (tags['lens'] as String? ?? '').trim();
+    final seconds = tags['seconds'] as num?;
+    String? shutter;
+    if (seconds != null && seconds > 0) {
+      final reciprocal = 1 / seconds;
+      shutter = seconds < 1 && (reciprocal - reciprocal.round()).abs() < 0.001
+          ? '1/${reciprocal.round()}'
+          : seconds.toString();
+    }
+    return PhotoExifSummary(
+      iso: tags['iso'] as int? ?? 100,
+      aperture: aperture,
+      focalLengthMm: focal,
+      shutterSpeed: shutter,
+      dpi: (tags['dpi'] as num? ?? 300).round().clamp(72, 600),
+      lensModel: lens.isNotEmpty
+          ? lens
+          : camera.isEmpty
+          ? 'Camera Lens'
+          : '$camera · ${[?focal, aperture].join(' ')}',
+    );
+  }
+
   const PhotoExifSummary({
     this.iso = 100,
     this.aperture = 'f/1.8',
@@ -33,6 +67,12 @@ abstract final class FremExifReader {
     try {
       final file = File(path);
       if (!await file.exists()) return const PhotoExifSummary();
+      if (Platform.isAndroid &&
+          RegExp(r'\.(jpe?g|heic|heif|png|webp)$', caseSensitive: false)
+              .hasMatch(path)) {
+        final tags = await AndroidGallery.readExif(path);
+        if (tags != null) return PhotoExifSummary.fromAndroid(tags);
+      }
       final bytes = await file.readAsBytes();
       return readFromBytes(bytes, fileName: path);
     } catch (_) {

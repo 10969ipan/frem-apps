@@ -3,6 +3,37 @@
 #include <cmath>
 #include <cstring>
 #include <vector>
+#if defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
+
+namespace {
+void load_luma_row(const uint8_t* src, int width, float* dst) {
+  int x = 0;
+#if defined(__ARM_NEON)
+  // Deinterleave eight RGBA pixels, then widen each channel before weighting.
+  const auto luma4 = [](uint16x4_t r, uint16x4_t g, uint16x4_t b) {
+    const auto as_float = [](uint16x4_t v) {
+      return vcvtq_f32_u32(vmovl_u16(v));
+    };
+    auto y = vmulq_n_f32(as_float(r), 0.2126f);
+    y = vmlaq_n_f32(y, as_float(g), 0.7152f);
+    return vmlaq_n_f32(y, as_float(b), 0.0722f);
+  };
+  for (; x <= width - 8; x += 8, src += 32) {
+    const auto pixels = vld4_u8(src);
+    const auto r = vmovl_u8(pixels.val[0]);
+    const auto g = vmovl_u8(pixels.val[1]);
+    const auto b = vmovl_u8(pixels.val[2]);
+    vst1q_f32(dst + x, luma4(vget_low_u16(r), vget_low_u16(g), vget_low_u16(b)));
+    vst1q_f32(dst + x + 4, luma4(vget_high_u16(r), vget_high_u16(g), vget_high_u16(b)));
+  }
+#endif
+  for (; x < width; ++x, src += 4) {
+    dst[x] = 0.2126f * src[0] + 0.7152f * src[1] + 0.0722f * src[2];
+  }
+}
+}  // namespace
 
 int32_t frem_compute_histogram_rgba(
     const uint8_t* rgba,
@@ -31,43 +62,47 @@ float frem_estimate_horizon_deg(
     int32_t height) {
   if (!rgba || width < 8 || height < 8) return 0.0f;
 
-  const int32_t total = width * height;
-  std::vector<float> luma(static_cast<size_t>(total));
-  for (int32_t i = 0; i < total; ++i) {
-    const int32_t o = i * 4;
-    luma[static_cast<size_t>(i)] =
-        0.2126f * rgba[o] + 0.7152f * rgba[o + 1] + 0.0722f * rgba[o + 2];
-  }
+  // The Sobel stencil needs only three consecutive rows.
+  const size_t stride = static_cast<size_t>(width) * 4;
+  if (static_cast<size_t>(width) > SIZE_MAX / 4 / height) return 0.0f;
+  std::vector<float> rows(static_cast<size_t>(width) * 3);
+  float* top = rows.data();
+  float* mid = top + width;
+  float* bottom = mid + width;
+  load_luma_row(rgba, width, top);
+  load_luma_row(rgba + stride, width, mid);
 
   double weighted_sum = 0.0;
   double total_weight = 0.0;
   constexpr double kRadToDeg = 180.0 / 3.14159265358979323846;
 
   for (int32_t y = 1; y < height - 1; ++y) {
+    load_luma_row(rgba + (y + 1) * stride, width, bottom);
     for (int32_t x = 1; x < width - 1; ++x) {
-      const float tl = luma[static_cast<size_t>((y - 1) * width + (x - 1))];
-      const float tc = luma[static_cast<size_t>((y - 1) * width + x)];
-      const float tr = luma[static_cast<size_t>((y - 1) * width + (x + 1))];
-      const float ml = luma[static_cast<size_t>(y * width + (x - 1))];
-      const float mr = luma[static_cast<size_t>(y * width + (x + 1))];
-      const float bl = luma[static_cast<size_t>((y + 1) * width + (x - 1))];
-      const float bc = luma[static_cast<size_t>((y + 1) * width + x)];
-      const float br = luma[static_cast<size_t>((y + 1) * width + (x + 1))];
-
-      const float gx = -tl + tr - 2.0f * ml + 2.0f * mr - bl + br;
-      const float gy = -tl - 2.0f * tc - tr + bl + 2.0f * bc + br;
-      const double mag = std::sqrt(static_cast<double>(gx * gx + gy * gy));
-      if (mag < 65.0) continue;
+      const float gx = -top[x-1] + top[x+1] - 2.0f * mid[x-1] +
+                       2.0f * mid[x+1] - bottom[x-1] + bottom[x+1];
+      const float gy = -top[x-1] - 2.0f * top[x] - top[x+1] +
+                       bottom[x-1] + 2.0f * bottom[x] + bottom[x+1];
+      const float mag2 = gx * gx + gy * gy;
+      if (mag2 < 65.0f * 65.0f) continue;
+      // tan(12 degrees) < 0.213. Keep a margin and retain the exact check below.
+      const float ax = std::fabs(gx), ay = std::fabs(gy);
+      if (ax > 0.213f * ay && ay > 0.213f * ax) continue;
 
       double deg = std::atan2(static_cast<double>(gy), static_cast<double>(gx)) * kRadToDeg - 90.0;
       while (deg <= -45.0) deg += 90.0;
       while (deg > 45.0) deg -= 90.0;
 
       if (std::fabs(deg) <= 12.0) {
+        const double mag = std::sqrt(static_cast<double>(mag2));
         weighted_sum += deg * mag;
         total_weight += mag;
       }
     }
+    float* reuse = top;
+    top = mid;
+    mid = bottom;
+    bottom = reuse;
   }
 
   if (total_weight < 1200.0) return 0.0f;

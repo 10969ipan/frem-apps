@@ -13,8 +13,10 @@ import '../models/edit_config.dart';
 import '../models/export_options.dart';
 import '../models/photo_asset.dart';
 import '../services/app_preferences_provider.dart';
+import '../services/background_export.dart';
 import '../services/gallery_saver_service.dart';
 import 'curve_lut.dart';
+import 'detail_blur.dart';
 import 'dng_raw_decoder.dart';
 import 'exif_reader.dart';
 import 'icc_exif_writer.dart';
@@ -189,6 +191,32 @@ class FremExportPipeline {
     SubjectMatte? precomputedSubjectMatte,
   }) async {
     _cancelled = false;
+    return BackgroundExport.run(
+      () => _render(
+        asset: asset,
+        config: config,
+        options: options,
+        onProgress: onProgress,
+        saveToGallery: saveToGallery,
+        saveAlbumName: saveAlbumName,
+        watermark: watermark,
+        precomputedSubjectMatte: precomputedSubjectMatte,
+      ),
+      enabled: saveToGallery,
+    );
+  }
+
+  Future<ExportResult> _render({
+    required PhotoAsset asset,
+    required EditConfig config,
+    required ExportOptions options,
+    required void Function(double, String) onProgress,
+    required bool saveToGallery,
+    required String saveAlbumName,
+    WatermarkExportSpec? watermark,
+    SubjectMatte? precomputedSubjectMatte,
+  }) async {
+    if (_cancelled) throw StateError('Export cancelled');
     onProgress(0.04, 'Memuat berkas resolusi penuh...');
 
     final rawSourceBytes = asset.isAsset
@@ -333,8 +361,10 @@ class FremExportPipeline {
       _exportIsolateEntry,
       _IsolateEnvelope(payload: payload, sendPort: receivePort.sendPort),
       onError: errorPort.sendPort,
+      onExit: receivePort.sendPort,
     );
     _activeIsolate = isolate;
+    if (_cancelled) isolate.kill(priority: Isolate.immediate);
 
     final errSub = errorPort.listen((err) {
       if (!completer.isCompleted) {
@@ -343,7 +373,11 @@ class FremExportPipeline {
     });
 
     final sub = receivePort.listen((msg) {
-      if (msg is _WorkerProgressMsg) {
+      if (msg == null && !completer.isCompleted) {
+        completer.completeError(StateError(
+          _cancelled ? 'Export cancelled' : 'Export worker stopped',
+        ));
+      } else if (msg is _WorkerProgressMsg) {
         if (!_cancelled) {
           onProgress(msg.progress, msg.stage);
         }
@@ -376,21 +410,24 @@ class FremExportPipeline {
     WatermarkExportSpec? watermark,
   }) async {
     _cancelled = false;
-    final results = <ExportResult>[];
-    for (var i = 0; i < assets.length; i++) {
-      if (_cancelled) break;
-      final item = assets[i];
-      final res = await export(
-        asset: item,
-        config: configFor(item.id),
-        options: options,
-        saveAlbumName: saveAlbumName,
-        watermark: watermark,
-        onProgress: (p, _) => onProgress(i + 1, assets.length, p),
-      );
-      results.add(res);
-    }
-    return results;
+    return BackgroundExport.run(() async {
+      final results = <ExportResult>[];
+      for (var i = 0; i < assets.length; i++) {
+        if (_cancelled) break;
+        final item = assets[i];
+        final res = await _render(
+          asset: item,
+          config: configFor(item.id),
+          options: options,
+          saveToGallery: true,
+          saveAlbumName: saveAlbumName,
+          watermark: watermark,
+          onProgress: (p, _) => onProgress(i + 1, assets.length, p),
+        );
+        results.add(res);
+      }
+      return results;
+    }, enabled: assets.isNotEmpty);
   }
 
   Future<bool> shareFile(String path, {String? text}) async {
@@ -701,12 +738,12 @@ _ExportWorkerOutput _runExportWorker(
   }
 
   // Optional fast blurred copies for Pro Effects (Clarity, Glow) & Detail (Texture/Sharpen/NR)
-  img.Image? fineBlurCopy;
+  DetailBlur? fineBlurCopy;
   if (fxTexture.abs() > 0.004 ||
       detSharpen > 0.004 ||
       detNr > 0.004 ||
       detColorNr > 0.004) {
-    fineBlurCopy = img.gaussianBlur(working.clone(), radius: 1);
+    fineBlurCopy = DetailBlur(working);
   }
 
   img.Image? wideBlurCopy;
@@ -729,6 +766,7 @@ _ExportWorkerOutput _runExportWorker(
   final reportInterval = math.max(1, h ~/ 28); // ~28 smooth real-time updates across scanlines
 
   for (var y = 0; y < h; y++) {
+    fineBlurCopy?.beginRow(y);
     if (y % reportInterval == 0) {
       final frac = y / math.max(1, h);
       final p = 0.28 + frac * 0.48; // 28% -> 76% real-time scanline render

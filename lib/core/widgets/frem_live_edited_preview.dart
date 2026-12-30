@@ -34,6 +34,7 @@ class FremLiveEditedPreview extends ConsumerStatefulWidget {
 }
 
 class _FremLiveEditedPreviewState extends ConsumerState<FremLiveEditedPreview> {
+  int _generation = 0;
   DecodedPhotoProxy? _proxy;
   ui.Image? _subjectMaskImage;
 
@@ -53,37 +54,46 @@ class _FremLiveEditedPreviewState extends ConsumerState<FremLiveEditedPreview> {
   }
 
   Future<void> _load() async {
+    final generation = ++_generation;
+    DecodedPhotoProxy? pending;
+    ui.Image? nextMask;
     try {
       final proxy = await ref.read(photoProxyLoaderProvider).load(widget.asset);
-      if (!mounted) return;
-
-      ui.Image? nextMask;
-      if (widget.config.backgroundRemoval.mode !=
-          BackgroundReplacementMode.none) {
-        final base = SubjectMaskEngine.computeBaseMatte(proxy.maskProxyRgba);
-        final composed = SubjectMaskEngine.applyBrushStrokes(
-          base,
-          widget.config.backgroundRemoval.brushStrokes,
+      pending = proxy;
+      if (!mounted || generation != _generation) return;
+      final bg = widget.config.backgroundRemoval;
+      if (bg.mode != BackgroundReplacementMode.none) {
+        final base = SubjectMaskEngine.computeBaseMatteWithSize(
+          proxy.maskProxyRgba,
+          proxy.maskWidth,
+          proxy.maskHeight,
         );
-        nextMask = await SubjectMaskEngine.matteToUiImage(composed);
+        final composed = SubjectMaskEngine.applyBrushStrokesToMatte(
+          base,
+          bg.brushStrokes,
+        );
+        nextMask = await SubjectMaskEngine.matteObjToUiImage(composed);
       }
-
-      if (!mounted) {
-        nextMask?.dispose();
-        return;
-      }
-
-      final oldMask = _subjectMaskImage;
+      if (!mounted || generation != _generation) return;
+      _proxy?.dispose();
+      _subjectMaskImage?.dispose();
       setState(() {
         _proxy = proxy;
         _subjectMaskImage = nextMask;
       });
-      oldMask?.dispose();
-    } catch (_) {}
+      pending = null;
+      nextMask = null;
+    } catch (_) {
+      // Keep the fallback thumbnail if the source cannot be decoded.
+    } finally {
+      pending?.dispose();
+      nextMask?.dispose();
+    }
   }
 
   @override
   void dispose() {
+    _proxy?.dispose();
     _subjectMaskImage?.dispose();
     super.dispose();
   }

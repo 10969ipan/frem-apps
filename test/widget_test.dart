@@ -17,8 +17,10 @@ import 'package:frem/features/home/presentation/studio_feature_preview.dart';
 import 'package:frem/features/tools/presentation/preset_manager_screen.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets(
       'Frem launches with logo, shows 6 Home studio features, and switches Dark/Light theme without restarting',
       (WidgetTester tester) async {

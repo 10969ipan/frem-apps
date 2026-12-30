@@ -11,6 +11,7 @@ import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/widgets/copied_preset_banner.dart';
+import '../../../core/widgets/camera_button.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
 import 'studio_feature_preview.dart';
 
@@ -137,6 +138,7 @@ class HomeScreen extends ConsumerWidget {
         titleSpacing: FremSpacing.pageMargin,
         title: const FremLogo(height: 22),
         actions: [
+          const CameraButton(),
           IconButton(
             tooltip: l10n.trImport,
             icon: const Icon(Symbols.add_photo_alternate_rounded, size: 22),
