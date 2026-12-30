@@ -27,8 +27,8 @@
   </p>
 
   <div align="center">
-    <a href="https://github.com/10969ipan/frem-apps/releases/latest">
-      <img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?style=for-the-badge&color=2563EB&labelColor=111115&logo=github" alt="Latest Version" />
+    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.0.0">
+      <img src="https://img.shields.io/badge/v1.0.0-Beta-F59E0B?style=for-the-badge&labelColor=111115&logo=github" alt="Frem v1.0.0 Beta" />
     </a>
     <a href="https://github.com/10969ipan/frem-apps/releases">
       <img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&color=2563EB&labelColor=111115&logo=github" alt="Downloads" />
@@ -232,12 +232,12 @@ flowchart TB
     <tr>
       <td align="center">
         <a href="https://github.com/10969ipan/frem-apps/releases/download/v1.0.0/frem-apps.apk">
-          <img src="https://img.shields.io/badge/Download%20frem--apps.apk-v1.0.0%20(92.7%20MB)-2563EB?style=for-the-badge&logo=android&logoColor=white&labelColor=111115" alt="Download frem-apps.apk" />
+          <img src="https://img.shields.io/badge/Download%20frem--apps.apk-v1.0.0%20Beta%20(92.7%20MB)-2563EB?style=for-the-badge&logo=android&logoColor=white&labelColor=111115" alt="Download frem-apps.apk" />
         </a>
       </td>
       <td align="center">
         <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.0.0">
-          <img src="https://img.shields.io/badge/GitHub%20Releases-v1.0.0-3F3F46?style=for-the-badge&logo=github&logoColor=white&labelColor=111115" alt="GitHub Releases" />
+          <img src="https://img.shields.io/badge/GitHub%20Releases-v1.0.0%20Beta-3F3F46?style=for-the-badge&logo=github&logoColor=white&labelColor=111115" alt="GitHub Releases" />
         </a>
       </td>
     </tr>
