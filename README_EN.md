@@ -1,8 +1,12 @@
 <div align="center">
 
-  <img src="assets/icons/frem_app_icon_512.png" width="150" height="150" alt="Frem Logo" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/frem_logo_dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/frem_logo_light.png" />
+    <img src="docs/assets/frem_logo_light.png" width="260" alt="Frem" />
+  </picture>
 
-  <h1>Frem</h1>
+  <br /><br />
 
   <p align="center">
     <a href="README.md">
@@ -11,12 +15,6 @@
     <a href="README_EN.md">
       <img src="https://img.shields.io/badge/%F0%9F%87%BA%F0%9F%87%B8%20English-2563EB?style=for-the-badge&labelColor=111115" alt="English" />
     </a>
-  </p>
-
-  <p align="center">
-    <strong>Minimalist monochrome mobile photo editing app for Android &amp; iOS.</strong>
-    <br />
-    <em>Built with Flutter, real-time GLSL GPU shaders, and Native C++17 for smooth 60 fps performance and low RAM usage on entry-level devices (2–4 GB RAM) — 100% on-device.</em>
   </p>
 
   <p align="center">
@@ -275,7 +273,10 @@ All editing, histogram analysis, subject segmentation, and image export happen *
 ---
 
 <div align="center">
-  <img src="assets/icons/frem_app_icon_512.png" width="56" height="56" alt="Frem" />
-  <p><b>Frem</b> — Lightweight photo editing studio for Android &amp; iOS.</p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/frem_logo_dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/frem_logo_light.png" />
+    <img src="docs/assets/frem_logo_light.png" width="110" alt="Frem" />
+  </picture>
   <p><sub>If you find this project useful, please consider giving it a ⭐</sub></p>
 </div>

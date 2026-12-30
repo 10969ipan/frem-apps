@@ -1,10 +1,12 @@
 <div align="center">
 
-<img src="../assets/icons/frem_app_icon_512.png" alt="Frem Logo" width="88" height="88" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/frem_logo_dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/frem_logo_light.png" />
+  <img src="assets/frem_logo_light.png" width="220" alt="Frem" />
+</picture>
 
-# Dokumentasi Arsitektur — Frem
-
-Spesifikasi arsitektur teknis, alur pemrosesan citra, manajemen memori, serta pemetaan modul aplikasi mobile editing foto **Frem** untuk **Android & iOS** (dioptimalkan untuk perangkat entry-level RAM 2–4 GB).
+# Dokumentasi Arsitektur
 
 </div>
 

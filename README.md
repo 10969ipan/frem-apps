@@ -1,8 +1,12 @@
 <div align="center">
 
-  <img src="assets/icons/frem_app_icon_512.png" width="150" height="150" alt="Frem Logo" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/frem_logo_dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/frem_logo_light.png" />
+    <img src="docs/assets/frem_logo_light.png" width="260" alt="Frem" />
+  </picture>
 
-  <h1>Frem</h1>
+  <br /><br />
 
   <p align="center">
     <a href="README.md">
@@ -11,12 +15,6 @@
     <a href="README_EN.md">
       <img src="https://img.shields.io/badge/%F0%9F%87%BA%F0%9F%87%B8%20English-3F3F46?style=for-the-badge&labelColor=111115" alt="English" />
     </a>
-  </p>
-
-  <p align="center">
-    <strong>Aplikasi mobile editing foto minimalis-monokrom untuk Android &amp; iOS.</strong>
-    <br />
-    <em>Dirancang dengan arsitektur Flutter, GPU GLSL Shader, dan Native C++17 agar ringan, responsif 60 fps, hemat RAM pada perangkat entry-level (2–4 GB), dan bekerja 100% lokal di perangkat.</em>
   </p>
 
   <p align="center">
@@ -340,7 +338,10 @@ Menemukan bug atau ingin mengusulkan fitur baru? Silakan buka laporan melalui ha
 ---
 
 <div align="center">
-  <img src="assets/icons/frem_app_icon_512.png" width="56" height="56" alt="Frem" />
-  <p><b>Frem</b> — Studio editing foto ringan untuk Android &amp; iOS.</p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/frem_logo_dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/frem_logo_light.png" />
+    <img src="docs/assets/frem_logo_light.png" width="110" alt="Frem" />
+  </picture>
   <p><sub>Jika proyek ini bermanfaat, pertimbangkan untuk memberikan ⭐ pada repository ini.</sub></p>
 </div>
