@@ -5,7 +5,6 @@ import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frem/core/engine/ai_enhance_engine.dart';
 import 'package:frem/core/engine/dng_raw_decoder.dart';
 import 'package:frem/core/engine/export_pipeline.dart';
 import 'package:frem/core/engine/gpu_shader_renderer.dart';
@@ -17,14 +16,11 @@ import 'package:frem/core/models/edit_config.dart';
 import 'package:frem/core/models/export_options.dart';
 import 'package:frem/core/models/photo_asset.dart';
 import 'package:frem/core/models/preset_change_summary.dart';
-import 'package:frem/core/services/ai_text_edit_service.dart';
 import 'package:frem/core/services/app_preferences_provider.dart';
-import 'package:frem/core/services/cloud_studio_ai_service.dart';
 import 'package:frem/core/services/edited_thumb_cache.dart';
 import 'package:frem/core/services/photo_library_provider.dart';
 import 'package:frem/core/services/share_service.dart';
 import 'package:frem/features/editor/crop/presentation/crop_overlay.dart';
-import 'package:frem/features/tools/presentation/object_removal_screen.dart';
 import 'package:image/image.dart' as img;
 
 void main() {
@@ -617,7 +613,7 @@ void main() {
       expect(parsedXmp.customConfig!.colorGrading.shadowHue, closeTo(215, 1e-4));
       expect(parsedXmp.customConfig!.colorGrading.highlightSat, closeTo(28, 1e-4));
 
-      // Edit Snapshots in PhotoLibraryController & Gemini API key preference
+      // Edit Snapshots in PhotoLibraryController
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final libCtrl = container.read(photoLibraryProvider.notifier);
@@ -626,12 +622,6 @@ void main() {
       expect(snap.name, 'Look Senja v1');
       libCtrl.deleteEditSnapshot('photo-a', snap.id);
       expect(container.read(photoLibraryProvider).snapshotsFor('photo-a'), isEmpty);
-
-      final prefsCtrl = container.read(appPreferencesProvider.notifier);
-      prefsCtrl.setGeminiApiKey('AIzaTestKey123');
-      expect(container.read(appPreferencesProvider).hasGeminiApiKey, isTrue);
-      prefsCtrl.setGeminiApiKey('');
-      expect(container.read(appPreferencesProvider).hasGeminiApiKey, isFalse);
 
       // CPU Export with 3-Way Grading + Perspective + Portrait Bokeh
       final tmpDir = await Directory.systemTemp.createTemp('frem_ai_exp_');
@@ -661,24 +651,7 @@ void main() {
       expect(out.height, 96);
     });
 
-    test('On-Device AI Scene Classifier, AI Smart Crop, Offline Text-to-Edit & 2x Super-Resolution Enhance', () async {
-      // 1. Scene Classifier detects Portrait when faces are provided
-      final hist = Uint8List(96 * 96 * 4);
-      for (var i = 0; i < 96 * 96; i++) {
-        hist[i * 4] = 160;
-        hist[i * 4 + 1] = 135;
-        hist[i * 4 + 2] = 120;
-        hist[i * 4 + 3] = 255;
-      }
-      final portraitScene = FremOnDeviceAiEngine.analyzeScene(
-        histogramRgba96: hist,
-        currentConfig: const EditConfig(),
-        detectedFaces: const [Rect.fromLTWH(0.60, 0.15, 0.25, 0.28)],
-      );
-      expect(portraitScene.scene, FremSceneType.portrait);
-      expect(portraitScene.recommendedPresetIds.length, 3);
-
-      // 2. AI Smart Crop shifts crop toward detected face on right side of landscape frame
+    test('Face-aware crop framing utility shifts crop cleanly toward detected face', () {
       final smartCrop = FremOnDeviceAiEngine.computeSmartCrop(
         current: const CropAdjustment(),
         imageAspect: 16 / 9,
@@ -688,60 +661,16 @@ void main() {
       );
       expect(smartCrop.left, greaterThan(0.30));
       expect(smartCrop.aspectPresetId, 'ig_square');
-
-      // 3. Offline AI Text-to-Edit parses Indonesian/English natural-language prompts
-      final textRes = FremAiTextEditService.applyOfflinePrompt(
-        prompt: 'Hangat seperti senja dramatis dengan bokeh f/1.8 dan grain',
-        current: const EditConfig(),
-      );
-      expect(textRes.usedCloudAi, isFalse);
-      expect(textRes.config.color.temperatureK, greaterThan(5500));
-      expect(textRes.config.lensBlur.amount, greaterThan(0.3));
-      expect(textRes.config.effects.grain, greaterThan(0));
-
-      // 4. AI 2x Super-Resolution Enhance doubles resolution cleanly
-      final tmpDir = await Directory.systemTemp.createTemp('frem_enhance_2x_');
-      addTearDown(() => tmpDir.delete(recursive: true));
-      final lowRes = img.Image(width: 60, height: 40);
-      img.fill(lowRes, color: img.ColorRgb8(110, 140, 180));
-      final srcFile = File('${tmpDir.path}${Platform.pathSeparator}low.jpg');
-      await srcFile.writeAsBytes(img.encodeJpg(lowRes, quality: 85));
-
-      final enhanced = await FremAiEnhanceEngine.enhanceAndUpscale2x(
-        sourcePath: srcFile.path,
-      );
-      addTearDown(() {
-        final f = File(enhanced.outputPath);
-        if (f.existsSync()) f.deleteSync();
-      });
-      expect(enhanced.originalWidth, 60);
-      expect(enhanced.originalHeight, 40);
-      expect(enhanced.enhancedWidth, 120);
-      expect(enhanced.enhancedHeight, 80);
-      expect(File(enhanced.outputPath).existsSync(), isTrue);
     });
 
-    test('Object Removal top-level Isolate inpaint, Aspect-Preserving Rotation, ML Kit Defringe & EditedThumbCache', () async {
-      // 1. Object removal inpaint removes a bright dot on dark uniform photo cleanly
-      final bg = img.Image(width: 96, height: 72);
-      img.fill(bg, color: img.ColorRgb8(40, 45, 50));
-      for (var y = 30; y < 42; y++) {
-        for (var x = 42; x < 54; x++) {
-          bg.setPixelRgb(x, y, 240, 240, 240);
-        }
-      }
-      final srcBytes = Uint8List.fromList(img.encodeJpg(bg, quality: 95));
-      final cleanedBytes = await runFremObjectRemovalInpaint(
-        srcBytes,
-        const [
-          [0.5, 0.5, 0.14],
-        ],
-      );
-      final cleaned = img.decodeImage(cleanedBytes)!;
-      expect(cleaned.width, 96);
-      expect(cleaned.height, 72);
-      // Bright white center dot should now blend down close to surrounding dark color
-      expect(cleaned.getPixel(48, 36).r, lessThan(95));
+    test('Aspect-preserving Color-Guided Filter Background Removal, SubjectMatteCache, Horizon Rotation & EditedThumbCache', () async {
+      // 1. Aspect-preserving matte dimensions prevent squishing on non-square photos
+      final (pw, ph) = SubjectMaskEngine.computeMatteDimensions(3000, 4000);
+      expect(pw, 480);
+      expect(ph, 640);
+      final (lw, lh) = SubjectMaskEngine.computeMatteDimensions(4000, 2000);
+      expect(lw, 640);
+      expect(lh, 320);
 
       // 2. Non-square portrait Horizon Rotation (-30 deg) keeps exact 80x120 dimensions & no black corners
       final tmpDir = await Directory.systemTemp.createTemp('frem_rot_test_');
@@ -772,41 +701,59 @@ void main() {
       // Corner pixel must remain warm photo color (no black rotation triangles!)
       expect(rotImg.getPixel(2, 2).r, greaterThan(140));
 
-      // 3. ML Kit Matte Defringe suppresses red halo pixels on subject rim
-      const sz = SubjectMaskEngine.maskSize;
-      final rgba = Uint8List(sz * sz * 4);
-      final rawMatte = Uint8List(sz * sz);
-      for (var y = 0; y < sz; y++) {
-        for (var x = 0; x < sz; x++) {
-          final inside = x >= 80 && x <= 240 && y >= 60 && y <= 260;
-          final onRedHaloRim = !inside && x >= 77 && x <= 243 && y >= 57 && y <= 263;
-          final o = (y * sz + x) * 4;
+      // 3. Color-Guided Filter + Halo Defringe produces crisp interior & removes red fringe
+      const mw = 240;
+      const mh = 320;
+      final rgba = Uint8List(mw * mh * 4);
+      final rawMatte = Uint8List(mw * mh);
+      for (var y = 0; y < mh; y++) {
+        for (var x = 0; x < mw; x++) {
+          final inside = x >= 60 && x <= 180 && y >= 50 && y <= 270;
+          final onRedHaloRim =
+              !inside && x >= 57 && x <= 183 && y >= 47 && y <= 273;
+          final o = (y * mw + x) * 4;
           if (inside) {
             rgba[o] = 30;
             rgba[o + 1] = 30;
             rgba[o + 2] = 35;
             rgba[o + 3] = 255;
-            rawMatte[y * sz + x] = 255;
+            rawMatte[y * mw + x] = 255;
           } else {
             rgba[o] = 215;
             rgba[o + 1] = 30;
             rgba[o + 2] = 30;
             rgba[o + 3] = 255;
-            rawMatte[y * sz + x] = onRedHaloRim ? 160 : 0;
+            rawMatte[y * mw + x] = onRedHaloRim ? 165 : 0;
           }
         }
       }
-      final refined = SubjectMaskEngine.refineMlKitMatte(rawMatte, rgba);
-      // Red-contaminated halo pixel at (78, 160) should be pruned well below 160
-      expect(refined[160 * sz + 78], lessThan(90));
-      // Deep interior subject stays crisp
-      expect(refined[160 * sz + 160], greaterThan(230));
+      final refined = SubjectMaskEngine.refineMlKitMatteWithSize(
+        rawMatte,
+        rgba,
+        mw,
+        mh,
+      );
+      // Red-contaminated halo pixel at (58, 160) is cleanly pruned
+      expect(refined[160 * mw + 58], lessThan(85));
+      // Deep interior subject stays crisp & solid (zero blurry fade)
+      expect(refined[160 * mw + 120], greaterThan(245));
+      // Deep background is completely transparent (zero misty haze)
+      expect(refined[10 * mw + 10], lessThan(5));
 
-      // 4. FremEditedThumbCache detects complex edits & hashes deterministically
-      const bgCfg = EditConfig(
+      // 4. FremSubjectMatteCache bounds LRU to 2 entries
+      FremSubjectMatteCache.clear();
+      final mObj = SubjectMatte(width: mw, height: mh, data: refined);
+      FremSubjectMatteCache.put('a', mObj);
+      FremSubjectMatteCache.put('b', mObj);
+      FremSubjectMatteCache.put('c', mObj);
+      expect(FremSubjectMatteCache.get('a'), isNull);
+      expect(FremSubjectMatteCache.get('b'), isNotNull);
+      expect(FremSubjectMatteCache.get('c'), isNotNull);
+
+      // 5. Export reuses precomputed SubjectMatte for pixel-accurate seamless PNG cutout
+      final bgCfg = const EditConfig(
         backgroundRemoval: BackgroundRemovalAdjustment(
-          mode: BackgroundReplacementMode.color,
-          backgroundColorValue: 0xFF2563EB,
+          mode: BackgroundReplacementMode.transparent,
         ),
       );
       expect(FremEditedThumbCache.needsRenderedThumbnail(bgCfg), isTrue);
@@ -814,139 +761,29 @@ void main() {
         FremEditedThumbCache.keyFor('p1', bgCfg),
         FremEditedThumbCache.keyFor('p1', bgCfg.copyWith(showOriginal: true)),
       );
-
-      // 5. Cloud Studio AI helpers (ClipDrop LaMa mask PNG & Remove.bg alpha matte extraction)
-      final maskPng = await FremCloudStudioAiService.buildBinaryMaskPng(
-        width: 80,
-        height: 60,
-        strokes: const [
-          [0.5, 0.5, 0.15],
-        ],
+      final cutOut = await FremExportPipeline().export(
+        asset: PhotoAsset(
+          id: 'c',
+          title: 'p',
+          fileName: 'p.jpg',
+          filePath: pFile.path,
+          updatedAt: DateTime.now(),
+          isAsset: false,
+          width: 80,
+          height: 120,
+        ),
+        config: bgCfg,
+        options: const ExportOptions(
+          format: ExportFormat.pngTransparent,
+          keepTransparency: true,
+        ),
+        precomputedSubjectMatte: mObj,
+        saveToGallery: false,
+        onProgress: (_, _) {},
       );
-      final decodedMask = img.decodePng(maskPng)!;
-      expect(decodedMask.width, 80);
-      expect(decodedMask.height, 60);
-      expect(decodedMask.getPixel(40, 30).r, 255); // White masked center
-      expect(decodedMask.getPixel(2, 2).r, 0); // Black unmasked corner
-
-      final cutPngImg = img.Image(width: 64, height: 64, numChannels: 4);
-      img.fill(cutPngImg, color: img.ColorRgba8(0, 0, 0, 0));
-      for (var y = 16; y < 48; y++) {
-        for (var x = 16; x < 48; x++) {
-          cutPngImg.setPixelRgba(x, y, 200, 180, 160, 255);
-        }
-      }
-      final extractedMatte =
-          await FremCloudStudioAiService.extractAlphaMatteFromPng(
-        Uint8List.fromList(img.encodePng(cutPngImg)),
-      );
-      expect(extractedMatte, isNotNull);
-      expect(
-        extractedMatte!.length,
-        SubjectMaskEngine.maskSize * SubjectMaskEngine.maskSize,
-      );
-      expect(extractedMatte[4 * SubjectMaskEngine.maskSize + 4], 0);
-      expect(
-        extractedMatte[(SubjectMaskEngine.maskSize ~/ 2) *
-                SubjectMaskEngine.maskSize +
-            (SubjectMaskEngine.maskSize ~/ 2)],
-        255,
-      );
-
-      // 6. Optional ClipDrop & Remove.bg API keys in AppPreferencesController
-      final prefsContainer = ProviderContainer();
-      addTearDown(prefsContainer.dispose);
-      final pCtrl = prefsContainer.read(appPreferencesProvider.notifier);
-      pCtrl.setClipDropApiKey('cd_test_key');
-      pCtrl.setRemoveBgApiKey('rbg_test_key');
-      final pState = prefsContainer.read(appPreferencesProvider);
-      expect(pState.hasClipDropApiKey, isTrue);
-      expect(pState.hasRemoveBgApiKey, isTrue);
-      expect(pState.hasCloudBgRemovalKey, isTrue);
-      expect(pState.hasAnyCloudAiKey, isTrue);
-
-      // 7. Gemini Generative Object Removal: annotated highlight + seamless masked compositing
-      final origImg = img.Image(width: 80, height: 60);
-      img.fill(origImg, color: img.ColorRgb8(30, 50, 180)); // Blue original
-      final genImg = img.Image(width: 80, height: 60);
-      img.fill(genImg, color: img.ColorRgb8(40, 190, 60)); // Green generated fill
-      final origBytes = Uint8List.fromList(img.encodeJpg(origImg, quality: 96));
-      final genBytes = Uint8List.fromList(img.encodeJpg(genImg, quality: 96));
-
-      final annotated =
-          await FremCloudStudioAiService.buildAnnotatedHighlightJpeg(
-        originalBytes: origBytes,
-        strokes: const [
-          [0.5, 0.5, 0.16],
-        ],
-      );
-      final decAnn = img.decodeImage(annotated)!;
-      // Center stroke is painted bright magenta (high R, low G)
-      expect(decAnn.getPixel(40, 30).r, greaterThan(200));
-      expect(decAnn.getPixel(40, 30).g, lessThan(50));
-
-      final blended =
-          await FremCloudStudioAiService.compositeSeamlessMaskedFill(
-        originalBytes: origBytes,
-        generatedBytes: genBytes,
-        strokes: const [
-          [0.5, 0.5, 0.16],
-        ],
-      );
-      final decBlend = img.decodeImage(blended)!;
-      // Center takes green generated fill; corner stays 100% untouched blue original!
-      expect(decBlend.getPixel(40, 30).g, greaterThan(150));
-      expect(decBlend.getPixel(4, 4).b, greaterThan(150));
-      expect(decBlend.getPixel(4, 4).g, lessThan(80));
-
-      // 8. Cloudflare Workers AI 512x512 square context patch prep & seamless merge back
-      final wideImg = img.Image(width: 320, height: 200);
-      img.fill(wideImg, color: img.ColorRgb8(25, 45, 190)); // Blue base
-      final wideBytes = Uint8List.fromList(img.encodeJpg(wideImg, quality: 95));
-      final patch = await FremCloudStudioAiService.prepareSquareInpaintPatch(
-        originalBytes: wideBytes,
-        strokes: const [
-          [0.72, 0.50, 0.14],
-        ],
-      );
-      final decPatchImg = img.decodeImage(patch.patchImageBytes)!;
-      final decPatchMask = img.decodePng(patch.patchMaskBytes)!;
-      expect(decPatchImg.width, 512);
-      expect(decPatchImg.height, 512);
-      expect(decPatchMask.width, 512);
-      expect(decPatchMask.height, 512);
-
-      // Simulate Cloudflare AI returning a 512x512 green inpainted patch
-      final fakeCfOut = img.Image(width: 512, height: 512);
-      img.fill(fakeCfOut, color: img.ColorRgb8(35, 200, 65));
-      final cfMergedBytes =
-          await FremCloudStudioAiService.compositeSquarePatchBack(
-        originalBytes: wideBytes,
-        inpaintedPatchBytes: Uint8List.fromList(img.encodePng(fakeCfOut)),
-        cropX: patch.cropX,
-        cropY: patch.cropY,
-        cropSize: patch.cropSize,
-        strokes: const [
-          [0.72, 0.50, 0.14],
-        ],
-      );
-      final decCfMerged = img.decodeImage(cfMergedBytes)!;
-      expect(decCfMerged.width, 320);
-      expect(decCfMerged.height, 200);
-      // Erased region at (230, 100) takes green AI fill; far left (15, 100) stays untouched blue!
-      expect(decCfMerged.getPixel(230, 100).g, greaterThan(150));
-      expect(decCfMerged.getPixel(15, 100).b, greaterThan(150));
-      expect(decCfMerged.getPixel(15, 100).g, lessThan(80));
-
-      pCtrl.setCloudflareWorkerUrl('https://frem-ai-worker.demo.workers.dev/');
-      expect(
-        prefsContainer.read(appPreferencesProvider).cloudflareWorkerUrl,
-        'https://frem-ai-worker.demo.workers.dev',
-      );
-      expect(
-        prefsContainer.read(appPreferencesProvider).hasCloudflareWorkerUrl,
-        isTrue,
-      );
+      final cutPng = img.decodePng(await File(cutOut.outputPath).readAsBytes())!;
+      expect(cutPng.getPixel(40, 60).a, greaterThan(240));
+      expect(cutPng.getPixel(2, 2).a, lessThan(10));
     });
   });
 }

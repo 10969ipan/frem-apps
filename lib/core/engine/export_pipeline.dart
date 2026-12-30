@@ -186,6 +186,7 @@ class FremExportPipeline {
     bool saveToGallery = true,
     String saveAlbumName = 'Frem',
     WatermarkExportSpec? watermark,
+    SubjectMatte? precomputedSubjectMatte,
   }) async {
     _cancelled = false;
     onProgress(0.04, 'Memuat berkas resolusi penuh...');
@@ -213,6 +214,7 @@ class FremExportPipeline {
     if (_cancelled) throw StateError('Export cancelled');
     onProgress(0.08, 'Mendekode piksel sumber...');
 
+    final cachedMatte = precomputedSubjectMatte ?? FremSubjectMatteCache.get(asset.id);
     final encoded = await _runStreamingIsolate(
       payload: _ExportWorkerPayload(
         bytes: sourceBytes,
@@ -229,6 +231,9 @@ class FremExportPipeline {
         watermarkY: watermark?.y ?? 0.90,
         watermarkScale: watermark?.scale ?? 0.24,
         watermarkOpacity: watermark?.opacity ?? 0.78,
+        precomputedMatteBytes: cachedMatte?.data,
+        precomputedMatteWidth: cachedMatte?.width ?? 0,
+        precomputedMatteHeight: cachedMatte?.height ?? 0,
       ),
       onProgress: onProgress,
     );
@@ -428,6 +433,9 @@ class _ExportWorkerPayload {
     this.watermarkY = 0.90,
     this.watermarkScale = 0.24,
     this.watermarkOpacity = 0.78,
+    this.precomputedMatteBytes,
+    this.precomputedMatteWidth = 0,
+    this.precomputedMatteHeight = 0,
   });
 
   final Uint8List bytes;
@@ -444,6 +452,9 @@ class _ExportWorkerPayload {
   final double watermarkY;
   final double watermarkScale;
   final double watermarkOpacity;
+  final Uint8List? precomputedMatteBytes;
+  final int precomputedMatteWidth;
+  final int precomputedMatteHeight;
 }
 
 class _ExportWorkerOutput {
@@ -557,31 +568,46 @@ _ExportWorkerOutput _runExportWorker(
   final bgB = (bgArgb & 0xFF) / 255.0;
   final retouch = config.retouch;
 
-  Uint8List? subjectMatte;
+  SubjectMatte? subjectMatte;
   img.Image? blurredCopy;
   final needsBokeh = config.lensBlur.isActive;
   if (bgMode != BackgroundReplacementMode.none || needsBokeh) {
-    sendPort.send(const _WorkerProgressMsg(0.26, 'Memproses segmentasi AI subjek...'));
-    final small = img.copyResize(
-      working,
-      width: SubjectMaskEngine.maskSize,
-      height: SubjectMaskEngine.maskSize,
-      interpolation: img.Interpolation.linear,
-    );
-    final rgbaMask =
-        Uint8List(SubjectMaskEngine.maskSize * SubjectMaskEngine.maskSize * 4);
-    var k = 0;
-    for (var y = 0; y < SubjectMaskEngine.maskSize; y++) {
-      for (var x = 0; x < SubjectMaskEngine.maskSize; x++) {
-        final px = small.getPixel(x, y);
-        rgbaMask[k++] = px.r.toInt();
-        rgbaMask[k++] = px.g.toInt();
-        rgbaMask[k++] = px.b.toInt();
-        rgbaMask[k++] = 255;
+    sendPort.send(const _WorkerProgressMsg(0.26, 'Memproses segmentasi subjek HD...'));
+    final SubjectMatte baseMatte;
+    if (payload.precomputedMatteBytes != null &&
+        payload.precomputedMatteWidth > 16 &&
+        payload.precomputedMatteHeight > 16) {
+      baseMatte = SubjectMatte(
+        width: payload.precomputedMatteWidth,
+        height: payload.precomputedMatteHeight,
+        data: payload.precomputedMatteBytes!,
+      );
+    } else {
+      final (mw, mh) = SubjectMaskEngine.computeMatteDimensions(
+        working.width,
+        working.height,
+        maxEdge: SubjectMaskEngine.maxMaskEdge,
+      );
+      final small = img.copyResize(
+        working,
+        width: mw,
+        height: mh,
+        interpolation: img.Interpolation.linear,
+      );
+      final rgbaMask = Uint8List(mw * mh * 4);
+      var k = 0;
+      for (var y = 0; y < mh; y++) {
+        for (var x = 0; x < mw; x++) {
+          final px = small.getPixel(x, y);
+          rgbaMask[k++] = px.r.toInt();
+          rgbaMask[k++] = px.g.toInt();
+          rgbaMask[k++] = px.b.toInt();
+          rgbaMask[k++] = 255;
+        }
       }
+      baseMatte = SubjectMaskEngine.computeBaseMatteWithSize(rgbaMask, mw, mh);
     }
-    final baseMatte = SubjectMaskEngine.computeBaseMatte(rgbaMask);
-    subjectMatte = SubjectMaskEngine.applyBrushStrokes(
+    subjectMatte = SubjectMaskEngine.applyBrushStrokesToMatte(
       baseMatte,
       config.backgroundRemoval.brushStrokes,
     );
@@ -632,8 +658,8 @@ _ExportWorkerOutput _runExportWorker(
 
   final presetIdx = config.preset.resolvedShaderIndex;
   final presetInt = config.preset.intensity.clamp(0.0, 1.0);
-  final bgFeatherHalf = 0.09 + config.backgroundRemoval.edgeSmoothness * 0.15;
-  final bgCenter = config.backgroundRemoval.edgeRefineEnabled ? 0.56 : 0.47;
+  final bgFeatherHalf = 0.055 + config.backgroundRemoval.edgeSmoothness * 0.11;
+  final bgCenter = config.backgroundRemoval.edgeRefineEnabled ? 0.54 : 0.49;
 
   final fx = config.effects;
   final det = config.detail;
@@ -719,10 +745,63 @@ _ExportWorkerOutput _runExportWorker(
     final vNorm = y / math.max(1, h - 1);
     for (var x = 0; x < w; x++) {
       final p = working.getPixel(x, y);
+      final uNorm = x / math.max(1, w - 1);
       var r = p.rNormalized.toDouble();
       var g = p.gNormalized.toDouble();
       var b = p.bNormalized.toDouble();
       var a = p.aNormalized.toDouble();
+
+      // Pre-grade crisp subject mask & inward foreground color decontamination
+      // (matches live GLSL shader pixel-for-pixel with zero tone seam or halo!)
+      double preSubjectMask = 1.0;
+      if (subjectMatte != null && bgMode != BackgroundReplacementMode.none) {
+        final rawMask = subjectMatte.sampleSmooth(uNorm, vNorm);
+        final lo = bgCenter - bgFeatherHalf;
+        final hi = bgCenter + bgFeatherHalf;
+        final t = ((rawMask - lo) / math.max(0.001, hi - lo)).clamp(0.0, 1.0);
+        preSubjectMask = t * t * (3.0 - 2.0 * t);
+
+        if (preSubjectMask > 0.005 && preSubjectMask < 0.992) {
+          final step1X = math.max(2, (w * 0.0025).round());
+          final step1Y = math.max(2, (h * 0.0025).round());
+          final step2X = math.max(4, (w * 0.0055).round());
+          final step2Y = math.max(4, (h * 0.0055).round());
+          double fR = 0, fG = 0, fB = 0, fW = 0;
+          for (final off in [
+            (step1X, 0, 1.6), (-step1X, 0, 1.6),
+            (0, step1Y, 1.6), (0, -step1Y, 1.6),
+            (step2X, (step2Y * 0.7).round(), 1.0),
+            (-step2X, -(step2Y * 0.7).round(), 1.0),
+            ((step2X * 0.7).round(), -step2Y, 1.0),
+            (-(step2X * 0.7).round(), step2Y, 1.0),
+          ]) {
+            final nx = (x + off.$1).clamp(0, w - 1);
+            final ny = (y + off.$2).clamp(0, h - 1);
+            final nm = subjectMatte.sampleSmooth(
+              nx / math.max(1, w - 1),
+              ny / math.max(1, h - 1),
+            );
+            if (nm > 0.76) {
+              final nt = ((nm - 0.76) / 0.21).clamp(0.0, 1.0);
+              final wt = nt * nt * (3.0 - 2.0 * nt) * off.$3;
+              final np = working.getPixel(nx, ny);
+              fR += np.rNormalized * wt;
+              fG += np.gNormalized * wt;
+              fB += np.bNormalized * wt;
+              fW += wt;
+            }
+          }
+          if (fW > 0.04) {
+            final refineBoost =
+                config.backgroundRemoval.edgeRefineEnabled ? 0.08 : 0.0;
+            final despill =
+                ((1.0 - preSubjectMask) * 0.92 + refineBoost).clamp(0.0, 0.95);
+            r = r + ((fR / fW) - r) * despill;
+            g = g + ((fG / fW) - g) * despill;
+            b = b + ((fB / fW) - b) * despill;
+          }
+        }
+      }
 
       if (retouch.isActive) {
         final cb = -0.168736 * r - 0.331264 * g + 0.5 * b + 0.5;
@@ -915,7 +994,6 @@ _ExportWorkerOutput _runExportWorker(
             .clamp(0.0, 1.0);
       }
 
-      final uNorm = x / math.max(1, w - 1);
       for (final m in config.masks) {
         if (!m.enabled) continue;
         if (m.type == MaskLayerType.skyAi) {
@@ -951,8 +1029,7 @@ _ExportWorkerOutput _runExportWorker(
       }
 
       if (needsBokeh && subjectMatte != null && blurredCopy != null) {
-        final rawF =
-            SubjectMaskEngine.sampleBilinear(subjectMatte, uNorm, vNorm);
+        final rawF = subjectMatte.sampleSmooth(uNorm, vNorm);
         final ft = ((rawF - 0.32) / 0.36).clamp(0.0, 1.0);
         final focusM = ft * ft * (3.0 - 2.0 * ft);
         final blurW = (lensBlurInvert ? focusM : (1.0 - focusM)) *
@@ -1009,45 +1086,7 @@ _ExportWorkerOutput _runExportWorker(
       }
 
       if (subjectMatte != null && bgMode != BackgroundReplacementMode.none) {
-        final rawMask =
-            SubjectMaskEngine.sampleBilinear(subjectMatte, uNorm, vNorm);
-        final lo = bgCenter - bgFeatherHalf;
-        final hi = bgCenter + bgFeatherHalf;
-        final t = ((rawMask - lo) / math.max(0.001, hi - lo)).clamp(0.0, 1.0);
-        final mask = t * t * (3.0 - 2.0 * t);
-
-        // Edge foreground color decontamination (eliminates red/green backdrop halos)
-        if (mask > 0.01 && mask < 0.98) {
-          final stepX = math.max(2, (w * 0.005).round());
-          final stepY = math.max(2, (h * 0.005).round());
-          double fR = 0, fG = 0, fB = 0, fW = 0;
-          for (final off in [
-            (stepX, 0), (-stepX, 0), (0, stepY), (0, -stepY),
-            (stepX, stepY), (-stepX, -stepY), (stepX, -stepY), (-stepX, stepY),
-          ]) {
-            final nx = (x + off.$1).clamp(0, w - 1);
-            final ny = (y + off.$2).clamp(0, h - 1);
-            final nm = SubjectMaskEngine.sampleBilinear(
-              subjectMatte,
-              nx / math.max(1, w - 1),
-              ny / math.max(1, h - 1),
-            );
-            if (nm > 0.72) {
-              final wt = (nm - 0.70) * (nm - 0.70);
-              final np = working.getPixel(nx, ny);
-              fR += np.rNormalized * wt;
-              fG += np.gNormalized * wt;
-              fB += np.bNormalized * wt;
-              fW += wt;
-            }
-          }
-          if (fW > 0.01) {
-            final despill = ((1.0 - mask) * 0.85).clamp(0.0, 0.90);
-            r = r + ((fR / fW) - r) * despill;
-            g = g + ((fG / fW) - g) * despill;
-            b = b + ((fB / fW) - b) * despill;
-          }
-        }
+        final mask = preSubjectMask;
 
         if (bgMode == BackgroundReplacementMode.transparent &&
             payload.keepTransparency) {

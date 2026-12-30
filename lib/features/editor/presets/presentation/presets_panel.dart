@@ -4,7 +4,6 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/theme/frem_tokens.dart';
 import '../../../../core/engine/edit_history_controller.dart';
-import '../../../../core/engine/on_device_ai_engine.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/l10n/frem_l10n_ext.dart';
 import '../../../../core/models/edit_config.dart';
@@ -15,16 +14,14 @@ import '../../../../core/widgets/frem_photo_thumb.dart';
 import '../../../../core/widgets/frem_slider.dart';
 import '../../../../core/widgets/preset_details_sheet.dart';
 
-/// 3D LUT Presets panel (`workspace_editor_utama`) with AI Scene recommendations.
+/// 3D LUT Presets panel (`workspace_editor_utama`).
 class PresetsPanel extends ConsumerStatefulWidget {
   const PresetsPanel({
     required this.photo,
-    this.sceneAnalysis,
     super.key,
   });
 
   final PhotoAsset photo;
-  final FremSceneAnalysis? sceneAnalysis;
 
   @override
   ConsumerState<PresetsPanel> createState() => _PresetsPanelState();
@@ -54,9 +51,6 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
         ? PresetChangeSummary.forPreset(activePreset)
         : PresetChangeSummary.fromConfig(config);
 
-    final scene = widget.sceneAnalysis;
-    final isEn = l10n.localeName.startsWith('en');
-
     final categories = <({PresetCategory cat, String label})>[
       (cat: PresetCategory.all, label: l10n.filterAll),
       (cat: PresetCategory.film, label: l10n.filterFilm),
@@ -70,45 +64,13 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Row 1: Clean dedicated header (AI Scene badge on left, + Save Preset on right — NEVER overlaps categories)
+        // Row 1: Clean dedicated header (Presets title on left, + Save Preset on right)
         Row(
           children: [
-            if (scene != null)
-              GestureDetector(
-                onTap: () => ctrl.update(scene.suggestedConfig),
-                child: Container(
-                  height: 30,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 11),
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(FremRadius.full),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Symbols.auto_awesome_rounded,
-                        size: 13,
-                        color: scheme.onPrimaryContainer,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        '${l10n.trAiSceneRec} · ${isEn ? scene.labelEn : scene.labelId}',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              fontSize: 11,
-                              color: scheme.onPrimaryContainer,
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else
-              Text(
-                l10n.tabPreset,
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
+            Text(
+              l10n.tabPreset,
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
             const Spacer(),
             InkWell(
               borderRadius: BorderRadius.circular(FremRadius.full),
@@ -144,68 +106,7 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
           ],
         ),
 
-        // Row 2: Symmetrical AI Top-3 quick recommendation chips (centered vertically & horizontally)
-        if (scene != null && scene.recommendedPresetIds.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 30,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: scene.recommendedPresetIds.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 6),
-              itemBuilder: (context, idx) {
-                final pid = scene.recommendedPresetIds[idx];
-                final rec = allPresets.where((p) => p.id == pid).firstOrNull;
-                if (rec == null) return const SizedBox.shrink();
-                final active = config.preset.presetId == rec.id;
-                return GestureDetector(
-                  onTap: () {
-                    final nextCfg = config.copyWith(
-                      preset: PresetAdjustment(
-                        presetId: rec.id,
-                        intensity: config.preset.intensity,
-                        shaderIndex: rec.shaderIndex,
-                      ),
-                    );
-                    ctrl.update(nextCfg);
-                    ref.read(photoLibraryProvider.notifier).recordPresetUsage(
-                          presetId: rec.id,
-                          name: rec.name,
-                          shaderIndex: rec.shaderIndex,
-                          config: nextCfg,
-                        );
-                  },
-                  child: AnimatedContainer(
-                    duration: FremMotion.stateChange,
-                    height: 30,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: active
-                          ? scheme.primary.withValues(alpha: 0.16)
-                          : scheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(FremRadius.full),
-                      border: Border.all(
-                        color: active ? scheme.primary : scheme.outlineVariant,
-                      ),
-                    ),
-                    child: Text(
-                      rec.name,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            fontSize: 11,
-                            height: 1.0,
-                            color: active ? scheme.primary : scheme.onSurface,
-                          ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-
-        // Row 3: Full-width symmetrical Category Filter pills (clean spacing, never cramped/clipped)
+        // Row 2: Full-width symmetrical Category Filter pills
         const SizedBox(height: 8),
         SizedBox(
           height: 32,

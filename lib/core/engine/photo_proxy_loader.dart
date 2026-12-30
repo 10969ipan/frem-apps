@@ -12,6 +12,8 @@ class DecodedPhotoProxy {
     required this.previewImage,
     required this.histogramRgba,
     required this.maskProxyRgba,
+    required this.maskWidth,
+    required this.maskHeight,
     required this.sourceBytes,
   });
 
@@ -21,8 +23,11 @@ class DecodedPhotoProxy {
   /// Tiny 96x96 RGBA proxy (~36 KB) for instant `< 1.5 ms` Live RGB Histogram & Auto-Light.
   final Uint8List histogramRgba;
 
-  /// Higher-res 192x192 RGBA proxy (~147 KB) for smooth edge-aware Subject Segmentation.
+  /// Aspect-preserving high-res RGBA proxy (up to `640px` long edge) for crisp
+  /// Color-Guided Filter subject segmentation with zero squishing or pixelation.
   final Uint8List maskProxyRgba;
+  final int maskWidth;
+  final int maskHeight;
 
   /// Original encoded bytes kept lazily for export.
   final Uint8List sourceBytes;
@@ -46,7 +51,7 @@ class PhotoProxyLoader {
     final rawBytes = await _readBytes(asset);
     final bytes = DngRawDecoder.extractDisplayableBytes(rawBytes);
 
-    // 1. Downsampled GPU preview image
+    // 1. Downsampled GPU preview image (preserving aspect ratio)
     final previewCodec = await ui.instantiateImageCodec(
       bytes,
       targetWidth: maxPreviewEdgePx,
@@ -68,16 +73,24 @@ class PhotoProxyLoader {
     histFrame.image.dispose();
     histCodec.dispose();
 
-    // 3. Crisp 192x192 RGBA proxy for smooth edge-aware background removal matte
+    // 3. Aspect-preserving high-res RGBA proxy (up to 640px long edge) for
+    //    razor-sharp Color-Guided Filter background removal (zero distortion!)
+    final (maskW, maskH) = SubjectMaskEngine.computeMatteDimensions(
+      previewImage.width,
+      previewImage.height,
+      maxEdge: SubjectMaskEngine.maxMaskEdge,
+    );
     final maskCodec = await ui.instantiateImageCodec(
       bytes,
-      targetWidth: SubjectMaskEngine.maskSize,
-      targetHeight: SubjectMaskEngine.maskSize,
+      targetWidth: maskW,
+      targetHeight: maskH,
     );
     final maskFrame = await maskCodec.getNextFrame();
     final maskByteData = await maskFrame.image.toByteData(
       format: ui.ImageByteFormat.rawRgba,
     );
+    final actualMaskW = maskFrame.image.width;
+    final actualMaskH = maskFrame.image.height;
     maskFrame.image.dispose();
     maskCodec.dispose();
 
@@ -85,6 +98,8 @@ class PhotoProxyLoader {
       previewImage: previewImage,
       histogramRgba: histByteData?.buffer.asUint8List() ?? Uint8List(0),
       maskProxyRgba: maskByteData?.buffer.asUint8List() ?? Uint8List(0),
+      maskWidth: actualMaskW,
+      maskHeight: actualMaskH,
       sourceBytes: bytes,
     );
 

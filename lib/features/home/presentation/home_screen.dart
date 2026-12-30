@@ -124,11 +124,11 @@ class HomeScreen extends ConsumerWidget {
         onTap: () => context.push('/tools/presets'),
       ),
       (
-        kind: StudioFeatureSampleKind.objectRemoval,
-        title: l10n.trToolObjectRemoval,
-        subtitle: l10n.trToolObjectRemovalSub,
-        icon: Symbols.cleaning_services_rounded,
-        onTap: () => context.push('/tools/object-removal'),
+        kind: StudioFeatureSampleKind.backgroundRemoval,
+        title: l10n.trToolBgRemoval,
+        subtitle: l10n.trToolBgRemovalSub,
+        icon: Symbols.content_cut_rounded,
+        onTap: () => _openToolOnPhoto(context, ref, tab: 'bg'),
       ),
     ];
 

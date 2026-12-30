@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -12,7 +10,7 @@ enum StudioFeatureSampleKind {
   colorGrade,
   retouch,
   presets,
-  objectRemoval,
+  backgroundRemoval,
 }
 
 /// Realistic Photography Studio Feature Card featuring Frem's distinct
@@ -258,13 +256,23 @@ class StudioFeatureSampleCard extends StatelessWidget {
           filter: isAfter ? _cinematicPresetFilter : _rawNeutralMutedFilter,
         );
 
-      case StudioFeatureSampleKind.objectRemoval:
+      case StudioFeatureSampleKind.backgroundRemoval:
+        if (!isAfter) {
+          return _samplePhoto(
+            'assets/samples/sample_retouch.jpg',
+            alignment: const Alignment(0, -0.35),
+          );
+        }
         return Stack(
           fit: StackFit.expand,
           children: [
-            _samplePhoto('assets/samples/sample_object.jpg'),
-            CustomPaint(
-              painter: _ObjectRemovalSampleOverlayPainter(isAfter: isAfter),
+            const CustomPaint(painter: _CheckerboardSamplePainter()),
+            ClipPath(
+              clipper: const _PortraitCutoutPreviewClipper(),
+              child: _samplePhoto(
+                'assets/samples/sample_retouch.jpg',
+                alignment: const Alignment(0, -0.35),
+              ),
             ),
           ],
         );
@@ -335,106 +343,59 @@ class StudioFeatureSampleCard extends StatelessWidget {
   ]);
 }
 
-/// Realistic shaded stray object + translucent removal brush highlight on Before
-/// side vs spotless clean beach photo with crisp clean sparkles on After side.
-class _ObjectRemovalSampleOverlayPainter extends CustomPainter {
-  const _ObjectRemovalSampleOverlayPainter({required this.isAfter});
-
-  final bool isAfter;
+/// Crisp dark studio checkerboard representing seamless transparent cutout.
+class _CheckerboardSamplePainter extends CustomPainter {
+  const _CheckerboardSamplePainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (!isAfter) {
-      final bx = size.width * 0.28;
-      final by = size.height * 0.84;
-
-      // Ground contact shadow on wet beach sand
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(bx + 4, by + 2), width: 26, height: 6),
-        Paint()
-          ..color = Colors.black.withValues(alpha: 0.42)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
-      );
-      // Stray orange traffic cone on beach foreground
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(bx, by), width: 22, height: 4.5),
-          const Radius.circular(2),
-        ),
-        Paint()..color = const Color(0xFFB83219),
-      );
-      final cone = Path()
-        ..moveTo(bx - 8.5, by - 1)
-        ..lineTo(bx - 2.2, by - 25)
-        ..lineTo(bx + 2.2, by - 25)
-        ..lineTo(bx + 8.5, by - 1)
-        ..close();
-      canvas.drawPath(
-        cone,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: const [Color(0xFFFF6B3D), Color(0xFFD13A1F)],
-          ).createShader(Rect.fromLTWH(bx - 9, by - 26, 18, 26)),
-      );
-      final stripe = Path()
-        ..moveTo(bx - 5.2, by - 12)
-        ..lineTo(bx - 3.6, by - 18)
-        ..lineTo(bx + 3.6, by - 18)
-        ..lineTo(bx + 5.2, by - 12)
-        ..close();
-      canvas.drawPath(stripe, Paint()..color = Colors.white.withValues(alpha: 0.92));
-
-      // Smart eraser pink selection brush overlay
-      canvas.drawCircle(
-        Offset(bx, by - 11),
-        17,
-        Paint()..color = const Color(0xFFFF3B6B).withValues(alpha: 0.28),
-      );
-      canvas.drawCircle(
-        Offset(bx, by - 11),
-        17,
-        Paint()
-          ..color = const Color(0xFFFF5C87)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4,
-      );
-    } else {
-      _drawSparkle(
-        canvas,
-        Offset(size.width * 0.72, size.height * 0.74),
-        6.5,
-        Colors.white,
-      );
-      _drawSparkle(
-        canvas,
-        Offset(size.width * 0.82, size.height * 0.65),
-        4.0,
-        const Color(0xFFFFF4D6),
-      );
-    }
-  }
-
-  void _drawSparkle(Canvas canvas, Offset c, double r, Color color) {
-    final p = Path();
-    for (var i = 0; i < 8; i++) {
-      final a = i * math.pi / 4;
-      final rad = i.isEven ? r : r * 0.28;
-      final pt = Offset(c.dx + math.cos(a) * rad, c.dy + math.sin(a) * rad);
-      if (i == 0) {
-        p.moveTo(pt.dx, pt.dy);
-      } else {
-        p.lineTo(pt.dx, pt.dy);
+    const cell = 9.0;
+    final dark = Paint()..color = const Color(0xFF181A20);
+    final light = Paint()..color = const Color(0xFF282C36);
+    canvas.drawRect(Offset.zero & size, dark);
+    for (var y = 0.0; y < size.height; y += cell) {
+      final row = (y / cell).floor();
+      for (var x = 0.0; x < size.width; x += cell) {
+        final col = (x / cell).floor();
+        if ((row + col).isEven) {
+          canvas.drawRect(Rect.fromLTWH(x, y, cell, cell), light);
+        }
       }
     }
-    p.close();
-    canvas.drawPath(p, Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(covariant _ObjectRemovalSampleOverlayPainter oldDelegate) =>
-      oldDelegate.isAfter != isAfter;
+  bool shouldRepaint(covariant _CheckerboardSamplePainter oldDelegate) => false;
+}
+
+class _PortraitCutoutPreviewClipper extends CustomClipper<Path> {
+  const _PortraitCutoutPreviewClipper();
+
+  @override
+  Path getClip(Size size) {
+    final w = size.width;
+    final h = size.height;
+    final p = Path();
+    // Stylized head & shoulders silhouette around portrait sample center
+    p.addOval(
+      Rect.fromCenter(
+        center: Offset(w * 0.56, h * 0.40),
+        width: w * 0.42,
+        height: h * 0.54,
+      ),
+    );
+    p.addOval(
+      Rect.fromCenter(
+        center: Offset(w * 0.56, h * 1.02),
+        width: w * 0.92,
+        height: h * 0.78,
+      ),
+    );
+    return p;
+  }
+
+  @override
+  bool shouldReclip(covariant _PortraitCutoutPreviewClipper oldClipper) => false;
 }
 
 class _MicroTag extends StatelessWidget {

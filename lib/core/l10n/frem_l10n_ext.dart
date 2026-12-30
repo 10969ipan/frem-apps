@@ -70,8 +70,8 @@ extension FremL10nExt on AppLocalizations {
   String get trToolRetouchSub => _t(id: 'Haluskan & cerahkan', en: 'Smooth & brighten', ja: '滑らか＆明るく', zh: '磨皮与提亮', ko: '피부 보정 및 밝기');
   String get trToolPresets => _t(id: 'Kelola Preset', en: 'Manage Presets', ja: 'プリセット管理', zh: '管理预设', ko: '프리셋 관리');
   String get trToolPresetsSub => _t(id: 'preset siap', en: 'presets ready', ja: '件利用可能', zh: '个可用预设', ko: '개 프리셋 준비됨');
-  String get trToolObjectRemoval => _t(id: 'Hapus Objek', en: 'Object Removal', ja: 'オブジェクト消去', zh: '消除物体', ko: '개체 지우기');
-  String get trToolObjectRemovalSub => _t(id: 'Kuas bersih otomatis', en: 'Smart clean brush', ja: 'スマート消去ブラシ', zh: '智能涂抹消除', ko: '스마트 지우개 브러시');
+  String get trToolBgRemoval => _t(id: 'Hapus Latar', en: 'Remove BG', ja: '背景切り抜き', zh: '抠图去背景', ko: '배경 제거');
+  String get trToolBgRemovalSub => _t(id: 'Potong & ganti warna', en: 'Cutout & swap color', ja: '切り抜き＆背景色変更', zh: '发丝抠图换色', ko: '배경 분리 및 색상 변경');
 
   // Copied Preset Banner
   String get trPresetCopiedPrefix => _t(id: 'Preset tersalin:', en: 'Preset copied:', ja: 'コピー済みプリセット:', zh: '已复制预设:', ko: '복사된 프리셋:');
@@ -159,49 +159,10 @@ extension FremL10nExt on AppLocalizations {
   String get trMidtonesShort => _t(id: 'Midtone', en: 'Midtones', ja: '中間調', zh: '中间调', ko: '중간 톤');
   String get trHighlightsShort => _t(id: 'Sorotan', en: 'Highlights', ja: 'ハイライト', zh: '高光', ko: '밝은 영역');
   String get trBalanceLabel => _t(id: 'Keseimbangan', en: 'Balance', ja: 'バランス', zh: '平衡', ko: '밸런스');
-  String get trAiSmartCrop => _t(id: 'AI Crop', en: 'AI Crop', ja: 'AI切抜', zh: 'AI裁剪', ko: 'AI 자르기');
-  String get trAiSceneRec => _t(id: 'Rekomendasi AI', en: 'AI Picks', ja: 'AIおすすめ', zh: 'AI 推荐', ko: 'AI 추천');
-  String get trAiTextEdit => _t(id: 'AI Edit Teks', en: 'AI Text Edit', ja: 'AIテキスト編集', zh: 'AI 文字修图', ko: 'AI 텍스트 편집');
-  String get trAiEnhance2x => _t(id: 'AI Perjelas 2× & Deblur', en: 'AI Enhance 2× & Deblur', ja: 'AI 2倍高画質化', zh: 'AI 2倍超清去模糊', ko: 'AI 2배 선명화');
   String get trSnapshotsTitle => _t(id: 'Versi & Snapshot', en: 'Versions & Snapshots', ja: 'バージョン履歴', zh: '编辑版本快照', ko: '편집 버전 스냅샷');
   String get trSaveSnapshot => _t(id: 'Simpan Versi', en: 'Save Version', ja: 'バージョン保存', zh: '保存版本', ko: '버전 저장');
   String get trSplitLabel => _t(id: 'Split', en: 'Split', ja: '分割比較', zh: '分屏对比', ko: '분할 비교');
-  String get trGeminiKeyTitle => _t(id: 'Cloud AI Gemini API Key (Opsional)', en: 'Cloud AI Gemini API Key (Optional)', ja: 'Cloud AI Gemini APIキー（任意）', zh: '云端 Gemini API 密钥（可选）', ko: 'Cloud AI Gemini API 키 (선택)');
-  String get trGeminiKeySub => _t(
-        id: 'Kosongkan untuk AI offline gratis, atau isi API key Gemini untuk AI teks online',
-        en: 'Leave blank for free offline AI, or enter a Gemini key for online cloud AI text edits',
-        ja: '空欄で無料のオフラインAI、キー入力でオンラインGemini AIに対応',
-        zh: '留空使用免费离线 AI，填写密钥启用云端 Gemini AI 修图',
-        ko: '비워두면 무료 오프라인 AI 사용, 키 입력 시 온라인 Gemini AI 연동',
-      );
-  String get trClipDropKeyTitle => _t(
-        id: 'ClipDrop API Key (Hapus Objek & Latar AI)',
-        en: 'ClipDrop API Key (AI Cleanup & Remove BG)',
-        ja: 'ClipDrop APIキー（AI消去・背景削除）',
-        zh: 'ClipDrop API 密钥（AI 消除与抠图）',
-        ko: 'ClipDrop API 키 (AI 개체 제거/배경 제거)',
-      );
-  String get trClipDropKeySub => _t(
-        id: 'Opsional: aktifkan model LaMa Cloud AI untuk hapus objek besar & latar belakang studio',
-        en: 'Optional: enable LaMa Cloud AI for complex object removal & studio cutouts',
-        ja: '任意：LaMaクラウドAIで複雑な消去・背景切り抜きに対応',
-        zh: '可选：启用 LaMa 云端 AI 消除复杂物体与精细抠图',
-        ko: '선택: LaMa 클라우드 AI로 복잡한 개체 제거 및 배경 분리',
-      );
-  String get trRemoveBgKeyTitle => _t(
-        id: 'Remove.bg API Key (Potong Latar Studio)',
-        en: 'Remove.bg API Key (Studio Hair Cutout)',
-        ja: 'Remove.bg APIキー（高精度背景削除）',
-        zh: 'Remove.bg API 密钥（发丝级抠图）',
-        ko: 'Remove.bg API 키 (스튜디오 배경 제거)',
-      );
-  String get trRemoveBgKeySub => _t(
-        id: 'Opsional: potongan rambut kelas studio tanpa menambah ukuran APK (default: ML Kit Subject AI)',
-        en: 'Optional: hair-strand studio cutouts with 0 MB APK bloat (default: ML Kit Subject AI)',
-        ja: '任意：APK容量を増やさず高精度切り抜き（標準：ML Kit Subject AI）',
-        zh: '可选：不增加 APK 体积的发丝级抠图（默认：ML Kit Subject AI）',
-        ko: '선택: APK 용량 증가 없이 정밀 배경 제거 (기본: ML Kit Subject AI)',
-      );
+  String get trSegAutomationPerf => _t(id: 'Otomatisasi & Performa', en: 'Automation & Performance', ja: '自動化とパフォーマンス', zh: '自动化与性能', ko: '자동화 및 성능');
   String get trSaveCopyToDevice => _t(id: 'Simpan salinan ke perangkat', en: 'Save copy to device', ja: '端末にコピーを保存', zh: '保存副本到设备', ko: '기기에 사본 저장');
   String get trShowOptions => _t(id: 'Tampilkan opsi', en: 'View options', ja: '表示オプション', zh: '显示选项', ko: '보기 옵션');
   String get trCreatePreset => _t(id: 'Buat Preset', en: 'Create Preset', ja: 'プリセットを作成', zh: '创建预设', ko: '프리셋 만들기');

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -10,7 +9,6 @@ import 'package:photo_manager/photo_manager.dart';
 
 import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
-import '../../../core/engine/ai_enhance_engine.dart';
 import '../../../core/engine/edit_history_controller.dart';
 import '../../../core/engine/frem_engine_bridge.dart';
 import '../../../core/engine/gpu_shader_renderer.dart';
@@ -23,7 +21,6 @@ import '../../../core/l10n/frem_l10n_ext.dart';
 import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/models/preset_change_summary.dart';
-import '../../../core/services/ai_text_edit_service.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/edited_thumb_cache.dart';
@@ -60,8 +57,6 @@ enum EditorToolTab {
 
 enum _EditorMoreAction {
   saveCopy,
-  aiTextEdit,
-  aiEnhance2x,
   snapshots,
   viewOptions,
   createPreset,
@@ -94,9 +89,8 @@ class _EditorPhotoSlot {
 /// - 60:40 preview-to-controls split & full-width vertical sliders
 /// - Pinch-to-Zoom (1x-5x) & Pan + Double-Tap Zoom
 /// - Interactive Split-Screen Before/After Curtain
-/// - Horizontal Swipe photo switching
-/// - On-Device ML Kit AI (Segmentation, Bokeh, Face Smart Crop, Scene Picks)
-/// - AI Text-to-Edit (Offline + optional Gemini Cloud), 2x AI Enhance & Edit Snapshots
+/// - Horizontal Swipe photo switching & Edit Snapshots
+/// - Seamless Color-Guided Filter Background Removal & Bokeh
 class EditorWorkspaceScreen extends ConsumerStatefulWidget {
   const EditorWorkspaceScreen({
     required this.photoId,
@@ -137,15 +131,11 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
   int _loadGeneration = 0;
   bool _loadingPhoto = false;
-  bool _runningEnhance = false;
   String? _loadedConfigJson;
 
   DecodedPhotoProxy? _proxy;
-  Uint8List? _baseSubjectMatte;
+  SubjectMatte? _baseSubjectMatte;
   bool _usedMlKitMask = false;
-  String _segmentationEngineLabel = 'Studio AI';
-  List<Rect> _detectedFaces = const <Rect>[];
-  FremSceneAnalysis? _sceneAnalysis;
   ui.Image? _subjectMaskImage;
   int _lastRenderedStrokeCount = -1;
 
@@ -165,10 +155,13 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       'bokeh' || 'lensBlur' => EditorToolTab.lensBlur,
       'crop' => EditorToolTab.crop,
       'retouch' => EditorToolTab.retouch,
-      'masking' => EditorToolTab.masking,
+      'masking' || 'bg' => EditorToolTab.masking,
       'lens' => EditorToolTab.lens,
       _ => EditorToolTab.presets,
     };
+    if (widget.initialTab == 'bg') {
+      _showBackgroundRemoval = true;
+    }
 
     _buildSessionSlots();
     _pageController = PageController(initialPage: _currentIndex);
@@ -284,14 +277,12 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       _proxy = null;
       _baseSubjectMatte = null;
       _usedMlKitMask = false;
-      _segmentationEngineLabel = 'Studio AI';
-      _detectedFaces = const <Rect>[];
-      _sceneAnalysis = null;
       _subjectMaskImage = null;
       _lastRenderedStrokeCount = -1;
       _lastHistConfig = null;
       _cachedHistogram = HistogramData.empty;
-      _showBackgroundRemoval = false;
+      _showBackgroundRemoval =
+          widget.initialTab == 'bg' && index == _currentIndex && _loadGeneration == 1;
       _brushModeActive = false;
       _splitCompareActive = false;
     });
@@ -333,16 +324,16 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       final proxy = await ref.read(photoProxyLoaderProvider).load(photo);
       if (!mounted || gen != _loadGeneration) return;
 
-      // Instant baseline matte + scene analysis so frame renders immediately
-      final baseMatte = SubjectMaskEngine.computeBaseMatte(proxy.maskProxyRgba);
-      final quickScene = FremOnDeviceAiEngine.analyzeScene(
-        histogramRgba96: proxy.histogramRgba,
-        currentConfig: initialConfig,
+      // Instant baseline aspect-preserving matte so frame renders immediately
+      final baseMatte = SubjectMaskEngine.computeBaseMatteWithSize(
+        proxy.maskProxyRgba,
+        proxy.maskWidth,
+        proxy.maskHeight,
       );
+      FremSubjectMatteCache.put(photo.id, baseMatte);
       setState(() {
         _proxy = proxy;
         _baseSubjectMatte = baseMatte;
-        _sceneAnalysis = quickScene;
         _lastHistConfig = null;
         _loadingPhoto = false;
       });
@@ -353,10 +344,22 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       if (applyInitialAutoLight && mounted && gen == _loadGeneration) {
         _runAutoLight();
       }
+      if (widget.initialTab == 'bg' && mounted && gen == _loadGeneration && gen == 1) {
+        final cur = ref.read(editHistoryProvider).current;
+        if (cur.backgroundRemoval.mode == BackgroundReplacementMode.none) {
+          ref.read(editHistoryProvider.notifier).update(
+                cur.copyWith(
+                  backgroundRemoval: cur.backgroundRemoval.copyWith(
+                    mode: BackgroundReplacementMode.transparent,
+                  ),
+                ),
+              );
+        }
+      }
 
-      // Async On-Device ML Kit upgrade (accurate hair segmentation + face boxes)
+      // Async high-resolution On-Device segmentation upgrade (hair & collar edges)
       if (ref.read(appPreferencesProvider).autoDetectSubject && !photo.isAsset) {
-        _upgradeWithOnDeviceMlKit(photo, proxy, initialConfig, gen);
+        _upgradeWithOnDeviceSegmentation(photo, proxy, gen);
       }
     } catch (_) {
       if (mounted && gen == _loadGeneration) {
@@ -365,39 +368,23 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     }
   }
 
-  Future<void> _upgradeWithOnDeviceMlKit(
+  Future<void> _upgradeWithOnDeviceSegmentation(
     PhotoAsset photo,
     DecodedPhotoProxy proxy,
-    EditConfig initialConfig,
     int gen,
   ) async {
     final seg = await FremOnDeviceAiEngine.segmentSubjectMatte(
       filePath: photo.filePath,
-      fallbackMaskRgba192: proxy.maskProxyRgba,
+      fallbackMaskRgba: proxy.maskProxyRgba,
+      maskWidth: proxy.maskWidth,
+      maskHeight: proxy.maskHeight,
     );
     if (!mounted || gen != _loadGeneration) return;
 
-    final faceRes = await FremOnDeviceAiEngine.detectFacesNormalized(
-      filePath: photo.filePath,
-      imageWidth: photo.width,
-      imageHeight: photo.height,
-      histogramRgba96: proxy.histogramRgba,
-    );
-    if (!mounted || gen != _loadGeneration) return;
-
-    final refinedScene = FremOnDeviceAiEngine.analyzeScene(
-      histogramRgba96: proxy.histogramRgba,
-      currentConfig: ref.read(editHistoryProvider).current,
-      detectedFaces: faceRes.faces,
-      usedMlKit: seg.usedMlKit || faceRes.usedMlKit,
-    );
-
+    FremSubjectMatteCache.put(photo.id, seg.matte);
     setState(() {
       _baseSubjectMatte = seg.matte;
       _usedMlKitMask = seg.usedMlKit;
-      _segmentationEngineLabel = seg.engineLabel;
-      _detectedFaces = faceRes.faces;
-      _sceneAnalysis = refinedScene;
     });
 
     await _rebuildMaskTexture(
@@ -414,8 +401,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     if (base == null) return;
     final gen = generation ?? _loadGeneration;
     _lastRenderedStrokeCount = strokes.length;
-    final composed = SubjectMaskEngine.applyBrushStrokes(base, strokes);
-    final nextImage = await SubjectMaskEngine.matteToUiImage(composed);
+    final composed = SubjectMaskEngine.applyBrushStrokesToMatte(base, strokes);
+    final nextImage = await SubjectMaskEngine.matteObjToUiImage(composed);
     if (!mounted || gen != _loadGeneration) {
       nextImage.dispose();
       return;
@@ -542,6 +529,9 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           initialConfig: history.current,
         );
     slot.studioPhotoId = studioCopy.id;
+    if (_baseSubjectMatte != null) {
+      FremSubjectMatteCache.put(studioCopy.id, _baseSubjectMatte!);
+    }
     if (previewImg != null) {
       await FremEditedThumbCache.renderAndCacheFromGpu(
         photoId: studioCopy.id,
@@ -615,67 +605,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         duration: const Duration(seconds: 2),
       ),
     );
-  }
-
-  Future<void> _openAiTextEditSheet() async {
-    final l10n = AppLocalizations.of(context);
-    final prefs = ref.read(appPreferencesProvider);
-    final current = ref.read(editHistoryProvider).current;
-
-    final result = await showModalBottomSheet<AiTextEditResult>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => _AiTextEditSheet(
-        title: l10n.trAiTextEdit,
-        currentConfig: current,
-        cloudflareWorkerUrl: prefs.cloudflareWorkerUrl,
-        geminiApiKey: prefs.geminiApiKey,
-      ),
-    );
-    if (result == null || !mounted) return;
-    ref.read(editHistoryProvider.notifier).update(result.config);
-    _showFloatingNotice(result.summary);
-  }
-
-  Future<void> _runAiEnhance2x() async {
-    final ready = await _ensureActivePhotoInStudio();
-    if (ready == null || !mounted || _runningEnhance) return;
-    setState(() => _runningEnhance = true);
-    try {
-      final enhanced = await FremAiEnhanceEngine.enhanceAndUpscale2x(
-        sourcePath: ready.filePath,
-      );
-      if (!mounted) return;
-      final enhancedAsset = ready.copyWith(
-        id: 'enh-${DateTime.now().microsecondsSinceEpoch}',
-        title: '${ready.title} HD',
-        fileName:
-            '${ready.fileName.replaceAll(RegExp(r'\.[^.]+$'), '')}_2x.jpg',
-        filePath: enhanced.outputPath,
-        width: enhanced.enhancedWidth,
-        height: enhanced.enhancedHeight,
-        updatedAt: DateTime.now(),
-        isEdited: true,
-      );
-      final currentCfg = ref.read(editHistoryProvider).current;
-      final saved = await ref
-          .read(photoLibraryProvider.notifier)
-          .importDevicePhotoAsStudioCopy(
-            enhancedAsset,
-            initialConfig: currentCfg,
-            presetLabel: '${ready.presetLabel} · 2× HD',
-          );
-      if (!mounted) return;
-      _slots.insert(_currentIndex, _EditorPhotoSlot(studioPhotoId: saved.id));
-      await _loadSlotAt(_currentIndex);
-      _showFloatingNotice(
-        'AI 2× HD selesai (${enhanced.originalWidth}×${enhanced.originalHeight} → ${enhanced.enhancedWidth}×${enhanced.enhancedHeight} px)',
-      );
-    } catch (_) {
-      _showFloatingNotice('Gagal memperjelas foto.');
-    } finally {
-      if (mounted) setState(() => _runningEnhance = false);
-    }
   }
 
   Future<void> _openSnapshotsSheet() async {
@@ -833,12 +762,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         final ready = await _ensureActivePhotoInStudio();
         if (ready == null || !mounted) return;
         context.push('/export/${ready.id}');
-
-      case _EditorMoreAction.aiTextEdit:
-        await _openAiTextEditSheet();
-
-      case _EditorMoreAction.aiEnhance2x:
-        await _runAiEnhance2x();
 
       case _EditorMoreAction.snapshots:
         await _openSnapshotsSheet();
@@ -1082,17 +1005,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           ),
           actions: [
             IconButton(
-              tooltip: l10n.trAiTextEdit,
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-              icon: Icon(
-                Symbols.auto_awesome_rounded,
-                size: 19,
-                color: scheme.primary,
-              ),
-              onPressed: _openAiTextEditSheet,
-            ),
-            IconButton(
               tooltip: 'Undo',
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -1150,20 +1062,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                   ),
                 ),
                 PopupMenuItem(
-                  value: _EditorMoreAction.aiTextEdit,
-                  child: _MenuRow(
-                    icon: Symbols.auto_awesome_rounded,
-                    label: l10n.trAiTextEdit,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: _EditorMoreAction.aiEnhance2x,
-                  child: _MenuRow(
-                    icon: Symbols.hd_rounded,
-                    label: l10n.trAiEnhance2x,
-                  ),
-                ),
-                PopupMenuItem(
                   value: _EditorMoreAction.snapshots,
                   child: _MenuRow(
                     icon: Symbols.history_rounded,
@@ -1218,7 +1116,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         ),
         body: Column(
           children: [
-            if (_runningEnhance) const LinearProgressIndicator(minHeight: 2),
             // Top 60%: Edge-to-Edge Photo Canvas with Pinch-to-Zoom & Split Before/After
             Expanded(
               flex: 60,
@@ -1744,7 +1641,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         brushModeActive: _brushModeActive,
         brushRestoreMode: _brushRestoreMode,
         brushSize: _brushSize,
-        aiEngineLabel: _segmentationEngineLabel,
         onToggleBrushMode: (active) {
           if (active) _resetZoom();
           setState(() => _brushModeActive = active);
@@ -1769,8 +1665,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           photo: photo,
           imageWidth: _proxy?.previewImage.width ?? photo.width,
           imageHeight: _proxy?.previewImage.height ?? photo.height,
-          detectedFaces: _detectedFaces,
-          histogramRgba96: _proxy?.histogramRgba,
         ),
       EditorToolTab.retouch => const RetouchPanel(),
       EditorToolTab.masking => MaskingPanel(
@@ -1795,10 +1689,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           onHorizonDragChanged: (dragging) =>
               setState(() => _draggingHorizon = dragging),
         ),
-      EditorToolTab.presets => PresetsPanel(
-          photo: photo,
-          sceneAnalysis: _sceneAnalysis,
-        ),
+      EditorToolTab.presets => PresetsPanel(photo: photo),
     };
   }
 }
@@ -1929,148 +1820,6 @@ class _SplitTag extends StatelessWidget {
       child: Text(
         text,
         style: FremTypography.mono(fontSize: 9.5, color: Colors.white),
-      ),
-    );
-  }
-}
-
-class _AiTextEditSheet extends StatefulWidget {
-  const _AiTextEditSheet({
-    required this.title,
-    required this.currentConfig,
-    required this.cloudflareWorkerUrl,
-    required this.geminiApiKey,
-  });
-
-  final String title;
-  final EditConfig currentConfig;
-  final String cloudflareWorkerUrl;
-  final String geminiApiKey;
-
-  @override
-  State<_AiTextEditSheet> createState() => _AiTextEditSheetState();
-}
-
-class _AiTextEditSheetState extends State<_AiTextEditSheet> {
-  final TextEditingController _ctrl = TextEditingController();
-  bool _running = false;
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit([String? overrideText]) async {
-    final text = (overrideText ?? _ctrl.text).trim();
-    if (text.isEmpty || _running) return;
-    setState(() => _running = true);
-    final res = await FremAiTextEditService.applyPrompt(
-      prompt: text,
-      current: widget.currentConfig,
-      cloudflareWorkerUrl: widget.cloudflareWorkerUrl,
-      geminiApiKey: widget.geminiApiKey,
-    );
-    if (!mounted) return;
-    Navigator.of(context).pop(res);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Symbols.auto_awesome_rounded,
-                    size: 20,
-                    color: scheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    widget.title,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(FremRadius.full),
-                      border: Border.all(color: scheme.outlineVariant),
-                    ),
-                    child: Text(
-                      widget.cloudflareWorkerUrl.trim().startsWith('http')
-                          ? 'Cloudflare AI'
-                          : (widget.geminiApiKey.trim().isNotEmpty
-                              ? 'Gemini AI'
-                              : 'AI On-Device'),
-                      style: FremTypography.mono(
-                        fontSize: 10,
-                        color: scheme.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _ctrl,
-                autofocus: true,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  hintText: 'Contoh: buat lebih hangat seperti senja & tajam',
-                  suffixIcon: _running
-                      ? const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
-                      : IconButton(
-                          icon: const Icon(Symbols.send_rounded, size: 19),
-                          onPressed: _submit,
-                        ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final s in FremAiTextEditService.quickSuggestionsId)
-                    ActionChip(
-                      label: Text(
-                        s,
-                        style: Theme.of(context)
-                            .textTheme
-                            .labelSmall
-                            ?.copyWith(fontSize: 11),
-                      ),
-                      onPressed: _running ? null : () => _submit(s),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

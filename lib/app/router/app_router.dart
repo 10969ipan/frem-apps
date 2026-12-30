@@ -14,7 +14,6 @@ import '../../features/onboarding/presentation/language_selection_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/tools/presentation/collage_screen.dart';
-import '../../features/tools/presentation/object_removal_screen.dart';
 import '../../features/tools/presentation/preset_manager_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'frem_root');
@@ -102,13 +101,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         path: '/tools/presets',
         builder: (context, state) => const PresetManagerScreen(),
-      ),
-      GoRoute(
-        parentNavigatorKey: _rootNavigatorKey,
-        path: '/tools/object-removal',
-        builder: (context, state) => ObjectRemovalScreen(
-          initialPhotoId: state.uri.queryParameters['photoId'],
-        ),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,

@@ -15,11 +15,6 @@ enum WatermarkPosition { bottomRight, bottomLeft, bottomCenter, topRight }
 enum EditorGridMode { off, ruleOfThirds, goldenRatio, diagonal }
 
 class AppPreferencesState {
-  static const String _compiledWorkerUrl = String.fromEnvironment(
-    'FREM_AI_WORKER_URL',
-    defaultValue: '',
-  );
-
   const AppPreferencesState({
     this.themeMode = ThemeMode.dark,
     this.locale = const Locale('id'),
@@ -44,10 +39,6 @@ class AppPreferencesState {
     this.saveAlbumName = 'Frem',
     this.defaultGridMode = EditorGridMode.off,
     this.autoCleanHistory30Days = false,
-    this.cloudflareWorkerUrl = _compiledWorkerUrl,
-    this.geminiApiKey = '',
-    this.clipDropApiKey = '',
-    this.removeBgApiKey = '',
     this.previewCacheBytes = 0,
   });
 
@@ -83,33 +74,7 @@ class AppPreferencesState {
   final String saveAlbumName;
   final EditorGridMode defaultGridMode;
   final bool autoCleanHistory30Days;
-
-  /// Optional Cloudflare Workers AI URL (free 10k Neurons/day inpainting & AI text).
-  final String cloudflareWorkerUrl;
-
-  /// Optional user Gemini API key for Cloud AI Text-to-Edit (empty = offline AI engine).
-  final String geminiApiKey;
-
-  /// Optional user ClipDrop API key for Cloud AI LaMa Object Removal & Remove Background.
-  final String clipDropApiKey;
-
-  /// Optional user Remove.bg API key for Studio hair-strand Cloud Background Removal.
-  final String removeBgApiKey;
-
   final int previewCacheBytes;
-
-  bool get hasCloudflareWorkerUrl =>
-      cloudflareWorkerUrl.trim().startsWith('http://') ||
-      cloudflareWorkerUrl.trim().startsWith('https://');
-  bool get hasGeminiApiKey => geminiApiKey.trim().isNotEmpty;
-  bool get hasClipDropApiKey => clipDropApiKey.trim().isNotEmpty;
-  bool get hasRemoveBgApiKey => removeBgApiKey.trim().isNotEmpty;
-  bool get hasCloudBgRemovalKey => hasRemoveBgApiKey || hasClipDropApiKey;
-  bool get hasAnyCloudAiKey =>
-      hasCloudflareWorkerUrl ||
-      hasGeminiApiKey ||
-      hasClipDropApiKey ||
-      hasRemoveBgApiKey;
 
   bool get hasWatermarkImage =>
       watermarkImagePath != null &&
@@ -150,10 +115,6 @@ class AppPreferencesState {
     String? saveAlbumName,
     EditorGridMode? defaultGridMode,
     bool? autoCleanHistory30Days,
-    String? cloudflareWorkerUrl,
-    String? geminiApiKey,
-    String? clipDropApiKey,
-    String? removeBgApiKey,
     int? previewCacheBytes,
   }) {
     return AppPreferencesState(
@@ -185,10 +146,6 @@ class AppPreferencesState {
       defaultGridMode: defaultGridMode ?? this.defaultGridMode,
       autoCleanHistory30Days:
           autoCleanHistory30Days ?? this.autoCleanHistory30Days,
-      cloudflareWorkerUrl: cloudflareWorkerUrl ?? this.cloudflareWorkerUrl,
-      geminiApiKey: geminiApiKey ?? this.geminiApiKey,
-      clipDropApiKey: clipDropApiKey ?? this.clipDropApiKey,
-      removeBgApiKey: removeBgApiKey ?? this.removeBgApiKey,
       previewCacheBytes: previewCacheBytes ?? this.previewCacheBytes,
     );
   }
@@ -278,13 +235,6 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
                 : state.defaultGridMode,
         autoCleanHistory30Days: prefs.getBool('frem_auto_clean_30d') ??
             state.autoCleanHistory30Days,
-        cloudflareWorkerUrl:
-            prefs.getString('frem_cf_worker_url') ?? state.cloudflareWorkerUrl,
-        geminiApiKey: prefs.getString('frem_gemini_api_key') ?? state.geminiApiKey,
-        clipDropApiKey:
-            prefs.getString('frem_clipdrop_api_key') ?? state.clipDropApiKey,
-        removeBgApiKey:
-            prefs.getString('frem_removebg_api_key') ?? state.removeBgApiKey,
         previewCacheBytes: cacheBytes,
       );
     } catch (_) {}
@@ -476,30 +426,6 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
   void setAutoCleanHistory30Days(bool value) {
     state = state.copyWith(autoCleanHistory30Days: value);
     _save((p) => p.setBool('frem_auto_clean_30d', value));
-  }
-
-  void setCloudflareWorkerUrl(String url) {
-    final normalized = url.trim().replaceAll(RegExp(r'/+$'), '');
-    state = state.copyWith(cloudflareWorkerUrl: normalized);
-    _save((p) => p.setString('frem_cf_worker_url', normalized));
-  }
-
-  void setGeminiApiKey(String key) {
-    final trimmed = key.trim();
-    state = state.copyWith(geminiApiKey: trimmed);
-    _save((p) => p.setString('frem_gemini_api_key', trimmed));
-  }
-
-  void setClipDropApiKey(String key) {
-    final trimmed = key.trim();
-    state = state.copyWith(clipDropApiKey: trimmed);
-    _save((p) => p.setString('frem_clipdrop_api_key', trimmed));
-  }
-
-  void setRemoveBgApiKey(String key) {
-    final trimmed = key.trim();
-    state = state.copyWith(removeBgApiKey: trimmed);
-    _save((p) => p.setString('frem_removebg_api_key', trimmed));
   }
 
   Future<void> clearPreviewCache() async {

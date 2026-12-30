@@ -1197,7 +1197,7 @@ class MaskBrushStroke {
 class BackgroundRemovalAdjustment {
   const BackgroundRemovalAdjustment({
     this.mode = BackgroundReplacementMode.none,
-    this.edgeSmoothness = 0.35,
+    this.edgeSmoothness = 0.22,
     this.edgeRefineEnabled = true,
     this.backgroundColorValue = 0xFFFFFFFF,
     this.brushStrokes = const <MaskBrushStroke>[],
@@ -1258,7 +1258,7 @@ class BackgroundRemovalAdjustment {
         (m) => m.name == json['mode'],
         orElse: () => BackgroundReplacementMode.none,
       ),
-      edgeSmoothness: (json['edgeSmoothness'] as num?)?.toDouble() ?? 0.35,
+      edgeSmoothness: (json['edgeSmoothness'] as num?)?.toDouble() ?? 0.22,
       edgeRefineEnabled: json['edgeRefineEnabled'] as bool? ?? true,
       backgroundColorValue:
           (json['backgroundColorValue'] as num?)?.toInt() ?? 0xFFFFFFFF,

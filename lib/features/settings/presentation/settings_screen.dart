@@ -102,12 +102,9 @@ class SettingsScreen extends ConsumerWidget {
               const Divider(),
               _SegmentMenuRow(
                 icon: Symbols.memory_rounded,
-                title: l10n.aiAndAutomation,
-                subtitle: prefs.hasCloudflareWorkerUrl
-                    ? '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit + Cloudflare AI'
-                    : (prefs.hasGeminiApiKey
-                        ? '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit + Gemini AI'
-                        : '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ML Kit On-Device'),
+                title: l10n.trSegAutomationPerf,
+                subtitle:
+                    '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ${prefs.autoDetectSubject ? l10n.autoDetectSubject : l10n.trGridOff}',
                 onTap: () => openSegment(_SettingsSegment.aiAndPerformance),
               ),
               const Divider(),
@@ -168,7 +165,7 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
     final title = switch (segment) {
       _SettingsSegment.exportAndColor => l10n.exportAndColor,
       _SettingsSegment.watermarkAndGrid => l10n.trSegWatermarkGrid,
-      _SettingsSegment.aiAndPerformance => l10n.aiAndAutomation,
+      _SettingsSegment.aiAndPerformance => l10n.trSegAutomationPerf,
       _SettingsSegment.presetsAndBackup => l10n.trSegPresetsBackup,
       _SettingsSegment.appearanceAndLanguage => l10n.trSegAppearanceLang,
       _SettingsSegment.storageAndPrivacy => l10n.trSegStoragePrivacy,
@@ -537,24 +534,6 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
             label: l10n.trLowRamMode,
             value: prefs.lowRamPreviewMode,
             onChanged: controller.setLowRamPreviewMode,
-          ),
-          const Divider(),
-          _NavRow(
-            label: 'Server AI Cloudflare (Gratis)',
-            subtitle:
-                'Hubungkan URL Cloudflare Workers AI gratis (10.000 Neurons/hari) untuk Hapus Objek Generatif & AI Edit Teks',
-            value: prefs.hasCloudflareWorkerUrl ? 'Aktif' : 'Belum Diatur',
-            highlightValue: prefs.hasCloudflareWorkerUrl,
-            onTap: () => _editCloudflareUrl(context, prefs, controller),
-          ),
-          const Divider(),
-          _NavRow(
-            label: l10n.trGeminiKeyTitle,
-            subtitle:
-                'Opsional: API Key Google Gemini untuk Hapus Objek & AI Edit Teks',
-            value: prefs.hasGeminiApiKey ? 'Aktif (••••)' : 'On-Device',
-            highlightValue: prefs.hasGeminiApiKey,
-            onTap: () => _editGeminiKey(context, l10n, prefs, controller),
           ),
         ],
       ),
@@ -1032,111 +1011,6 @@ class _SettingsSegmentDetailScreen extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _editCloudflareUrl(
-    BuildContext context,
-    AppPreferencesState prefs,
-    AppPreferencesController controller,
-  ) async {
-    final ctrl = TextEditingController(text: prefs.cloudflareWorkerUrl);
-    final url = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Server AI Cloudflare (Gratis)'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Tempel URL hasil deploy folder cloudflare-worker/ (contoh: https://frem-ai-worker.namakamu.workers.dev). Gratis 10.000 Neurons/hari di Cloudflare.',
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                hintText: 'https://frem-ai-worker.xxx.workers.dev',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          if (prefs.hasCloudflareWorkerUrl)
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(''),
-              child: Text(
-                'Hapus',
-                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-              ),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    if (url != null) controller.setCloudflareWorkerUrl(url);
-  }
-
-  Future<void> _editGeminiKey(
-    BuildContext context,
-    AppLocalizations l10n,
-    AppPreferencesState prefs,
-    AppPreferencesController controller,
-  ) async {
-    final ctrl = TextEditingController(text: prefs.geminiApiKey);
-    final key = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.trGeminiKeyTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Isi Gemini API Key dari aistudio.google.com untuk Hapus Objek fotorealistis & AI Edit Teks.',
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              obscureText: true,
-              decoration: const InputDecoration(hintText: 'AIza...'),
-            ),
-          ],
-        ),
-        actions: [
-          if (prefs.hasGeminiApiKey)
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(''),
-              child: Text(
-                'Hapus',
-                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-              ),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    if (key != null) controller.setGeminiApiKey(key);
   }
 
   Future<void> _editWatermarkText(

@@ -327,6 +327,27 @@ vec2 mapToSourceUv(vec2 outUv) {
   return clamp(p, 0.0, 1.0);
 }
 
+float sampleCrispSubjectMask(vec2 uvCoord, vec2 imgPx, float sm, float refineAmt) {
+  // Exact aspect-aware tiny anti-alias radius (zero blurry 20px smear!)
+  vec2 aa = imgPx * mix(0.45, 2.6, clamp(sm, 0.0, 1.0));
+  float mC = texture(u_subjectMask, uvCoord).r;
+  float mL = texture(u_subjectMask, clamp(uvCoord + vec2(-aa.x, 0.0), 0.0, 1.0)).r;
+  float mR = texture(u_subjectMask, clamp(uvCoord + vec2( aa.x, 0.0), 0.0, 1.0)).r;
+  float mT = texture(u_subjectMask, clamp(uvCoord + vec2(0.0, -aa.y), 0.0, 1.0)).r;
+  float mB = texture(u_subjectMask, clamp(uvCoord + vec2(0.0,  aa.y), 0.0, 1.0)).r;
+  // Tight 5-tap cross kernel preserves sharp hair strands while removing stairsteps
+  float smoothM = (mC * 4.0 + mL + mR + mT + mB) * 0.125;
+
+  // Subtle inward halo contraction only when Refine Edge is enabled
+  float minN = min(min(mL, mR), min(mT, mB));
+  float contracted = mix(smoothM, min(smoothM, mix(smoothM, minN, 0.28)), clamp(refineAmt, 0.0, 1.0));
+
+  // Razor-clean tight smoothstep transition (no foggy translucent halo!)
+  float halfWidth = mix(0.055, 0.165, clamp(sm, 0.0, 1.0));
+  float center = mix(0.49, 0.54, clamp(refineAmt, 0.0, 1.0));
+  return smoothstep(center - halfWidth, center + halfWidth, contracted);
+}
+
 void main() {
   vec2 uv = clamp(FlutterFragCoord().xy / max(u_size, vec2(1.0)), 0.0, 1.0);
 
@@ -372,6 +393,70 @@ void main() {
   vec2 finalUv = mapToSourceUv(displayUv);
   vec4 src = texture(u_image, finalUv);
   vec3 color = src.rgb;
+
+  // Compute crisp aspect-aware subject mask & decontaminate rim color
+  // BEFORE exposure, contrast, curves, HSL, and preset grading so edge pixels
+  // receive 100% identical tone math as the interior (zero color/brightness seam!)
+  vec2 px = vec2(1.0) / max(u_imageSize, vec2(64.0));
+  float bgModePre = u_preset.z;
+  float subjectMaskPre = 1.0;
+  if (bgModePre > 0.5) {
+    if (u_maskExtra.z > 0.5) {
+      subjectMaskPre = sampleCrispSubjectMask(
+        finalUv,
+        px,
+        u_preset.w,
+        u_maskExtra.w
+      );
+      if (subjectMaskPre > 0.005 && subjectMaskPre < 0.992) {
+        // Multi-ring inward solid-foreground color decontamination (despill)
+        // grabs closest pure foreground color (m > 0.88) to wipe out colored
+        // studio halos around hair, ears, and white collars cleanly.
+        vec2 ds1 = px * 2.5;
+        vec2 ds2 = px * 5.5;
+        vec3 fgAccum = vec3(0.0);
+        float fwSum = 0.0;
+
+        vec2 o1 = clamp(finalUv + vec2( ds1.x, 0.0), 0.0, 1.0);
+        vec2 o2 = clamp(finalUv + vec2(-ds1.x, 0.0), 0.0, 1.0);
+        vec2 o3 = clamp(finalUv + vec2(0.0,  ds1.y), 0.0, 1.0);
+        vec2 o4 = clamp(finalUv + vec2(0.0, -ds1.y), 0.0, 1.0);
+        vec2 o5 = clamp(finalUv + vec2( ds2.x,  ds2.y * 0.7), 0.0, 1.0);
+        vec2 o6 = clamp(finalUv + vec2(-ds2.x, -ds2.y * 0.7), 0.0, 1.0);
+        vec2 o7 = clamp(finalUv + vec2( ds2.x * 0.7, -ds2.y), 0.0, 1.0);
+        vec2 o8 = clamp(finalUv + vec2(-ds2.x * 0.7,  ds2.y), 0.0, 1.0);
+
+        float fw1 = pow(smoothstep(0.76, 0.97, texture(u_subjectMask, o1).r), 2.0) * 1.6;
+        float fw2 = pow(smoothstep(0.76, 0.97, texture(u_subjectMask, o2).r), 2.0) * 1.6;
+        float fw3 = pow(smoothstep(0.76, 0.97, texture(u_subjectMask, o3).r), 2.0) * 1.6;
+        float fw4 = pow(smoothstep(0.76, 0.97, texture(u_subjectMask, o4).r), 2.0) * 1.6;
+        float fw5 = pow(smoothstep(0.80, 0.98, texture(u_subjectMask, o5).r), 2.0);
+        float fw6 = pow(smoothstep(0.80, 0.98, texture(u_subjectMask, o6).r), 2.0);
+        float fw7 = pow(smoothstep(0.80, 0.98, texture(u_subjectMask, o7).r), 2.0);
+        float fw8 = pow(smoothstep(0.80, 0.98, texture(u_subjectMask, o8).r), 2.0);
+        fwSum = fw1 + fw2 + fw3 + fw4 + fw5 + fw6 + fw7 + fw8;
+        if (fwSum > 0.04) {
+          fgAccum = (
+            texture(u_image, o1).rgb * fw1 +
+            texture(u_image, o2).rgb * fw2 +
+            texture(u_image, o3).rgb * fw3 +
+            texture(u_image, o4).rgb * fw4 +
+            texture(u_image, o5).rgb * fw5 +
+            texture(u_image, o6).rgb * fw6 +
+            texture(u_image, o7).rgb * fw7 +
+            texture(u_image, o8).rgb * fw8
+          ) / fwSum;
+          float despillMix = clamp((1.0 - subjectMaskPre) * 0.92 + 0.08 * clamp(u_maskExtra.w, 0.0, 1.0), 0.0, 0.95);
+          color = mix(color, fgAccum, despillMix);
+        }
+      }
+    } else {
+      vec2 p = (uv - vec2(0.5, 0.52)) * vec2(1.42, 0.96);
+      float dist = length(p);
+      float feather = mix(0.03, 0.18, clamp(u_preset.w, 0.0, 1.0));
+      subjectMaskPre = 1.0 - smoothstep(0.40 - feather * 0.5, 0.44 + feather, dist);
+    }
+  }
 
   // Optics: Lateral Chromatic Aberration reduction
   if (u_lens.z > 0.0001) {
@@ -435,7 +520,6 @@ void main() {
   }
 
   // Pro Detail & Fine Texture (4-tap shared neighborhood, zero cost when all are 0)
-  vec2 px = vec2(1.0) / max(u_imageSize, vec2(64.0));
   if (abs(u_effects.x) > 0.004 ||
       u_detail.x > 0.004 ||
       u_detail.y > 0.004 ||
@@ -691,86 +775,17 @@ void main() {
     color = clamp(color + vec3(grainNoise * u_effectsExtra.x * 0.16 * midW), 0.0, 1.0);
   }
 
-  // 10. High-Smoothness Anti-Halo Background Removal + Foreground Color Decontamination
-  float bgMode = u_preset.z;
+  // 10. Seamless Anti-Aliased Background Composite (mask & despill already computed pre-grade!)
+  float bgMode = bgModePre;
   float alpha = src.a;
   if (bgMode > 0.5) {
-    float subjectMask = 1.0;
-    if (u_maskExtra.z > 0.5) {
-      float sm = clamp(u_preset.w, 0.0, 1.0);
-      float fr = mix(0.0028, 0.013, sm);
-      float mC  = texture(u_subjectMask, finalUv).r;
-      float mL  = texture(u_subjectMask, clamp(finalUv + vec2(-fr, 0.0), 0.0, 1.0)).r;
-      float mR  = texture(u_subjectMask, clamp(finalUv + vec2( fr, 0.0), 0.0, 1.0)).r;
-      float mT  = texture(u_subjectMask, clamp(finalUv + vec2(0.0, -fr), 0.0, 1.0)).r;
-      float mB  = texture(u_subjectMask, clamp(finalUv + vec2(0.0,  fr), 0.0, 1.0)).r;
-      float mTL = texture(u_subjectMask, clamp(finalUv + vec2(-fr, -fr), 0.0, 1.0)).r;
-      float mTR = texture(u_subjectMask, clamp(finalUv + vec2( fr, -fr), 0.0, 1.0)).r;
-      float mBL = texture(u_subjectMask, clamp(finalUv + vec2(-fr,  fr), 0.0, 1.0)).r;
-      float mBR = texture(u_subjectMask, clamp(finalUv + vec2( fr,  fr), 0.0, 1.0)).r;
-      float gMask = (mC * 4.0 + (mL + mR + mT + mB) * 2.0 + mTL + mTR + mBL + mBR) / 16.0;
-
-      // Subtle inward halo contraction when Refine Edge is enabled so colored studio halos vanish
-      float minN = min(min(mL, mR), min(mT, mB));
-      float refinedMask = mix(gMask, min(gMask, mix(gMask, minN, 0.35)), clamp(u_maskExtra.w, 0.0, 1.0));
-
-      float halfWidth = mix(0.09, 0.24, sm);
-      float center = mix(0.47, 0.56, clamp(u_maskExtra.w, 0.0, 1.0));
-      subjectMask = smoothstep(center - halfWidth, center + halfWidth, refinedMask);
-
-      // Foreground Color Decontamination (Despill) on semi-transparent fringe pixels:
-      // Pulls fringe color cleanly toward high-confidence interior foreground pixels,
-      // eliminating red/green/white background halo around hair, ears, and shirt collars.
-      if (subjectMask > 0.01 && subjectMask < 0.99) {
-        vec2 ds = vec2(max(px.x * 3.0, 0.005), max(px.y * 3.0, 0.005));
-        vec2 o1 = clamp(finalUv + vec2( ds.x,  0.0), 0.0, 1.0);
-        vec2 o2 = clamp(finalUv + vec2(-ds.x,  0.0), 0.0, 1.0);
-        vec2 o3 = clamp(finalUv + vec2( 0.0,  ds.y), 0.0, 1.0);
-        vec2 o4 = clamp(finalUv + vec2( 0.0, -ds.y), 0.0, 1.0);
-        vec2 o5 = clamp(finalUv + vec2( ds.x,  ds.y), 0.0, 1.0);
-        vec2 o6 = clamp(finalUv + vec2(-ds.x, -ds.y), 0.0, 1.0);
-        vec2 o7 = clamp(finalUv + vec2( ds.x, -ds.y), 0.0, 1.0);
-        vec2 o8 = clamp(finalUv + vec2(-ds.x,  ds.y), 0.0, 1.0);
-
-        float fw1 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o1).r), 2.0);
-        float fw2 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o2).r), 2.0);
-        float fw3 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o3).r), 2.0);
-        float fw4 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o4).r), 2.0);
-        float fw5 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o5).r), 2.0);
-        float fw6 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o6).r), 2.0);
-        float fw7 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o7).r), 2.0);
-        float fw8 = pow(smoothstep(0.60, 0.95, texture(u_subjectMask, o8).r), 2.0);
-        float fwSum = fw1 + fw2 + fw3 + fw4 + fw5 + fw6 + fw7 + fw8;
-        if (fwSum > 0.05) {
-          vec3 fgClean = (
-            texture(u_image, o1).rgb * fw1 +
-            texture(u_image, o2).rgb * fw2 +
-            texture(u_image, o3).rgb * fw3 +
-            texture(u_image, o4).rgb * fw4 +
-            texture(u_image, o5).rgb * fw5 +
-            texture(u_image, o6).rgb * fw6 +
-            texture(u_image, o7).rgb * fw7 +
-            texture(u_image, o8).rgb * fw8
-          ) / fwSum;
-          // Apply same exposure + preset tone to clean interior foreground sample
-          fgClean = clamp(fgClean * exp2(u_light.x), 0.0, 1.0);
-          fgClean = mix(fgClean, applyPresetLook(fgClean, u_preset.x), clamp(u_preset.y, 0.0, 1.0));
-          float despillMix = clamp((1.0 - subjectMask) * 0.88 + 0.12 * clamp(u_maskExtra.w, 0.0, 1.0), 0.0, 0.92);
-          color = mix(color, fgClean, despillMix);
-        }
-      }
-    } else {
-      vec2 p = (uv - vec2(0.5, 0.52)) * vec2(1.42, 0.96);
-      float dist = length(p);
-      float feather = mix(0.05, 0.32, clamp(u_preset.w, 0.0, 1.0));
-      subjectMask = 1.0 - smoothstep(0.40 - feather * 0.5, 0.45 + feather, dist);
-    }
+    float subjectMask = subjectMaskPre;
 
     if (bgMode < 1.5) {
-      // Transparent checkerboard composite for live preview
-      vec2 grid = floor(FlutterFragCoord().xy / 10.0);
+      // Clean dark studio checkerboard for transparent cutout preview
+      vec2 grid = floor(FlutterFragCoord().xy / 9.0);
       float checker = mod(grid.x + grid.y, 2.0);
-      vec3 bgCheck = mix(vec3(0.09), vec3(0.17), checker);
+      vec3 bgCheck = mix(vec3(0.10), vec3(0.16), checker);
       color = mix(bgCheck, color, subjectMask);
     } else if (bgMode < 3.5) {
       // Solid custom background color (Putih, Hitam, Biru Pasfoto, Merah, Kustom, dll.)
@@ -787,7 +802,7 @@ void main() {
         texture(u_image, clamp(finalUv - vec2(r.x, r.y), 0.0, 1.0)).rgb +
         texture(u_image, clamp(finalUv + vec2(r.x, -r.y), 0.0, 1.0)).rgb +
         texture(u_image, clamp(finalUv - vec2(r.x, -r.y), 0.0, 1.0)).rgb +
-        color
+        src.rgb
       ) / 9.0;
       color = mix(blurred, color, subjectMask);
     }

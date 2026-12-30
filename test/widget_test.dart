@@ -45,7 +45,8 @@ void main() {
     expect(find.text('Setel Warna'), findsOneWidget);
     expect(find.text('Poles Wajah'), findsOneWidget);
     expect(find.text('Kelola Preset'), findsOneWidget);
-    expect(find.text('Hapus Objek'), findsOneWidget);
+    expect(find.text('Hapus Latar'), findsOneWidget);
+    expect(find.text('Hapus Objek'), findsNothing);
     expect(find.text('Frame & Stiker'), findsNothing);
 
     // 4. Open Settings tab (clean segmented menu), enter Tampilan & Bahasa,
@@ -181,8 +182,8 @@ void main() {
     expect(find.text('Noise'), findsOneWidget);
     expect(find.text('Noise Warna'), findsOneWidget);
 
-    // Verify AI Text-to-Edit button (Material Symbols) & Bokeh tab exist
-    expect(find.byIcon(Symbols.auto_awesome_rounded), findsOneWidget);
+    // Verify Bokeh tab exists & AI Text-to-Edit icon is removed
+    expect(find.byIcon(Symbols.auto_awesome_rounded), findsNothing);
     await tester.tap(find.text('Bokeh'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Intensitas Blur'), findsOneWidget);
@@ -196,13 +197,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Keseimbangan'), findsOneWidget);
 
-    // Open top-right ⋮ menu (Material Symbols) -> Copy Preset / Settings, Snapshots & AI 2x Enhance
+    // Open top-right ⋮ menu -> Copy Preset / Settings & Snapshots (no AI Enhance 2x)
     await tester.tap(find.byIcon(Symbols.more_vert_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Salin Preset / Pengaturan'), findsOneWidget);
     expect(find.text('Versi & Snapshot'), findsOneWidget);
-    expect(find.text('AI Perjelas 2× & Deblur'), findsOneWidget);
+    expect(find.text('AI Perjelas 2× & Deblur'), findsNothing);
     await tester.tap(find.text('Salin Preset / Pengaturan'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
