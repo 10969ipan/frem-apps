@@ -18,12 +18,12 @@
   <p><a href="#app-gallery">App Gallery</a> &bull; <a href="#features">Features</a> &bull; <a href="#get-frem">Get Frem</a> &bull; <a href="CHANGELOG.md">Changelog</a> &bull; <a href="#feedback">Feedback</a></p>
 
   <p>
-    <a href="https://github.com/10969ipan/frem-apps/releases/latest"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
+    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
     <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Downloads" /></a>
     <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
   </p>
 
-  <p><a href="https://github.com/10969ipan/frem-apps/releases/latest"><img src="https://img.shields.io/badge/Download_APK-v1.0.0_Beta-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.0.0 Beta" /></a></p>
+  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1"><img src="https://img.shields.io/badge/Download_APK-v1.1.0-beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.1.0-beta.1" /></a></p>
 
 </div>
 
@@ -63,7 +63,7 @@
 
 ## 📥 Get Frem
 
-Open [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/latest), download `frem-apps.apk` under **Assets**, and open the file on your Android device to install Frem.
+Open [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1), download `frem-apps.apk` under **Assets**, and open the file on your Android device to install Frem.
 
 <a name="feedback"></a>
 

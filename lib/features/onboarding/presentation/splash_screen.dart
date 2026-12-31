@@ -30,7 +30,7 @@ class SplashScreen extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'v1.0',
+                    'v1.1.0-beta.1',
                     style: FremTypography.mono(color: scheme.onSurfaceVariant),
                   ),
                   InkWell(

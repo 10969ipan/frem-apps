@@ -263,7 +263,7 @@ extension FremL10nExt on AppLocalizations {
   String get trAutoClean30Days => _t(id: 'Auto-Hapus Riwayat Lama (> 30 Hari)', en: 'Auto-Clean Old History (> 30 Days)', ja: '30日以上前の履歴を自動削除', zh: '自动清理旧历史（> 30天）', ko: '오래된 기록 자동 삭제 (30일 이상)');
   String get trShareAppTitle => _t(id: 'Bagikan Aplikasi Frem', en: 'Share Frem App', ja: 'Fremアプリを共有', zh: '分享 Frem 应用', ko: 'Frem 앱 공유');
   String get trResetSettingsTitle => _t(id: 'Reset Pengaturan ke Default', en: 'Reset Settings to Default', ja: '設定を初期化', zh: '恢复默认设置', ko: '설정 초기화');
-  String get trVersion10 => _t(id: 'Versi 1.0', en: 'Version 1.0', ja: 'バージョン 1.0', zh: '版本 1.0', ko: '버전 1.0');
+  String get trVersion10 => _t(id: 'Versi 1.1.0-beta.1', en: 'Version 1.1.0-beta.1', ja: 'バージョン 1.1.0-beta.1', zh: '版本 1.1.0-beta.1', ko: '버전 1.1.0-beta.1');
   String get trAboutDescription => _t(
         id: 'Frem adalah studio edit foto minimalis untuk Android dan iOS yang dirancang ringan untuk segala jenis smartphone. Dilengkapi penyesuaian cahaya, kurva warna RGB, HSL, crop berbagai ukuran, hapus & ganti latar belakang, kolase foto, serta preset kustom non-destruktif.',
         en: 'Frem is a minimalist mobile photo studio for Android and iOS built to run smoothly on any smartphone. It features light & RGB curve grading, HSL, multi-ratio crop, background removal & color replacement, photo collage, and non-destructive custom presets (with Adobe Lightroom .xmp support).',

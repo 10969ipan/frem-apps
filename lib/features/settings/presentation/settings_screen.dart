@@ -69,7 +69,7 @@ class SettingsScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(right: FremSpacing.pageMargin),
             child: Center(
               child: Text(
-                'v1.0',
+                'v1.1.0-beta.1',
                 style: FremTypography.mono(
                   fontSize: 11,
                   color: scheme.onSurfaceVariant,

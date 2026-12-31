@@ -1,7 +1,4 @@
-# Frem v1.0.0 Beta
-
-> [!NOTE]
-> **Dalam pengujian** · Catatan ini mencakup perubahan setelah APK v1.0.0 terbit. APK untuk pembaruan ini belum dirilis.
+# Frem v1.1.0-beta.1
 
 Pembaruan Frem berfokus pada tiga hal yang terasa saat memotret dan mengedit di Android. Kamu bisa **menyimpan RAW sambil langsung mengedit JPEG**, memantau cahaya lewat **histogram di atas foto**, dan tetap mengedit saat perangkat mulai panas dengan bantuan **pratinjau adaptif**.
 
@@ -58,8 +55,14 @@ Saat perangkat memanas, memori menipis, atau tampilan mulai tersendat, Frem meng
 
 ---
 
+## 📲 Instalasi Android
+
+Unduh **`frem-apps.apk`** di bagian **Assets** dan buka berkas untuk memasang pembaruan. Versi beta ini mendukung Android 7.0 atau lebih baru.
+
+---
+
 ## 💬 Masukan selama pengujian
 
 Jika menemukan masalah, [buat laporan](https://github.com/10969ipan/frem-apps/issues/new) dengan model perangkat, versi Android, dan langkah untuk mengulangi masalah.
 
-[Lihat seluruh perubahan sejak v1.0.0](https://github.com/10969ipan/frem-apps/compare/v1.0.0...0cc4854)
+[Lihat seluruh perubahan sejak v1.0.0](https://github.com/10969ipan/frem-apps/compare/v1.0.0...v1.1.0-beta.1)

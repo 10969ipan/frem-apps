@@ -18,12 +18,12 @@
   <p><a href="#galeri-aplikasi">Galeri Aplikasi</a> &bull; <a href="#fitur-utama">Fitur utama</a> &bull; <a href="#unduh-frem">Unduh Frem</a> &bull; <a href="CHANGELOG.md">Pembaruan</a> &bull; <a href="#masukan">Masukan</a></p>
 
   <p>
-    <a href="https://github.com/10969ipan/frem-apps/releases/latest"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Rilis" /></a>
+    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Rilis" /></a>
     <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Total unduhan" /></a>
     <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
   </p>
 
-  <p><a href="https://github.com/10969ipan/frem-apps/releases/latest"><img src="https://img.shields.io/badge/Unduh_APK-v1.0.0_Beta-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Unduh Frem v1.0.0 Beta" /></a></p>
+  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1"><img src="https://img.shields.io/badge/Unduh_APK-v1.1.0-beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Unduh Frem v1.1.0-beta.1" /></a></p>
 
 </div>
 
@@ -63,7 +63,7 @@
 
 ## 📥 Unduh Frem
 
-Buka [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/latest), unduh `frem-apps.apk` dari bagian **Assets**, lalu buka berkas tersebut di perangkat Android untuk memasang Frem.
+Buka [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1), unduh `frem-apps.apk` dari bagian **Assets**, lalu buka berkas tersebut di perangkat Android untuk memasang Frem.
 
 <a name="masukan"></a>
 
