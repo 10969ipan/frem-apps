@@ -80,36 +80,43 @@ class _PickerState extends ConsumerState<_WorkspacePicker> {
               ),
               const SizedBox(height: 8),
               Text(l.trWorkspaceHint),
+              if (failed)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    l.trWorkspaceFailed,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
               const SizedBox(height: 12),
               for (final mode in WorkspaceMode.values)
-                Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.all(12),
-                    leading: Icon(
-                      mode == WorkspaceMode.basic
-                          ? Icons.auto_awesome_outlined
-                          : Icons.tune,
+                Semantics(
+                  selected: !widget.onboarding && current == mode,
+                  inMutuallyExclusiveGroup: true,
+                  child: Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.all(12),
+                      leading: Icon(
+                        mode == WorkspaceMode.basic
+                            ? Icons.auto_awesome_outlined
+                            : Icons.tune,
+                      ),
+                      title: Text(mode.label),
+                      subtitle: Text(
+                        mode == WorkspaceMode.basic
+                            ? l.trBasicTools
+                            : l.trStudioTools,
+                      ),
+                      selected: !widget.onboarding && current == mode,
+                      trailing: !widget.onboarding && current == mode
+                          ? const Icon(Icons.check_circle)
+                          : const Icon(Icons.chevron_right),
+                      onTap: saving ? null : () => select(mode),
                     ),
-                    title: Text(mode.label),
-                    subtitle: Text(
-                      mode == WorkspaceMode.basic
-                          ? l.trBasicTools
-                          : l.trStudioTools,
-                    ),
-                    selected: !widget.onboarding && current == mode,
-                    trailing: !widget.onboarding && current == mode
-                        ? const Icon(Icons.check_circle)
-                        : const Icon(Icons.chevron_right),
-                    onTap: saving ? null : () => select(mode),
                   ),
                 ),
               if (saving) const LinearProgressIndicator(),
-              if (failed)
-                Text(
-                  l.trWorkspaceFailed,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
             ],
           ),
         ),

@@ -53,11 +53,11 @@ Kualitas maksimal ekspor dan performa adaptif berlaku di kedua mode. Kemampuan p
 
 ### W02 · Berpindah melalui Pengaturan
 
-- [ ] Pengaturan → Mode Ruang Kerja menampilkan pilihan aktif. Memilih mode lain langsung memperbarui UI tanpa restart.
-- [ ] Jika panel aktif tidak tersedia di mode tujuan, buka panel umum tanpa mereset edit. Jika penyimpanan preferensi gagal, pulihkan pilihan terakhir dan tampilkan pesan.
-- [ ] Uji Studio → Basic → Studio pada foto yang memiliki kurva dan mask. Tanpa edit tambahan, parameter, riwayat undo/redo, dan hasil ekspor dengan pengaturan identik tetap sama.
+- [x] Pengaturan → Mode Ruang Kerja menampilkan pilihan aktif. Memilih mode lain langsung memperbarui UI tanpa restart.
+- [x] Jika panel aktif tidak tersedia di mode tujuan, buka panel umum tanpa mereset edit. Jika penyimpanan preferensi gagal, pulihkan pilihan terakhir dan tampilkan pesan.
+- [x] Uji Studio → Basic → Studio pada foto yang memiliki kurva dan mask. Tanpa edit tambahan, parameter, riwayat undo/redo, dan hasil ekspor dengan pengaturan identik tetap sama.
 - [x] Jika pengguna mengubah eksposur di Basic, perubahan tersebut tetap ada saat kembali ke Studio. Kurva dan mask sebelumnya tetap berlaku.
-- [ ] Ekspor yang sedang berjalan memakai pengaturan saat pekerjaan dimulai.
+- [x] Ekspor yang sedang berjalan memakai pengaturan saat pekerjaan dimulai.
 
 ### W03 · Histogram editor hanya berupa grafik
 
@@ -99,7 +99,7 @@ Urutan dan versi berikut bersifat tentatif. Audit fitur yang sudah ada sebelum m
 | R01 | Apakah pilihan mode mudah dipahami? | Minta 5 pengguna kasual dan 5 pengguna berpengalaman memilih mode. Target 8 dari 10 memahami keduanya gratis dan dapat diganti. | Belum diuji |
 | R02 | Apakah Basic mempercepat edit? | Bandingkan waktu dan kesalahan untuk crop, preset, dan ekspor pada UI lama dan prototipe. Tukar urutan percobaan. Target median waktu turun 20% tanpa kenaikan kesalahan. | Belum diuji |
 | R03 | Apakah grafik tetap terbaca? | Minta pengguna Studio mengenali dominasi bayangan atau sorotan pada foto acuan tanpa label. Catat jawaban, waktu, dan bagian foto yang tertutup. | Belum diuji |
-| R04 | Apakah perpindahan aman? | Jalankan 20 siklus pergantian per perangkat, termasuk kembali dari latar belakang dan membuka ulang aplikasi. Target nol kehilangan parameter dan nol pengulangan onboarding. | Belum diuji |
+| R04 | Apakah perpindahan aman? | Jalankan 20 siklus pergantian per perangkat, termasuk kembali dari latar belakang dan membuka ulang aplikasi. Target nol kehilangan parameter dan nol pengulangan onboarding. | Uji otomatis 20 pergantian lulus. Uji per perangkat masih terbuka. |
 | R05 | Apakah performa tetap terjaga? | Bandingkan memori puncak dan waktu frame persentil ke-95 dengan versi dasar pada perangkat RAM rendah dan menengah memakai foto yang sama. | Belum diuji |
 
 Target di atas adalah hipotesis pengujian. Catat ukuran sampel, perangkat, versi, dan keterbatasan saat hasil tersedia.
@@ -156,3 +156,8 @@ Kamera Basic dan Studio menggunakan bilah atas ringkas, grid opsional, pilihan z
 - Build debug berhasil. Pada emulator 480 × 800 dengan RAM 4 GB, izin kamera berhasil diberikan. Grid, zoom 2×, penggeser ISO dan AUTO diuji di Studio. Kedua mode berhasil membuka hasil foto di editor.
 - Studio tetap dapat memotret setelah sinyal `RUNNING_LOW` saat pratinjau aktif. Pengujian ini belum mereproduksi penghentian proses saat dialog izin terbuka.
 - Sebelum menutup tahap 6, uji izin pada perangkat dengan memori terbatas, fokus dan RAW pada sensor fisik, aksesibilitas dengan TalkBack, serta tugas pengguna R01–R03.
+
+
+#### Validasi W02
+
+[Pengujian pemilih mode](../test/workspace_picker_test.dart) menyimulasikan penolakan penulisan preferensi. Basic tetap aktif dan tersimpan, lalu percobaan ulang berhasil mengaktifkan Studio. Pemilih melaporkan pilihan aktif dan pesan kegagalan ke pembaca layar. Ukuran sasaran sentuh memenuhi pedoman Android pada pengujian widget. TalkBack fisik masih perlu diuji.
