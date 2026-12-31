@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../models/edit_config.dart';
 import '../services/app_preferences_provider.dart';
 import 'curve_lut.dart';
+import 'grading_tint.dart';
 
 /// Cached GPU FragmentProgram loader for `assets/shaders/frem_editor.frag`.
 abstract final class FremShaderCache {
@@ -342,12 +343,6 @@ class _FremShaderPainter extends CustomPainter {
   final double splitCompareX;
   final ValueListenable<double>? splitCompareXListenable;
 
-  static (double r, double g, double b) _hueToRgb(double hueDeg) {
-    final h = ((hueDeg % 360.0) + 360.0) % 360.0;
-    final c = HSVColor.fromAHSV(1.0, h, 1.0, 1.0).toColor();
-    return (c.r, c.g, c.b);
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
@@ -443,23 +438,17 @@ class _FremShaderPainter extends CustomPainter {
 
     // u_gradeShadow, u_gradeMid, u_gradeHigh
     final cg = config.colorGrading;
-    final shRgb = _hueToRgb(cg.shadowHue);
-    setFloat(shRgb.$1);
-    setFloat(shRgb.$2);
-    setFloat(shRgb.$3);
-    setFloat((cg.shadowSat / 100.0).clamp(0.0, 1.0));
+    void setTint(double hue, double saturation) {
+      final tint = gradingTint(hue, saturation, active: cg.isActive);
+      setFloat(tint.rgb.$1);
+      setFloat(tint.rgb.$2);
+      setFloat(tint.rgb.$3);
+      setFloat(tint.saturation);
+    }
 
-    final midRgb = _hueToRgb(cg.midtoneHue);
-    setFloat(midRgb.$1);
-    setFloat(midRgb.$2);
-    setFloat(midRgb.$3);
-    setFloat((cg.midtoneSat / 100.0).clamp(0.0, 1.0));
-
-    final hiRgb = _hueToRgb(cg.highlightHue);
-    setFloat(hiRgb.$1);
-    setFloat(hiRgb.$2);
-    setFloat(hiRgb.$3);
-    setFloat((cg.highlightSat / 100.0).clamp(0.0, 1.0));
+    setTint(cg.shadowHue, cg.shadowSat);
+    setTint(cg.midtoneHue, cg.midtoneSat);
+    setTint(cg.highlightHue, cg.highlightSat);
 
     // u_mask (Sky AI + Linear Gradient Bottom) & u_maskExtra (Radial + Subject Mask)
     double skyEv = 0.0;

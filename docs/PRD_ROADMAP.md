@@ -161,3 +161,9 @@ Kamera Basic dan Studio menggunakan bilah atas ringkas, grid opsional, pilihan z
 #### Validasi W02
 
 [Pengujian pemilih mode](../test/workspace_picker_test.dart) menyimulasikan penolakan penulisan preferensi. Basic tetap aktif dan tersimpan, lalu percobaan ulang berhasil mengaktifkan Studio. Pemilih melaporkan pilihan aktif dan pesan kegagalan ke pembaca layar. Ukuran sasaran sentuh memenuhi pedoman Android pada pengujian widget. TalkBack fisik masih perlu diuji.
+
+### Audit awal kandidat Warna
+
+Studio sudah memiliki roda warna untuk bayangan, nada tengah dan sorotan. Sebelumnya shader mengaktifkan efek saat jumlah saturasi melebihi 0,4%, sementara ekspor memerlukan setidaknya satu roda di atas 0,5%. Pratinjau kini mengikuti ambang ekspor dan keduanya memakai [perhitungan warna yang sama](../lib/core/engine/grading_tint.dart).
+
+Seluruh 54 tes lulus, termasuk batas saturasi dan sudut pecahan. Perbandingan visual berikutnya perlu memakai foto acuan dengan bayangan, nada tengah dan sorotan pada perangkat yang sama. Point Color dan impor LUT `.cube` masih berupa kandidat.

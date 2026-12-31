@@ -16,6 +16,7 @@ import '../services/app_preferences_provider.dart';
 import '../services/background_export.dart';
 import '../services/gallery_saver_service.dart';
 import 'curve_lut.dart';
+import 'grading_tint.dart';
 import 'detail_blur.dart';
 import 'dng_raw_decoder.dart';
 import 'exif_reader.dart';
@@ -721,12 +722,15 @@ _ExportWorkerOutput _runExportWorker(
   final cg = config.colorGrading;
   final cgActive = cg.isActive;
   final cgBal = (cg.balance / 100.0).clamp(-1.0, 1.0);
-  final cgShSat = (cg.shadowSat / 100.0).clamp(0.0, 1.0);
-  final cgMidSat = (cg.midtoneSat / 100.0).clamp(0.0, 1.0);
-  final cgHiSat = (cg.highlightSat / 100.0).clamp(0.0, 1.0);
-  final cgShRgb = _hueToRgbWorker(cg.shadowHue);
-  final cgMidRgb = _hueToRgbWorker(cg.midtoneHue);
-  final cgHiRgb = _hueToRgbWorker(cg.highlightHue);
+  final (rgb: cgShRgb, saturation: cgShSat) = gradingTint(
+    cg.shadowHue, cg.shadowSat, active: cgActive,
+  );
+  final (rgb: cgMidRgb, saturation: cgMidSat) = gradingTint(
+    cg.midtoneHue, cg.midtoneSat, active: cgActive,
+  );
+  final (rgb: cgHiRgb, saturation: cgHiSat) = gradingTint(
+    cg.highlightHue, cg.highlightSat, active: cgActive,
+  );
   final lensBlurAmt = (config.lensBlur.amount / 100.0).clamp(0.0, 1.0);
   final lensBlurInvert = config.lensBlur.invertFocus;
 
@@ -1554,17 +1558,6 @@ double _hueToRgb(double p, double q, double t) {
   if (tt < 0.5) return q;
   if (tt < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - tt) * 6.0;
   return p;
-}
-
-(double, double, double) _hueToRgbWorker(double hueDeg) {
-  final h = (((hueDeg % 360.0) + 360.0) % 360.0) / 60.0;
-  final x = 1.0 - (h % 2.0 - 1.0).abs();
-  if (h < 1) return (1.0, x, 0.0);
-  if (h < 2) return (x, 1.0, 0.0);
-  if (h < 3) return (0.0, 1.0, x);
-  if (h < 4) return (0.0, x, 1.0);
-  if (h < 5) return (x, 0.0, 1.0);
-  return (1.0, 0.0, x);
 }
 
 img.Image _applyOpticsInWorker(
