@@ -1,30 +1,46 @@
 <div align="center">
 
-  <picture>
+  <br />
+  <h1><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/frem_logo_dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/frem_logo_light.png" />
-    <img src="docs/assets/frem_logo_light.png" width="260" alt="Frem" />
-  </picture>
+    <img src="docs/assets/frem_logo_light.png" width="220" alt="Frem" />
+  </picture></h1>
+
+  <p>
+    <a href="README.md"><img src="https://img.shields.io/badge/ID-Indonesia-2563EB?style=for-the-badge&amp;labelColor=1E40AF" alt="Bahasa Indonesia" /></a>
+    <a href="README_EN.md"><img src="https://img.shields.io/badge/EN-English-2563EB?style=for-the-badge&amp;labelColor=1E40AF" alt="English" /></a>
+  </p>
 
   <p><strong>Mendefinisikan Ulang Pengalaman Fotografi Mobile.</strong><br />
   <em>Editor foto yang ringan, intuitif, dan bertenaga, dirancang untuk mereka yang menghargai setiap detail dalam karya visualnya.</em></p>
 
-  <a href="https://github.com/10969ipan/frem-apps/releases/latest"><img src="https://img.shields.io/badge/Unduh_APK-v1.0.0_Beta-2563EB?style=for-the-badge&logo=android&logoColor=white" alt="Unduh Frem v1.0.0 Beta" /></a>
+  <p><a href="#galeri-aplikasi">Galeri Aplikasi</a> &bull; <a href="#fitur-utama">Fitur utama</a> &bull; <a href="#unduh-frem">Unduh Frem</a> &bull; <a href="CHANGELOG.md">Pembaruan</a> &bull; <a href="#masukan">Masukan</a></p>
 
-  <p><a href="README.md">Bahasa Indonesia</a> &middot; <a href="README_EN.md">English</a> &middot; <a href="CHANGELOG.md">Catatan pembaruan</a></p>
+  <p>
+    <a href="https://github.com/10969ipan/frem-apps/releases/latest"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Rilis" /></a>
+    <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Total unduhan" /></a>
+    <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
+  </p>
+
+  <p><a href="https://github.com/10969ipan/frem-apps/releases/latest"><img src="https://img.shields.io/badge/Unduh_APK-v1.0.0_Beta-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Unduh Frem v1.0.0 Beta" /></a></p>
 
 </div>
 
-## Tangkapan layar
+## Galeri Aplikasi
 
-<p align="center">
-    <a href="docs/assets/previews/home.jpg"><img src="docs/assets/previews/home.jpg" width="23%" alt="Beranda" /></a>
-    <a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" width="23%" alt="Editor" /></a>
-    <a href="docs/assets/previews/export.jpg"><img src="docs/assets/previews/export.jpg" width="23%" alt="Ekspor" /></a>
-    <a href="docs/assets/previews/settings.jpg"><img src="docs/assets/previews/settings.jpg" width="23%" alt="Pengaturan" /></a>
-</p>
-
-<div align="center"><sub>Beranda &nbsp; &middot; &nbsp; Editor &nbsp; &middot; &nbsp; Ekspor &nbsp; &middot; &nbsp; Pengaturan</sub></div>
+<div align="center">
+  <table>
+    <tr>
+      <td align="center" width="50%"><strong>Beranda</strong><br /><br /><a href="docs/assets/previews/home.jpg"><img src="docs/assets/previews/home.jpg" width="240" alt="Beranda" /></a></td>
+      <td align="center" width="50%"><strong>Editor</strong><br /><br /><a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" width="240" alt="Editor" /></a></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>Ekspor</strong><br /><br /><a href="docs/assets/previews/export.jpg"><img src="docs/assets/previews/export.jpg" width="240" alt="Ekspor" /></a></td>
+      <td align="center" width="50%"><strong>Pengaturan</strong><br /><br /><a href="docs/assets/previews/settings.jpg"><img src="docs/assets/previews/settings.jpg" width="240" alt="Pengaturan" /></a></td>
+    </tr>
+  </table>
+</div>
 
 ## Fitur utama
 
