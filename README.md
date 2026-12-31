@@ -52,6 +52,24 @@
 
 ---
 
+## Pratinjau desain
+
+Tiga contoh ini berasal dari Frem Desain Draft. Tampilan aplikasi saat ini bisa berbeda.
+
+| Edit batch | Warna HSL | Pengaturan ekspor |
+| :---: | :---: | :---: |
+| <img src="docs/assets/previews/batch.png" alt="Edit batch" width="235" /> | <img src="docs/assets/previews/hsl.png" alt="Warna HSL" width="235" /> | <img src="docs/assets/previews/export.png" alt="Pengaturan ekspor" width="235" /> |
+
+### Versi pengembangan Android
+
+Perubahan di cabang `main` ini belum tentu tersedia di APK yang sudah diterbitkan.
+
+- **Camera2** menyimpan DNG bersama JPEG pada perangkat Android 10 ke atas yang mendukung RAW. Editor membuka JPEG.
+- **Histogram langsung** menampilkan RGB, luminans, dan persentase piksel hitam serta putih di pojok kanan atas foto.
+- **Performa adaptif** menyesuaikan resolusi pratinjau dan sampel histogram dengan beban perangkat. Pengaturan ekspor tetap sama.
+
+---
+
 ## ✨ Fitur Utama
 
 <div align="center" id="features">
@@ -138,7 +156,7 @@
           <li>Resolusi <em>Original / 4K / 2K / Web</em> &amp; profil <strong>Display P3 / sRGB</strong></li>
           <li>Pertahankan metadata <strong>EXIF</strong> &amp; simpan massal ke album tujuan</li>
           <li>Watermark <strong>teks atau gambar/logo kustom</strong> (posisi X/Y, ukuran, opasitas)</li>
-          <li>Mode tampilan <strong>Gelap / Terang / Sistem</strong> &amp; <strong>Mode Hemat RAM (720p)</strong></li>
+          <li>Mode tampilan <strong>Gelap / Terang / Sistem</strong> &amp; <strong>Mode Hemat RAM (maks. 720 px)</strong></li>
           <li>Mendukung <strong>5 bahasa</strong> (<code>ID</code>, <code>EN</code>, <code>JA</code>, <code>ZH</code>, <code>KO</code>)</li>
         </ul>
       </div>
@@ -170,11 +188,11 @@ flowchart TB
     end
 
     subgraph Engine["On-Device Processing Engine"]
-        Proxy["PhotoProxyLoader (LRU Bounded)<br/>1080p GPU · 96px Hist · 640px Mask"]
+        Proxy["PhotoProxyLoader (LRU Bounded)<br/>540-1080 px · 96px Hist · 640px Mask"]
         Shader["GLSL Fragment Shader<br/>assets/shaders/frem_editor.frag"]
         Seg["ML Kit Subject/Selfie Segmentation +<br/>O(N) 3-Channel Color-Guided Filter"]
         Cache["FremSubjectMatteCache &<br/>FremEditedThumbCache (LRU)"]
-        Native["Native C++17 Engine (dart:ffi)<br/>DNG Parser · SIMD Histogram · Optics"]
+        Native["Native C++17 Engine (dart:ffi)<br/>DNG Parser · SIMD Histogram · Color Export"]
     end
 
     subgraph Export["Export & Storage Layer"]

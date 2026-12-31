@@ -45,7 +45,7 @@ flowchart TB
     end
 
     subgraph L3["3. Processing & Engine Layer (lib/core/engine)"]
-        Proxy["PhotoProxyLoader<br/>1080px GPU · 96×96 Hist · 640px Matte Proxy"]
+        Proxy["PhotoProxyLoader<br/>540-1080 px · 96×96 Hist · 640px Matte Proxy"]
         Shader["FremGpuPhotoView & FremShaderCache<br/>GLSL FragmentProgram (frem_editor.frag)"]
         Seg["FremOnDeviceAiEngine + SubjectMaskEngine<br/>ML Kit Subject/Selfie → O(N) Color-Guided Filter"]
         Caches["Bounded LRU Caches<br/>FremSubjectMatteCache · FremEditedThumbCache"]
@@ -104,6 +104,13 @@ flowchart TB
 ---
 
 ## 4. Pipeline Pemrosesan Citra
+
+### Integrasi Android
+
+- Flutter membuka kamera melalui Kotlin Camera2. Pada perangkat yang mendukung RAW, `RawShot` mencocokkan waktu pengambilan citra sensor dan metadata sebelum `DngCreator` menyimpan DNG ke `Pictures/Frem`. JPEG diteruskan ke editor.
+- `LiveHistogramOverlay` menampilkan estimasi dari sampel CPU selama pengeditan, lalu menghitung ulang 256 bin per kanal dari hasil shader setelah interaksi berhenti.
+- `NativeColorExport` memproses warna RGB atau RGBA 8-bit melalui `frem_export_color_v1` dalam blok maksimal 524.288 piksel. Pipeline memakai jalur Dart jika fungsi native tidak tersedia atau format gambar tidak cocok.
+
 
 ### A. Live Preview (GPU Real-Time, Target 60 fps)
 
@@ -232,7 +239,22 @@ Frem/
 
 ## 7. Strategi Optimasi Perangkat Entry-Level
 
-- **Pemisahan Resolusi Kerja:** Pratinjau dibatasi `1080px` (`720px` di *Mode Hemat RAM*), histogram pada `96×96 px`, dan segmentasi sesuai rasio aspek asli maks. `640px` (~230–307 KB/matte).
+### Performa adaptif editor
+
+Frem mengukur waktu build dan raster Flutter. Jika sedikitnya 8 dari 30 frame membutuhkan lebih dari 20 ms pada salah satu tahap, beban turun satu tingkat. Kualitas naik satu tingkat setelah empat kelompok berturut-turut dengan maksimal satu frame lambat per kelompok.
+
+| Tingkat | Sisi terpanjang preview | Sampel histogram GPU | Jeda setelah edit |
+| --- | --- | --- | --- |
+| Penuh | 1080 px | 192 px | 120 ms |
+| Seimbang | 720 px | 144 px | 200 ms |
+| Ringan | 540 px | 96 px | 320 ms |
+
+Di Android, editor memeriksa kondisi perangkat setiap 10 detik saat aktif. Hemat baterai atau suhu moderat membatasi preview hingga 720 px. Memori rendah atau suhu serius membatasi preview hingga 540 px. Status termal tersedia mulai Android 10. Mode Hemat RAM menetapkan batas atas 720 px. Peringatan memori Flutter langsung mengaktifkan tingkat ringan.
+
+Histogram menyesuaikan beban saat mengedit. Batas resolusi baru berlaku pada pemuatan berikutnya agar foto aktif tetap tampil. Pengaturan ekspor tidak berubah.
+
+### Pengelolaan sumber daya
+
 - **Manajemen Cache Terbatas:** `PhotoProxyLoader` (maks. 1 proxy aktif), `FremSubjectMatteCache` (maks. 2 matte), dan `FremEditedThumbCache` mencegah lonjakan RAM saat berpindah foto.
 - **Ekspor Berbasis Antrean Serial:** Ekspor massal memproses 1 foto pada satu waktu di *background Isolate* guna mencegah *Out-Of-Memory* (OOM) pada perangkat RAM 2–4 GB.
 - **Ukuran Aplikasi Ringkas:** Model segmentasi ML Kit disediakan melalui Google Play Services (`com.google.mlkit.vision.DEPENDENCIES = subject_segment`) sehingga tidak membengkakkan ukuran APK awal, dan bahasa CJK memakai fallback font OS.
