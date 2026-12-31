@@ -2,6 +2,10 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:frem/core/services/app_startup.dart';
+import 'package:frem/core/engine/edit_history_controller.dart';
 import 'package:frem/core/engine/curve_lut.dart';
 import 'package:frem/core/engine/export_pipeline.dart';
 import 'package:frem/core/engine/native_color_export.dart';
@@ -21,8 +25,9 @@ void main() {
   Future<File> render(
     img.Image input,
     EditConfig config,
-    ExportOptions options,
-  ) async {
+    ExportOptions options, {
+    void Function(double, String)? progress,
+  }) async {
     final file = File('${dir.path}/test.png');
     await file.writeAsBytes(img.encodePng(input));
     final result = await FremExportPipeline().export(
@@ -37,7 +42,7 @@ void main() {
       config: config,
       options: options,
       saveToGallery: false,
-      onProgress: (_, _) {},
+      onProgress: progress ?? (_, _) {},
     );
     final output = File(result.outputPath);
     addTearDown(() async {
@@ -45,6 +50,72 @@ void main() {
     });
     return output;
   }
+
+  test('mode switches preserve history and in-flight export pixels', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final modes = container.read(workspaceProvider.notifier);
+    final edits = container.read(editHistoryProvider.notifier);
+    const original = EditConfig(
+      light: LightAdjustment(
+        exposureEv: .4,
+        curvePoints: [CurvePoint(0, 0), CurvePoint(.5, .65), CurvePoint(1, 1)],
+      ),
+      masks: [
+        MaskLayer(
+          id: 'grad',
+          label: 'Gradient',
+          enabled: true,
+          type: MaskLayerType.linearGradient,
+          localContrast: 12,
+        ),
+      ],
+    );
+    edits.loadSession('test', const EditConfig());
+    edits.update(original);
+    final before = container.read(editHistoryProvider);
+    final input = img.Image(width: 80, height: 60);
+    for (final pixel in input) {
+      pixel.setRgb(pixel.x * 3, pixel.y * 4, 87);
+    }
+    const options = ExportOptions(
+      format: ExportFormat.jpeg,
+      includeExif: false,
+    );
+    final reference = await (await render(
+      input,
+      original,
+      options,
+    )).readAsBytes();
+    for (var i = 0; i < 20; i++) {
+      final mode = i.isEven ? WorkspaceMode.basic : WorkspaceMode.studio;
+      expect(await modes.select(mode), isTrue);
+      expect((await AppStartup.load()).workspace, mode);
+      expect(container.read(editHistoryProvider), same(before));
+    }
+    Future<bool>? switching;
+    final output = await render(
+      input,
+      before.current,
+      options,
+      progress: (p, _) {
+        if (p > 0 && p < 1 && switching == null) {
+          switching = modes.select(WorkspaceMode.basic);
+          edits.update(const EditConfig());
+        }
+      },
+    );
+    expect(await switching, isTrue);
+    expect(await output.readAsBytes(), orderedEquals(reference));
+    edits.undo();
+    final basic = await render(
+      input,
+      container.read(editHistoryProvider).current,
+      options,
+    );
+    expect(await basic.readAsBytes(), orderedEquals(reference));
+  });
 
   test(
     'WebP has a real RIFF container, ICC, transparency and requested EXIF',

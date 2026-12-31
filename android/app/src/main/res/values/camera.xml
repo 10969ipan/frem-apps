@@ -1,1 +1,1 @@
-<resources><string name="camera_capture">Take photo</string><string name="camera_switch">Switch camera</string><string name="raw_failed">DNG unavailable. Using JPEG.</string></resources>
+<resources><string name="camera_capture">Take photo</string><string name="camera_switch">Switch camera</string><string name="raw_failed">DNG unavailable. Using JPEG.</string><string name="camera_grid">Grid</string><string name="camera_options">Camera tools</string></resources>

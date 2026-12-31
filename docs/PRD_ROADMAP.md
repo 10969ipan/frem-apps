@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Status | Tahap 5 diterapkan, validasi beta berikutnya |
+| Status | Tahap 6 berlangsung. Uji regresi dan kamera emulator lulus. Uji perangkat fisik dan pengguna masih terbuka. |
 | Dasar | [Android v1.1.0-beta.1](../CHANGELOG.md) |
 | Kandidat berikutnya | v1.2.0-beta.1 · Workspace Update |
 | Terakhir diperbarui | 31 Desember 2026 |
@@ -147,3 +147,12 @@ Seluruh 50 tes lulus dan analisis Flutter bersih. Tes histogram mencakup geser, 
 Seluruh 50 tes lulus. Setelah perbaikan kontras, teks, dan penanganan kegagalan fokus, 10 tes antarmuka dan startup lulus kembali. Analisis Flutter dan build debug berhasil. Emulator 480 x 800 mempertahankan bahasa saat migrasi dari v1.0.0, memilih Studio untuk instalasi lama dan memulihkan Basic setelah aplikasi dibuka ulang. Alur kamera Basic menuju editor dan layar ekspor berhasil pada percobaan ulang.
 
 Tahap 6 perlu menguji tekanan memori saat dialog izin kamera, akurasi fokus pada sensor fisik, ekspor lintas mode dan tugas pengguna. Android menghentikan proses karena memori rendah pada percobaan izin pertama di emulator.
+
+### Tahap 6 · Validasi beta dan kamera
+
+Kamera Basic dan Studio menggunakan bilah atas ringkas, grid opsional, pilihan zoom di atas pratinjau dan tombol rana putih. Angka zoom menunjukkan rasio yang didukung perangkat. Studio menampilkan nilai ISO, kecepatan rana, EV, fokus dan white balance sesuai dukungan kamera. Ketuk parameter untuk membuka penggeser. Menu lainnya memuat panduan tambahan dan kunci AE/AF.
+
+- Seluruh 51 tes lulus. Uji regresi memeriksa 20 pergantian mode, pemuatan ulang preferensi dan riwayat edit dengan kurva serta mask. JPEG tanpa EXIF identik per bita dengan acuan saat mode dan edit berubah selama ekspor, serta setelah undo di Basic.
+- Build debug berhasil. Pada emulator 480 × 800 dengan RAM 4 GB, izin kamera berhasil diberikan. Grid, zoom 2×, penggeser ISO dan AUTO diuji di Studio. Kedua mode berhasil membuka hasil foto di editor.
+- Studio tetap dapat memotret setelah sinyal `RUNNING_LOW` saat pratinjau aktif. Pengujian ini belum mereproduksi penghentian proses saat dialog izin terbuka.
+- Sebelum menutup tahap 6, uji izin pada perangkat dengan memori terbatas, fokus dan RAW pada sensor fisik, aksesibilitas dengan TalkBack, serta tugas pengguna R01–R03.

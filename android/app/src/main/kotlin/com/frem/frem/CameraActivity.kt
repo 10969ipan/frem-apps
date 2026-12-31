@@ -6,6 +6,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.params.MeteringRectangle
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.content.res.ColorStateList
+import android.os.SystemClock
 import android.graphics.ImageFormat
 import android.hardware.camera2.*
 import android.hardware.camera2.CameraCharacteristics as C
@@ -36,7 +40,14 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var frame: FrameLayout
     private lateinit var shutter: Button
     private lateinit var lens: Button
-    private lateinit var value: TextView
+    private lateinit var zoomBar: LinearLayout
+    private var lastReading = 0L
+    private val accent = Color.rgb(255, 216, 48)
+    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+    private fun circle(fill: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(fill)
+    }
     private lateinit var controls: LinearLayout
     private lateinit var slider: SeekBar
     private lateinit var settings: CameraSettings
@@ -62,7 +73,11 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
         text = label
         setTextColor(Color.WHITE)
-        textSize = 14f
+        textSize = 12f
+        isAllCaps = false
+        setPadding(0, 0, 0, 0)
+        minHeight = 0
+        minimumHeight = 0
         minWidth = 0
         minimumWidth = 0
         setBackgroundColor(Color.TRANSPARENT)
@@ -77,12 +92,11 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Color.rgb(15, 15, 16))
             fitsSystemWindows = true
         }
         tools = row()
-        if (!basic) root.addView(HorizontalScrollView(this).apply { addView(tools) },
-            LinearLayout.LayoutParams(-1, -2))
+        root.addView(tools, LinearLayout.LayoutParams(-1, dp(50)))
         frame = FrameLayout(this)
         frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitPreview() }
         preview = SurfaceView(this)
@@ -91,14 +105,20 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         guides = CameraGuides(this, preview)
         frame.addView(guides)
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
-        value = TextView(this).apply {
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            text = "FREM   /   STUDIO"
+        frame.setBackgroundColor(Color.BLACK)
+        zoomBar = row().apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(24).toFloat()
+                setColor(0x88000000.toInt())
+            }
+            setPadding(dp(3), dp(3), dp(3), dp(3))
         }
-        if (!basic) root.addView(value)
+        frame.addView(zoomBar, FrameLayout.LayoutParams(-2, -2,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(8) })
         slider = SeekBar(this).apply {
             minimumHeight = (48 * resources.displayMetrics.density).toInt()
+            progressTintList = ColorStateList.valueOf(accent)
+            thumbTintList = ColorStateList.valueOf(accent)
             max = 1000
             visibility = View.GONE
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -114,31 +134,34 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         }
         if (!basic) root.addView(slider)
         controls = row()
-        if (!basic) root.addView(HorizontalScrollView(this).apply {
-            isFillViewport = true
-            addView(controls)
-        }, LinearLayout.LayoutParams(-1,-2))
-        shutter = button("\u25C9") { capture() }.apply {
+        if (!basic) root.addView(controls, LinearLayout.LayoutParams(-1, dp(58)))
+        shutter = button("") { capture() }.apply {
             contentDescription = getString(R.string.camera_capture)
-            textSize = 42f
+            background = LayerDrawable(arrayOf(circle(0xff363638.toInt()), circle(Color.WHITE))).apply {
+                setLayerInset(1, dp(6), dp(6), dp(6), dp(6))
+            }
             isEnabled = false
         }
-        lens = button("\u21C4") {
+        lens = button("\u21bb") {
             if (!shooting && session != null) {
                 rawEnabled = false
                 facing = if (facing == C.LENS_FACING_BACK) C.LENS_FACING_FRONT else C.LENS_FACING_BACK
                 closeCamera()
                 openCamera()
             }
-        }.apply { contentDescription = getString(R.string.camera_switch); textSize = 26f }
+        }.apply { contentDescription = getString(R.string.camera_switch) }
+        fun side(item: Button) = FrameLayout(this).apply {
+            item.textSize = 26f
+            item.background = circle(0xff303033.toInt())
+            addView(item, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
+        }
         root.addView(row().apply {
-            addView(button("\u00D7") { finish() }.apply {
+            addView(side(button("\u00d7") { finish() }.apply {
                 contentDescription = getString(android.R.string.cancel)
-                textSize = 28f
-            }, weight())
-            addView(shutter, weight())
-            addView(lens, weight())
-        })
+            }), weight())
+            addView(shutter, LinearLayout.LayoutParams(dp(78), dp(78)))
+            addView(side(lens), weight())
+        }, LinearLayout.LayoutParams(-1, dp(108)))
         setContentView(root)
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.CAMERA), 1)
@@ -185,51 +208,95 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         finish()
     }
 
-    private fun configureTools(rawAvailable: Boolean) {
+    private fun configureTools(rawAvailable: Boolean, jpeg: Size) {
         tools.removeAllViews()
-        fun tool(title: String, selected: () -> Boolean, action: () -> Unit) {
+        zoomBar.removeAllViews()
+        fun top(title: String, action: () -> Unit): Button {
             val item = button(title) {
-                if (!shooting && session != null) {
-                    action()
-                    refreshTools()
-                }
+                if (!shooting && session != null) action()
             }
-            item.tag = selected
-            item.setPadding(24,0,24,0)
-            tools.addView(item)
+            tools.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
+            return item
         }
-        if (rawAvailable) tool("RAW+JPEG", { rawEnabled }) {
-            rawEnabled = !rawEnabled
-            closeCamera()
-            openCamera()
+        val grid = top("\u229e") {
+            toggleGuide("Grid")
+            refreshTools()
         }
-        if (settings.canLockExposure) tool("AE-L", { settings.exposureLock }) {
-            settings.toggleExposure()
-            repeatPreview()
-        }
-        if (settings.canLockFocus) tool("AF-L", { settings.focusLock }) {
-            settings.toggleFocus()
-            repeatPreview()
-        }
-        for (ratio in settings.ratios) {
-            tool("%.1fx".format(ratio), { settings.zoom == ratio }) {
-                settings.selectZoom(ratio)
+        grid.textSize = 23f
+        grid.contentDescription = getString(R.string.camera_grid)
+        top("%.1f MP".format(jpeg.width.toLong() * jpeg.height / 1e6)) {}.isClickable = false
+        if (!basic) {
+            top("AUTO") {
+                settings.reset()
+                mode = ""
+                slider.visibility = View.GONE
                 repeatPreview()
             }
         }
-        for (key in guides.options) tool(key, { key in guides.enabledGuides }) {
-            if (!guides.enabledGuides.add(key)) guides.enabledGuides.remove(key)
-            guides.refresh(true)
+        val format = top(if (rawEnabled) "RAW+J" else "JPEG") {
+            if (rawAvailable && !basic) {
+                rawEnabled = !rawEnabled
+                closeCamera()
+                openCamera()
+            }
         }
+        format.isClickable = rawAvailable && !basic
+        if (rawEnabled) format.setTextColor(accent)
+        if (!basic) {
+            val more = top("\u2022\u2022\u2022") { showOptions() }
+            more.contentDescription = getString(R.string.camera_options)
+        }
+        for (ratio in settings.ratios) {
+            val label = if (ratio % 1f == 0f) "${ratio.toInt()}\u00d7" else "%.1f\u00d7".format(ratio)
+            zoomBar.addView(button(label) {
+                if (!shooting && session != null) {
+                    settings.selectZoom(ratio)
+                    repeatPreview()
+                    refreshTools()
+                }
+            }.apply { tag = ratio }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        }
+        zoomBar.visibility = if (settings.ratios.size > 1) View.VISIBLE else View.GONE
         refreshTools()
     }
 
-    @Suppress("UNCHECKED_CAST")
+    private fun toggleGuide(key: String) {
+        if (!guides.enabledGuides.add(key)) guides.enabledGuides.remove(key)
+        guides.refresh(true)
+    }
+
+    private fun showOptions() {
+        val options = guides.options.filter { it != "Grid" }.toMutableList()
+        if (settings.canLockExposure) options.add("AE-L")
+        if (settings.canLockFocus) options.add("AF-L")
+        val checked = options.map {
+            when (it) {
+                "AE-L" -> settings.exposureLock
+                "AF-L" -> settings.focusLock
+                else -> it in guides.enabledGuides
+            }
+        }.toBooleanArray()
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(R.string.camera_options)
+            .setMultiChoiceItems(options.toTypedArray(), checked) { _, i, _ ->
+                when (val key = options[i]) {
+                    "AE-L" -> { settings.toggleExposure(); repeatPreview() }
+                    "AF-L" -> { settings.toggleFocus(); repeatPreview() }
+                    else -> toggleGuide(key)
+                }
+            }.setPositiveButton(android.R.string.ok, null).show()
+    }
+
     private fun refreshTools() {
-        for (index in 0 until tools.childCount) {
-            val item = tools.getChildAt(index) as Button
-            item.isSelected = (item.tag as () -> Boolean).invoke()
-            item.setTextColor(if (item.isSelected) Color.rgb(121,174,255) else Color.WHITE)
+        (tools.getChildAt(0) as? Button)?.apply {
+            isSelected = "Grid" in guides.enabledGuides
+            setTextColor(if (isSelected) accent else Color.WHITE)
+        }
+        for (i in 0 until zoomBar.childCount) {
+            val item = zoomBar.getChildAt(i) as Button
+            item.isSelected = item.tag == settings.zoom
+            item.background = circle(if (item.isSelected) accent else Color.TRANSPARENT)
+            item.setTextColor(if (item.isSelected) Color.BLACK else Color.WHITE)
         }
     }
 
@@ -237,33 +304,40 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         mode = ""
         slider.visibility = View.GONE
         controls.removeAllViews()
-        controls.addView(button("AUTO") {
-            if (shooting) return@button
-            settings.reset()
-            slider.visibility = View.GONE
-            mode = ""
-            repeatPreview()
-        })
-        for (key in settings.modes) {
-            controls.addView(button(key) {
-                if (shooting) return@button
-                mode = key
-                slider.contentDescription = key
+        for ((key, title) in listOf("ISO" to "ISO", "S" to "SPEED", "EV" to "EV",
+                "MF" to "FOCUS", "WB" to "WB")) {
+            if (key !in settings.modes) continue
+            controls.addView(button("") {
+                if (shooting || session == null) return@button
+                mode = if (mode == key) "" else key
+                slider.contentDescription = title
                 slider.progress = settings.position(key)
-                slider.visibility = View.VISIBLE
+                slider.visibility = if (mode.isEmpty()) View.GONE else View.VISIBLE
                 showSettings()
-            })
+            }.apply {
+                tag = key to title
+                if (Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(
+                    9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            }, LinearLayout.LayoutParams(0, -1, 1f))
         }
+        controls.visibility = if (controls.childCount > 0) View.VISIBLE else View.GONE
     }
 
     private fun showSettings() {
-        refreshTools()
-        value.text = settings.label()
-        for (index in 0 until controls.childCount) {
-            val control = controls.getChildAt(index) as Button
-            val selected = control.text == mode.ifEmpty { "AUTO" }
-            control.isSelected = selected
-            control.setTextColor(if (selected) Color.rgb(121, 174, 255) else Color.WHITE)
+        for (i in 0 until controls.childCount) {
+            val item = controls.getChildAt(i) as Button
+            val (key, label) = item.tag as Pair<*, *>
+            if (key !is String || label !is String) continue
+            val text = "$label\n${settings.reading(key)}"
+            item.isSelected = key == mode
+            if (item.text.toString() == text && item.currentTextColor ==
+                (if (item.isSelected) accent else Color.WHITE)) continue
+            item.setTextColor(if (item.isSelected) accent else Color.WHITE)
+            item.text = android.text.SpannableString(text).apply {
+                setSpan(android.text.style.RelativeSizeSpan(.8f), 0, label.length, 0)
+                if (!item.isSelected) setSpan(android.text.style.ForegroundColorSpan(
+                    0xffaaaaaf.toInt()), 0, label.length, 0)
+            }
         }
     }
 
@@ -303,8 +377,8 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
                 info[C.REQUEST_AVAILABLE_CAPABILITIES]?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_RAW) == true)
                 map.getOutputSizes(ImageFormat.RAW_SENSOR)?.maxByOrNull { it.width.toLong()*it.height }
                 else null
-            if (!basic) configureTools(rawSize != null)
             val jpeg = map.getOutputSizes(ImageFormat.JPEG).maxBy { it.width.toLong() * it.height }
+            configureTools(rawSize != null, jpeg)
             val sizes = map.getOutputSizes(SurfaceHolder::class.java).toList()
             val options = sizes.filter { it.width <= 1920 && it.height <= 1080 }.ifEmpty { sizes }
             fun ratio(size: Size) = size.width.toDouble() / size.height
@@ -343,6 +417,7 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
                                     session = s
                                     main.removeCallbacks(timeout)
                                     guides.refresh(true)
+                                    shutter.alpha = 1f
                                     shutter.isEnabled = true
                                     repeatPreview()
                                 }
@@ -371,8 +446,14 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
 
     private val metering = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(s: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
-            if (s == session) settings.meter(result[CaptureResult.SENSOR_SENSITIVITY],
+            if (s != session || basic) return
+            settings.meter(result[CaptureResult.SENSOR_SENSITIVITY],
                 result[CaptureResult.SENSOR_EXPOSURE_TIME], result[CaptureResult.LENS_FOCUS_DISTANCE], result[CaptureResult.COLOR_CORRECTION_TRANSFORM])
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastReading >= 300) {
+                lastReading = now
+                showSettings()
+            }
         }
     }
 
@@ -441,7 +522,7 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         rawDone = raw == null
         shooting = true
         shutter.isEnabled = false
-        value.text = if (rawDone) "FREM   /   JPEG ..." else "FREM   /   RAW+JPEG ..."
+        shutter.alpha = .45f
         main.postDelayed(timeout, 15000)
         try {
             val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)

@@ -113,13 +113,17 @@ internal class CameraSettings(private val info: C) {
         }
     }
 
-    fun label(): String {
-        val exposure = if (manualExposure) {
-            "ISO $iso  1/${(1e9 / shutter).roundToInt()} s"
-        } else "AE  %+.1f EV".format(ev * evStep)
-        val distance = if (manualFocus) "MF %.2f D".format(focus) else if (near > 0) "AF" else ""
-        val wb = if (kelvin > 0) "  ${kelvin}K" else ""
-        return "$exposure  $distance$wb"
+    fun reading(key: String): String {
+        val prefix = if (manualExposure) "" else "A "
+        return when (key) {
+            "ISO" -> "$prefix$iso"
+            "S" -> if (shutter >= 1_000_000_000L) "%s%.1fs".format(prefix, shutter / 1e9)
+                else "${prefix}1/${(1e9 / shutter.coerceAtLeast(1)).roundToInt()}"
+            "EV" -> if (manualExposure) "\u2014" else "%+.1f".format(ev * evStep)
+            "MF" -> if (manualFocus) "%.1f D".format(focus) else if (focusLock) "AF-L" else "AF"
+            "WB" -> if (kelvin == 0) "Auto" else "${kelvin}K"
+            else -> ""
+        }
     }
 
     fun applyTo(builder: R.Builder) = with(builder) {

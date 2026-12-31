@@ -1,1 +1,1 @@
-<resources><string name="camera_capture">Ambil foto</string><string name="camera_switch">Ganti kamera</string><string name="raw_failed">DNG tidak tersedia. Menggunakan JPEG.</string></resources>
+<resources><string name="camera_capture">Ambil foto</string><string name="camera_switch">Ganti kamera</string><string name="raw_failed">DNG tidak tersedia. Menggunakan JPEG.</string><string name="camera_grid">Kisi</string><string name="camera_options">Alat kamera</string></resources>
