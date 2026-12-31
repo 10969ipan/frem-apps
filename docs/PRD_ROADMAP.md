@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Status | Prototipe tahap 2 tersedia ? validasi pengguna tertunda |
+| Status | Tahap 3 diterapkan ? verifikasi lanjutan terbuka |
 | Dasar | [Android v1.1.0-beta.1](../CHANGELOG.md) |
 | Kandidat berikutnya | v1.2.0-beta.1 · Workspace Update |
 | Terakhir diperbarui | 31 Desember 2026 |
@@ -17,7 +17,7 @@ Pengguna yang ingin memperbaiki satu foto dengan cepat perlu menemukan alat utam
 - Kedua mode memakai foto dan data edit yang sama. Perbedaan utamanya adalah alat yang ditampilkan.
 - Histogram editor hanya menampilkan grafik. Hilangkan persentase dan semua teks dari area grafik.
 
-**Tahap 2** ? [Audit awal](WORKSPACE_AUDIT.md) menjadi dasar [prototipe interaktif](workspace.html). Buka file HTML lokal di Chrome. Pilihan dan edit berlaku selama halaman terbuka. Pengolahan foto contoh memakai Canvas di browser. Integrasi Flutter dan penyimpanan preferensi masuk tahap berikutnya.
+**Tahap 2** ? [Audit awal](WORKSPACE_AUDIT.md) menjadi dasar [prototipe interaktif](workspace.html). Buka file HTML lokal di Chrome. Pilihan dan edit berlaku selama halaman terbuka. Pengolahan foto contoh memakai Canvas di browser. Aplikasi Flutter menyimpan pilihan mode sejak tahap 3.
 
 ### Panduan uji prototipe
 
@@ -47,8 +47,8 @@ Kualitas maksimal ekspor dan performa adaptif berlaku di kedua mode. Kemampuan p
 
 ### W01 · Memilih ruang kerja
 
-- [ ] Instalasi baru menawarkan Basic dan Studio setelah pemilihan bahasa. Jelaskan bahwa keduanya gratis dan dapat diganti.
-- [ ] Usulan migrasi pengguna lama langsung ke Studio agar alat yang biasa dipakai tetap terlihat. Bahasa dan status onboarding tetap tersimpan.
+- [x] Instalasi baru menawarkan Basic dan Studio setelah pemilihan bahasa. Jelaskan bahwa keduanya gratis dan dapat diganti.
+- [x] Migrasi pengguna lama langsung ke Studio agar alat yang biasa dipakai tetap terlihat. Bahasa dan status onboarding tetap tersimpan.
 - [ ] Membuka kembali aplikasi, kembali dari latar belakang, dan memperbarui aplikasi tidak mengulang pilihan yang telah disimpan.
 
 ### W02 · Berpindah melalui Pengaturan
@@ -56,7 +56,7 @@ Kualitas maksimal ekspor dan performa adaptif berlaku di kedua mode. Kemampuan p
 - [ ] Pengaturan → Mode Ruang Kerja menampilkan pilihan aktif. Memilih mode lain langsung memperbarui UI tanpa restart.
 - [ ] Jika panel aktif tidak tersedia di mode tujuan, buka panel umum tanpa mereset edit. Jika penyimpanan preferensi gagal, pulihkan pilihan terakhir dan tampilkan pesan.
 - [ ] Uji Studio → Basic → Studio pada foto yang memiliki kurva dan mask. Tanpa edit tambahan, parameter, riwayat undo/redo, dan hasil ekspor dengan pengaturan identik tetap sama.
-- [ ] Jika pengguna mengubah eksposur di Basic, perubahan tersebut tetap ada saat kembali ke Studio. Kurva dan mask sebelumnya tetap berlaku.
+- [x] Jika pengguna mengubah eksposur di Basic, perubahan tersebut tetap ada saat kembali ke Studio. Kurva dan mask sebelumnya tetap berlaku.
 - [ ] Ekspor yang sedang berjalan memakai pengaturan saat pekerjaan dimulai.
 
 ### W03 · Histogram editor hanya berupa grafik
@@ -121,3 +121,9 @@ Untuk setiap bukti baru, catat tanggal, sumber yang dapat diperiksa, temuan, dan
 ## Verifikasi pembaruan histogram
 
 Pada 31 Desember 2026, lima tes pada histogram_overlay_test.dart dan widget_test.dart lulus. Tes mencakup posisi overlay saat zoom dan rotasi serta penerusan sentuhan. Hasil ini belum mencakup pemeriksaan visual seluruh matriks W03 atau implementasi pergantian mode.
+
+## Verifikasi tahap 3
+
+Pemilih ruang kerja tersedia setelah pilihan bahasa dan ketika pengguna melewati bahasa. Pengaturan memakai pemilih yang sama. Beranda menunjukkan mode aktif. Basic menyembunyikan histogram secara default. Saat beralih ke Basic dari panel lanjutan, editor membuka preset dan mempertahankan konfigurasi foto.
+
+Seluruh 49 tes lulus dan analisis Flutter bersih. Tes mencakup migrasi, pembukaan ulang, penggantian mode, kurva, mask, eksposur, undo dan redo. Verifikasi kegagalan tulis preferensi, kesetaraan berkas ekspor, ekspor berjalan, pembaruan APK pada perangkat fisik, serta R01 dan R02 masih terbuka. Pembagian lengkap toolbar masuk tahap 4.

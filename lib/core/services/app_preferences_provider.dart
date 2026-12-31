@@ -257,14 +257,6 @@ class AppPreferencesController extends Notifier<AppPreferencesState> {
     _save((p) => p.setInt('frem_theme_mode', mode.index));
   }
 
-  Future<void> completeOnboarding() async {
-    final language = state.locale.languageCode;
-    await _save((prefs) async {
-      await prefs.setString('frem_locale', language);
-      await prefs.setBool(AppStartup.completionKey, true);
-    });
-  }
-
   void setLocale(Locale locale) {
     state = state.copyWith(locale: locale);
     _save((p) => p.setString('frem_locale', locale.languageCode));

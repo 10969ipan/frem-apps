@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/services/app_preferences_provider.dart';
+import '../../../core/widgets/workspace_picker.dart';
 
 Future<void> enterStudio(BuildContext context, WidgetRef ref) async {
-  await ref.read(appPreferencesProvider.notifier).completeOnboarding();
+  if (!await pickWorkspace(context, onboarding: true)) return;
   if (context.mounted) context.go('/home');
 }

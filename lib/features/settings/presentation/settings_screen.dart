@@ -10,6 +10,8 @@ import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/l10n/frem_l10n_ext.dart';
+import '../../../core/services/app_startup.dart';
+import '../../../core/widgets/workspace_picker.dart';
 import '../../../core/models/export_options.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
@@ -84,6 +86,13 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           _GroupedCard(
             children: [
+              _SegmentMenuRow(
+                icon: Icons.view_quilt_outlined,
+                title: l10n.trWorkspace,
+                subtitle: ref.watch(workspaceProvider).label,
+                onTap: () => pickWorkspace(context),
+              ),
+              const Divider(),
               _SegmentMenuRow(
                 icon: Symbols.tune_rounded,
                 title: l10n.exportAndColor,

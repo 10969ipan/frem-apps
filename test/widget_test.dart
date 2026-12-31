@@ -5,6 +5,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frem/app/app.dart';
+import 'package:frem/core/services/app_startup.dart';
+import 'package:frem/core/engine/edit_history_controller.dart';
+import 'package:frem/core/models/edit_config.dart';
 import 'package:frem/core/l10n/app_localizations.dart';
 import 'package:frem/core/models/photo_asset.dart';
 import 'package:frem/core/services/photo_library_provider.dart';
@@ -37,7 +40,9 @@ void main() {
     expect(find.text('Pilih Bahasa'), findsOneWidget);
 
     // 3. Home screen shows empty hero + 6 Before/After realistic studio feature sample cards
-    await tester.tap(find.text('Lanjutkan ke Studio'));
+    await tester.tap(find.text('Pilih ruang kerja'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Studio'));
     await tester.pumpAndSettle();
     expect(find.text('Belum ada hasil edit'), findsOneWidget);
     expect(find.text('Fitur Studio'), findsOneWidget);
@@ -55,6 +60,11 @@ void main() {
     //    and toggle Light -> Dark -> System without resetting route
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Mode Ruang Kerja'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Basic').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Basic'), findsOneWidget);
     expect(find.text('Ekspor & Warna'), findsOneWidget);
     expect(find.text('Tampilan & Bahasa'), findsOneWidget);
 
@@ -176,8 +186,35 @@ void main() {
     expect(find.text('Grain'), findsOneWidget);
     expect(find.text('Sinar'), findsOneWidget);
 
+    final modes = container.read(workspaceProvider.notifier);
+    final edits = container.read(editHistoryProvider.notifier);
+    const config = EditConfig(
+      light: LightAdjustment(curvePoints: [
+        CurvePoint(0, 0), CurvePoint(.5, .6), CurvePoint(1, 1),
+      ]),
+      masks: [MaskLayer(id: 'gradient', label: 'Gradient',
+          type: MaskLayerType.linearGradient, enabled: true, localContrast: 8)],
+    );
+    edits.update(config);
+    final before = container.read(editHistoryProvider);
+    expect(await modes.select(WorkspaceMode.basic), isTrue);
+    await tester.pump();
+    expect(find.text('Tekstur'), findsNothing);
+    expect(container.read(editHistoryProvider), same(before));
+    final adjusted = config.copyWith(
+      light: config.light.copyWith(exposureEv: .5),
+    );
+    edits.update(adjusted);
+    expect(await modes.select(WorkspaceMode.studio), isTrue);
+    await tester.pump();
+    expect(container.read(editHistoryProvider).current.toJson(), adjusted.toJson());
+    edits.undo();
+    expect(container.read(editHistoryProvider).current, same(config));
+    edits.redo();
+    expect(container.read(editHistoryProvider).current, same(adjusted));
+
     // Switch to Detail tab: Menajamkan, Noise, Noise Warna (no Pro badge)
-    await tester.tap(find.text('Detail'));
+    await tester.tap(find.byIcon(Symbols.details_rounded));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Kontrol Pro'), findsNothing);
     expect(find.text('Menajamkan'), findsOneWidget);

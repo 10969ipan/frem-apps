@@ -4,6 +4,12 @@ import 'app_localizations.dart';
 /// covering every studio tool, gallery sheet, settings segment, watermark control,
 /// crop panel, collage tool, and preset backup/import UI.
 extension FremL10nExt on AppLocalizations {
+  String get trWorkspace => _t(id: 'Mode Ruang Kerja', en: 'Workspace mode', ja: 'ワークスペースモード', zh: '工作区模式', ko: '작업 공간 모드');
+  String get trChooseWorkspace => _t(id: 'Pilih ruang kerja', en: 'Choose a workspace', ja: 'ワークスペースを選択', zh: '选择工作区', ko: '작업 공간 선택');
+  String get trWorkspaceHint => _t(id: 'Keduanya gratis. Ketuk untuk memilih. Kamu bisa beralih kapan saja di Pengaturan.', en: 'Both are free. Tap to choose. Switch anytime in Settings.', ja: 'どちらも無料です。タップして選択し、設定でいつでも変更できます。', zh: '两种模式均免费。点按选择，可随时在设置中切换。', ko: '두 모드 모두 무료입니다. 탭하여 선택하고 설정에서 언제든지 변경하세요.');
+  String get trBasicTools => _t(id: 'Edit cepat dengan preset, cahaya, warna, dan potong foto.', en: 'Quick edits with presets, light, color, and crop.', ja: 'プリセット、明るさ、色、切り抜きで手軽に編集。', zh: '使用预设、光线、色彩和裁剪快速编辑。', ko: '프리셋, 밝기, 색상, 자르기로 빠르게 편집하세요.');
+  String get trStudioTools => _t(id: 'Kontrol lengkap dengan histogram, kurva, dan masking.', en: 'Full controls with histogram, curves, and masking.', ja: 'ヒストグラム、カーブ、マスクで細かく調整。', zh: '使用直方图、曲线和蒙版精细调整。', ko: '히스토그램, 곡선, 마스킹으로 세밀하게 조정하세요.');
+  String get trWorkspaceFailed => _t(id: 'Pilihan gagal disimpan. Coba lagi.', en: 'Could not save your choice. Try again.', ja: '保存できませんでした。再試行してください。', zh: '无法保存，请重试。', ko: '저장하지 못했습니다. 다시 시도하세요.');
   String get trOpenCamera => _t(
     id: 'Buka kamera', en: 'Open camera', ja: 'カメラを開く',
     zh: '打开相机', ko: '카메라 열기',

@@ -8,6 +8,7 @@ import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/widgets/frem_photo_thumb.dart';
+import '../../../core/l10n/frem_l10n_ext.dart';
 import 'enter_studio.dart';
 
 class LanguageSelectionScreen extends ConsumerWidget {
@@ -160,7 +161,7 @@ class LanguageSelectionScreen extends ConsumerWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            l10n.continueToStudio,
+                            l10n.trChooseWorkspace,
                             style: Theme.of(context).textTheme.labelLarge
                                 ?.copyWith(color: scheme.onPrimaryContainer),
                           ),

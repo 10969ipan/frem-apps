@@ -7,6 +7,8 @@ import '../../../app/theme/frem_tokens.dart';
 import '../../../app/theme/frem_typography.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/l10n/frem_l10n_ext.dart';
+import '../../../core/services/app_startup.dart';
+import '../../../core/widgets/workspace_picker.dart';
 import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/photo_library_provider.dart';
@@ -136,7 +138,13 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: FremSpacing.pageMargin,
-        title: const FremLogo(height: 22),
+        title: Row(children: [
+          const FremLogo(height: 22),
+          const SizedBox(width: 10),
+          Flexible(child: Text(ref.watch(workspaceProvider).label,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium)),
+        ]),
         actions: [
           const CameraButton(),
           IconButton(

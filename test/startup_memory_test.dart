@@ -44,12 +44,16 @@ void main() {
         await tester.tap(find.text('English'));
         await tester.pumpAndSettle();
         await tester.tap(
-          find.text(action == 'continue' ? 'Continue to Studio' : 'Skip'),
+          find.text(action == 'continue' ? 'Choose a workspace' : 'Skip'),
         );
       } else {
         await tester.tap(find.text('Lewati'));
       }
       await tester.pumpAndSettle();
+      expect((await AppStartup.load()).completed, isFalse);
+      await tester.tap(find.text('Basic'));
+      await tester.pumpAndSettle();
+      expect((await AppStartup.load()).workspace, WorkspaceMode.basic);
       final home = find.text(
         action == 'skip' ? 'Hasil Edit Terakhir' : 'Recent Edits',
       );
@@ -68,6 +72,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'frem_locale': 'en'});
     final previous = await AppStartup.load();
     expect(previous.completed, isTrue);
+    expect(previous.workspace, WorkspaceMode.studio);
     expect(previous.locale.languageCode, 'en');
     SharedPreferences.setMockInitialValues({'frem_saved_configs': '{}'});
     expect((await AppStartup.load()).completed, isTrue);

@@ -18,6 +18,7 @@ import '../../../core/engine/photo_proxy_loader.dart';
 import '../../../core/engine/subject_mask_engine.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/l10n/frem_l10n_ext.dart';
+import '../../../core/services/app_startup.dart';
 import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/models/preset_change_summary.dart';
@@ -147,6 +148,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   @override
   void initState() {
     super.initState();
+    _showHistogram = ref.read(workspaceProvider) == WorkspaceMode.studio;
     _gridMode = ref.read(appPreferencesProvider).defaultGridMode;
     _activeTab = switch (widget.initialTab) {
       'light' => EditorToolTab.light,
@@ -920,6 +922,17 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    ref.listen(workspaceProvider, (_, mode) {
+      setState(() {
+        _showHistogram = mode == WorkspaceMode.studio;
+        if (mode == WorkspaceMode.basic && !_showBackgroundRemoval &&
+            !const {EditorToolTab.presets, EditorToolTab.light,
+              EditorToolTab.color, EditorToolTab.crop}.contains(_activeTab)) {
+          _activeTab = EditorToolTab.presets;
+          _brushModeActive = false;
+        }
+      });
+    });
     final budget = ref.watch(adaptivePerformanceProvider).budget;
     final history = ref.watch(editHistoryProvider);
     final historyCtrl = ref.read(editHistoryProvider.notifier);
