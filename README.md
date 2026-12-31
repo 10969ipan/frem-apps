@@ -6,8 +6,8 @@
     <img src="docs/assets/frem_logo_light.png" width="260" alt="Frem" />
   </picture>
 
-  <p><strong>Studio foto untuk Android</strong></p>
-  <p>Potret, edit, dan bagikan foto tanpa mengubah berkas asli.</p>
+  <p><strong>Mendefinisikan Ulang Pengalaman Fotografi Mobile.</strong><br />
+  <em>Editor foto yang ringan, intuitif, dan bertenaga, dirancang untuk mereka yang menghargai setiap detail dalam karya visualnya.</em></p>
 
   <a href="https://github.com/10969ipan/frem-apps/releases/latest"><img src="https://img.shields.io/badge/Unduh_APK-v1.0.0_Beta-2563EB?style=for-the-badge&logo=android&logoColor=white" alt="Unduh Frem v1.0.0 Beta" /></a>
 

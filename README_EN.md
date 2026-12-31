@@ -6,8 +6,8 @@
     <img src="docs/assets/frem_logo_light.png" width="260" alt="Frem" />
   </picture>
 
-  <p><strong>A photo studio for Android</strong></p>
-  <p>Capture, edit, and share photos while keeping your originals intact.</p>
+  <p><strong>Redefining the Mobile Photography Experience.</strong><br />
+  <em>A lightweight, intuitive, and powerful photo editor designed for those who care about every detail of their visual creations.</em></p>
 
   <a href="https://github.com/10969ipan/frem-apps/releases/latest"><img src="https://img.shields.io/badge/Download_APK-v1.0.0_Beta-2563EB?style=for-the-badge&logo=android&logoColor=white" alt="Download Frem v1.0.0 Beta" /></a>
 
