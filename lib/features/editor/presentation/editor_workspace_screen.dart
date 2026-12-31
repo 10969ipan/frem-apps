@@ -120,6 +120,13 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   final TransformationController _zoomController = TransformationController();
 
   bool _showBackgroundRemoval = false;
+  static const _sharedTabs = {
+    EditorToolTab.presets,
+    EditorToolTab.light,
+    EditorToolTab.color,
+    EditorToolTab.crop,
+  };
+  bool get _basic => ref.read(workspaceProvider) == WorkspaceMode.basic;
   bool _showHistogram = true;
   bool _draggingHorizon = false;
   bool _splitCompareActive = false;
@@ -164,6 +171,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     };
     if (widget.initialTab == 'bg') {
       _showBackgroundRemoval = true;
+    } else if (_basic && !_sharedTabs.contains(_activeTab)) {
+      _activeTab = EditorToolTab.presets;
     }
 
     _buildSessionSlots();
@@ -286,8 +295,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       _lastRenderedStrokeCount = -1;
       _lastHistConfig = null;
       _cachedHistogram = HistogramData.empty;
-      _showBackgroundRemoval =
-          widget.initialTab == 'bg' && index == _currentIndex && _loadGeneration == 1;
+      if (_basic && _showBackgroundRemoval && _loadGeneration > 1) {
+        _activeTab = EditorToolTab.presets;
+      }
+      _showBackgroundRemoval = widget.initialTab == 'bg' && _loadGeneration == 1;
       _brushModeActive = false;
       _splitCompareActive = false;
     });
@@ -925,9 +936,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     ref.listen(workspaceProvider, (_, mode) {
       setState(() {
         _showHistogram = mode == WorkspaceMode.studio;
-        if (mode == WorkspaceMode.basic && !_showBackgroundRemoval &&
-            !const {EditorToolTab.presets, EditorToolTab.light,
-              EditorToolTab.color, EditorToolTab.crop}.contains(_activeTab)) {
+        if (mode == WorkspaceMode.basic &&
+            !_showBackgroundRemoval &&
+            !_sharedTabs.contains(_activeTab)) {
+          _draggingHorizon = false;
           _activeTab = EditorToolTab.presets;
           _brushModeActive = false;
         }
@@ -1568,73 +1580,75 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             ),
                           ),
                         ),
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              _ToolTabButton(
-                                icon: Symbols.wb_sunny_rounded,
-                                label: l10n.tabLight,
-                                selected: _activeTab == EditorToolTab.light,
-                                onTap: () => _selectTab(EditorToolTab.light),
+                        child: _basic
+                            ? _basicToolbar(l10n)
+                            : SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  _ToolTabButton(
+                                    icon: Symbols.wb_sunny_rounded,
+                                    label: l10n.tabLight,
+                                    selected: _activeTab == EditorToolTab.light,
+                                    onTap: () => _selectTab(EditorToolTab.light),
+                                  ),
+                                  _ToolTabButton(
+                                    icon: Symbols.palette_rounded,
+                                    label: l10n.tabColor,
+                                    selected: _activeTab == EditorToolTab.color,
+                                    onTap: () => _selectTab(EditorToolTab.color),
+                                  ),
+                                  _ToolTabButton(
+                                    icon: Symbols.blur_on_rounded,
+                                    label: l10n.trTabEffects,
+                                    selected: _activeTab == EditorToolTab.effects,
+                                    onTap: () => _selectTab(EditorToolTab.effects),
+                                  ),
+                                  _ToolTabButton(
+                                    icon: Symbols.details_rounded,
+                                    label: l10n.trTabDetail,
+                                    selected: _activeTab == EditorToolTab.detail,
+                                    onTap: () => _selectTab(EditorToolTab.detail),
+                                  ),
+                                  _ToolTabButton(
+                                    icon: Symbols.lens_blur_rounded,
+                                    label: l10n.trTabBokeh,
+                                    selected: _activeTab == EditorToolTab.lensBlur,
+                                    onTap: () => _selectTab(EditorToolTab.lensBlur),
+                                  ),
+                                  _ToolTabButton(
+                                    icon: Symbols.crop_rounded,
+                                    label: l10n.trTabCrop,
+                                    selected: _activeTab == EditorToolTab.crop,
+                                    onTap: () => _selectTab(EditorToolTab.crop),
+                                  ),
+                                  _ToolTabButton(
+                                    icon: Symbols.face_retouching_natural_rounded,
+                                    label: l10n.trTabRetouch,
+                                    selected: _activeTab == EditorToolTab.retouch,
+                                    onTap: () => _selectTab(EditorToolTab.retouch),
+                                  ),
+                                  _ToolTabButton(
+                                    icon: Symbols.layers_rounded,
+                                    label: l10n.tabMasking,
+                                    selected: _activeTab == EditorToolTab.masking,
+                                    onTap: () => _selectTab(EditorToolTab.masking),
+                                  ),
+                                  _ToolTabButton(
+                                    icon: Symbols.camera_rounded,
+                                    label: l10n.tabLens,
+                                    selected: _activeTab == EditorToolTab.lens,
+                                    onTap: () => _selectTab(EditorToolTab.lens),
+                                  ),
+                                  _ToolTabButton(
+                                    icon: Symbols.style_rounded,
+                                    label: l10n.tabPreset,
+                                    selected: _activeTab == EditorToolTab.presets,
+                                    onTap: () => _selectTab(EditorToolTab.presets),
+                                  ),
+                                ],
                               ),
-                              _ToolTabButton(
-                                icon: Symbols.palette_rounded,
-                                label: l10n.tabColor,
-                                selected: _activeTab == EditorToolTab.color,
-                                onTap: () => _selectTab(EditorToolTab.color),
-                              ),
-                              _ToolTabButton(
-                                icon: Symbols.blur_on_rounded,
-                                label: l10n.trTabEffects,
-                                selected: _activeTab == EditorToolTab.effects,
-                                onTap: () => _selectTab(EditorToolTab.effects),
-                              ),
-                              _ToolTabButton(
-                                icon: Symbols.details_rounded,
-                                label: l10n.trTabDetail,
-                                selected: _activeTab == EditorToolTab.detail,
-                                onTap: () => _selectTab(EditorToolTab.detail),
-                              ),
-                              _ToolTabButton(
-                                icon: Symbols.lens_blur_rounded,
-                                label: l10n.trTabBokeh,
-                                selected: _activeTab == EditorToolTab.lensBlur,
-                                onTap: () => _selectTab(EditorToolTab.lensBlur),
-                              ),
-                              _ToolTabButton(
-                                icon: Symbols.crop_rounded,
-                                label: l10n.trTabCrop,
-                                selected: _activeTab == EditorToolTab.crop,
-                                onTap: () => _selectTab(EditorToolTab.crop),
-                              ),
-                              _ToolTabButton(
-                                icon: Symbols.face_retouching_natural_rounded,
-                                label: l10n.trTabRetouch,
-                                selected: _activeTab == EditorToolTab.retouch,
-                                onTap: () => _selectTab(EditorToolTab.retouch),
-                              ),
-                              _ToolTabButton(
-                                icon: Symbols.layers_rounded,
-                                label: l10n.tabMasking,
-                                selected: _activeTab == EditorToolTab.masking,
-                                onTap: () => _selectTab(EditorToolTab.masking),
-                              ),
-                              _ToolTabButton(
-                                icon: Symbols.camera_rounded,
-                                label: l10n.tabLens,
-                                selected: _activeTab == EditorToolTab.lens,
-                                onTap: () => _selectTab(EditorToolTab.lens),
-                              ),
-                              _ToolTabButton(
-                                icon: Symbols.style_rounded,
-                                label: l10n.tabPreset,
-                                selected: _activeTab == EditorToolTab.presets,
-                                onTap: () => _selectTab(EditorToolTab.presets),
-                              ),
-                            ],
-                          ),
-                        ),
+                            ),
                       ),
                     ],
                   ),
@@ -1645,6 +1659,69 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         ),
       ),
     );
+  }
+
+  Widget _basicToolbar(AppLocalizations l10n) {
+    final tools = [
+      (EditorToolTab.presets, Symbols.style_rounded, l10n.tabPreset),
+      (EditorToolTab.light, Symbols.wb_sunny_rounded, l10n.tabLight),
+      (EditorToolTab.color, Symbols.palette_rounded, l10n.tabColor),
+      (EditorToolTab.crop, Symbols.crop_rounded, l10n.trTabCrop),
+      (EditorToolTab.masking, Symbols.content_cut_rounded, l10n.trToolBgRemoval),
+    ];
+    return Row(
+      children: [
+        for (final (tab, icon, label) in tools)
+          Expanded(
+            child: Semantics(
+              selected: _activeTab == tab,
+              button: true,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                  backgroundColor: _activeTab == tab
+                      ? Theme.of(context).colorScheme.primaryContainer
+                      : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(FremRadius.md),
+                  ),
+                ),
+                onPressed: tab == EditorToolTab.masking
+                    ? _openBackgroundRemoval
+                    : () => _selectTab(tab),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 23),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label, style: const TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _openBackgroundRemoval() {
+    setState(() {
+      _activeTab = EditorToolTab.masking;
+      _showBackgroundRemoval = true;
+    });
+    final current = ref.read(editHistoryProvider).current;
+    if (current.backgroundRemoval.mode == BackgroundReplacementMode.none) {
+      ref.read(editHistoryProvider.notifier).update(
+        current.copyWith(
+          backgroundRemoval: current.backgroundRemoval.copyWith(
+            mode: BackgroundReplacementMode.transparent,
+          ),
+        ),
+      );
+    }
   }
 
   void _selectTab(EditorToolTab tab) {
@@ -1673,6 +1750,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
             setState(() => _brushRestoreMode = restore),
         onBrushSizeChanged: (s) => setState(() => _brushSize = s),
         onClose: () => setState(() {
+          if (_basic) _activeTab = EditorToolTab.presets;
           _showBackgroundRemoval = false;
           _brushModeActive = false;
         }),
@@ -1680,8 +1758,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     }
 
     return switch (_activeTab) {
-      EditorToolTab.light => LightCurvePanel(onAutoLight: _runAutoLight),
-      EditorToolTab.color => const ColorHslPanel(),
+      EditorToolTab.light => LightCurvePanel(basic: _basic, onAutoLight: _runAutoLight),
+      EditorToolTab.color => ColorHslPanel(basic: _basic),
       EditorToolTab.effects => const EffectsPanel(),
       EditorToolTab.detail => const DetailPanel(),
       EditorToolTab.lensBlur => LensBlurPanel(usedMlKitMask: _usedMlKitMask),
@@ -1692,20 +1770,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         ),
       EditorToolTab.retouch => const RetouchPanel(),
       EditorToolTab.masking => MaskingPanel(
-          onOpenBackgroundRemoval: () => setState(() {
-            _showBackgroundRemoval = true;
-            final current = ref.read(editHistoryProvider).current;
-            if (current.backgroundRemoval.mode ==
-                BackgroundReplacementMode.none) {
-              ref.read(editHistoryProvider.notifier).update(
-                    current.copyWith(
-                      backgroundRemoval: current.backgroundRemoval.copyWith(
-                        mode: BackgroundReplacementMode.transparent,
-                      ),
-                    ),
-                  );
-            }
-          }),
+          onOpenBackgroundRemoval: _openBackgroundRemoval,
         ),
       EditorToolTab.lens => LensRawPanel(
           lensModel: photo.lensModel,
@@ -1713,7 +1778,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           onHorizonDragChanged: (dragging) =>
               setState(() => _draggingHorizon = dragging),
         ),
-      EditorToolTab.presets => PresetsPanel(photo: photo),
+      EditorToolTab.presets => PresetsPanel(photo: photo, basic: _basic),
     };
   }
 }

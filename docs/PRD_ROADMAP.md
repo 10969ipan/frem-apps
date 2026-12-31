@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Status | Tahap 3 diterapkan ? verifikasi lanjutan terbuka |
+| Status | Tahap 4 diterapkan, validasi visual dan uji pengguna masih terbuka |
 | Dasar | [Android v1.1.0-beta.1](../CHANGELOG.md) |
 | Kandidat berikutnya | v1.2.0-beta.1 · Workspace Update |
 | Terakhir diperbarui | 31 Desember 2026 |
@@ -127,3 +127,11 @@ Pada 31 Desember 2026, lima tes pada histogram_overlay_test.dart dan widget_test
 Pemilih ruang kerja tersedia setelah pilihan bahasa dan ketika pengguna melewati bahasa. Pengaturan memakai pemilih yang sama. Beranda menunjukkan mode aktif. Basic menyembunyikan histogram secara default. Saat beralih ke Basic dari panel lanjutan, editor membuka preset dan mempertahankan konfigurasi foto.
 
 Seluruh 49 tes lulus dan analisis Flutter bersih. Tes mencakup migrasi, pembukaan ulang, penggantian mode, kurva, mask, eksposur, undo dan redo. Verifikasi kegagalan tulis preferensi, kesetaraan berkas ekspor, ekspor berjalan, pembaruan APK pada perangkat fisik, serta R01 dan R02 masih terbuka. Pembagian lengkap toolbar masuk tahap 4.
+
+## Verifikasi tahap 4
+
+Basic menampilkan lima alat langsung, yaitu Preset, Cahaya, Warna, Crop, dan Hapus Latar. Panel Preset Basic memakai preset bawaan. Studio mempertahankan kategori dan penyimpanan preset kustom, kurva RGB, HSL, grading, dan toolbar lengkap. Pemilihan Basic menyembunyikan histogram secara default. Pengguna tetap dapat mengaktifkannya melalui menu editor.
+
+Reset Cahaya dan Warna di Basic hanya mengatur ulang slider umum. Tes memastikan nilai kurva dan HSL tetap tersimpan. Saat berganti foto dari Hapus Latar di Basic, editor kembali ke Preset agar efek tidak diterapkan otomatis pada foto berikutnya.
+
+Seluruh 50 tes lulus dan analisis Flutter bersih. Tes histogram mencakup geser, zoom, rotasi dan batas grafik dalam 24 kombinasi tiga resolusi, dua orientasi, dua latar polos dan dua tema. Penilaian keterbacaan pada foto nyata serta validasi ekspor dan perangkat fisik masih terbuka. Tahap 5 mencakup integrasi pintasan beranda, kamera, galeri, ekspor, dan pengaturan.

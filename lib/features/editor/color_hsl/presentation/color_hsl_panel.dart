@@ -15,7 +15,8 @@ enum _GradingWheelTarget { shadows, midtones, highlights }
 
 /// Color Grading, Selective 8-Band HSL, and 3-Way Color Wheel panel (`editor_warna_hsl`).
 class ColorHslPanel extends ConsumerStatefulWidget {
-  const ColorHslPanel({super.key});
+  const ColorHslPanel({this.basic = false, super.key});
+  final bool basic;
 
   @override
   ConsumerState<ColorHslPanel> createState() => _ColorHslPanelState();
@@ -58,7 +59,7 @@ class _ColorHslPanelState extends ConsumerState<ColorHslPanel> {
       }
     }
 
-    final activeBand = _selectedBand;
+    final activeBand = widget.basic ? null : _selectedBand;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -66,33 +67,47 @@ class _ColorHslPanelState extends ConsumerState<ColorHslPanel> {
         // Top header: Mode switch (Warna & HSL | Grading 3-Way) + Reset
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(FremRadius.base),
-                border: Border.all(color: scheme.outlineVariant),
+            if (widget.basic)
+              Text(l10n.tabColor)
+            else
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(FremRadius.base),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ModeChip(
+                      label: l10n.tabColor,
+                      selected: !_grading3WayMode,
+                      onTap: () => setState(() => _grading3WayMode = false),
+                    ),
+                    _ModeChip(
+                      label: l10n.trColorGrading3Way,
+                      selected: _grading3WayMode,
+                      onTap: () => setState(() => _grading3WayMode = true),
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _ModeChip(
-                    label: l10n.tabColor,
-                    selected: !_grading3WayMode,
-                    onTap: () => setState(() => _grading3WayMode = false),
-                  ),
-                  _ModeChip(
-                    label: l10n.trColorGrading3Way,
-                    selected: _grading3WayMode,
-                    onTap: () => setState(() => _grading3WayMode = true),
-                  ),
-                ],
-              ),
-            ),
             const Spacer(),
             GestureDetector(
               onTap: () {
-                if (_grading3WayMode) {
+                if (widget.basic) {
+                  ctrl.update(
+                    config.copyWith(
+                      color: config.color.copyWith(
+                        temperatureK: 5400,
+                        tint: 0,
+                        saturation: 0,
+                        vibrance: 0,
+                      ),
+                    ),
+                  );
+                } else if (_grading3WayMode) {
                   ctrl.update(
                     config.copyWith(
                       colorGrading: const ColorGradingAdjustment(),
@@ -108,88 +123,89 @@ class _ColorHslPanelState extends ConsumerState<ColorHslPanel> {
                     ),
                   );
                 } else {
-                  ctrl.update(
-                    config.copyWith(color: const ColorAdjustment()),
-                  );
+                  ctrl.update(config.copyWith(color: const ColorAdjustment()));
                 }
               },
               child: Text(
                 l10n.resetLabel,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: FremSpacing.gutterSm),
 
-        if (_grading3WayMode)
+        if (!widget.basic && _grading3WayMode)
           _build3WayGrading(context, l10n, config, ctrl, beginDrag, endDrag)
         else ...[
-          SizedBox(
-            height: 28,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _bands.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 6),
-              itemBuilder: (context, index) {
-                final item = _bands[index];
-                final isSelected = activeBand == item.band;
-                final ch = config.color.channelFor(item.band);
-                final isModified =
-                    ch.hue != 0 || ch.saturation != 0 || ch.luminance != 0;
-                return GestureDetector(
-                  onTap: () => setState(() {
-                    _selectedBand = isSelected ? null : item.band;
-                  }),
-                  child: AnimatedContainer(
-                    duration: FremMotion.stateChange,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? scheme.primaryContainer
-                          : scheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(FremRadius.full),
-                      border: Border.all(
+          if (!widget.basic)
+            SizedBox(
+              height: 28,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _bands.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (context, index) {
+                  final item = _bands[index];
+                  final isSelected = activeBand == item.band;
+                  final ch = config.color.channelFor(item.band);
+                  final isModified =
+                      ch.hue != 0 || ch.saturation != 0 || ch.luminance != 0;
+                  return GestureDetector(
+                    onTap: () => setState(() {
+                      _selectedBand = isSelected ? null : item.band;
+                    }),
+                    child: AnimatedContainer(
+                      duration: FremMotion.stateChange,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
                         color: isSelected
                             ? scheme.primaryContainer
-                            : (isModified
-                                ? scheme.primary
-                                : scheme.outlineVariant),
+                            : scheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(FremRadius.full),
+                        border: Border.all(
+                          color: isSelected
+                              ? scheme.primaryContainer
+                              : (isModified
+                                    ? scheme.primary
+                                    : scheme.outlineVariant),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? scheme.onPrimaryContainer
+                                  : item.color,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            item.label,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: isSelected
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? scheme.onPrimaryContainer
-                                : item.color,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          item.label,
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: isSelected
-                                        ? scheme.onPrimaryContainer
-                                        : scheme.onSurfaceVariant,
-                                  ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
           const SizedBox(height: FremSpacing.gutterSm),
           if (activeBand == null) ...[
             FremSlider(
@@ -229,9 +245,7 @@ class _ColorHslPanelState extends ConsumerState<ColorHslPanel> {
               onChangeStart: (_) => beginDrag(),
               onChangeEnd: (_) => endDrag(),
               onChanged: (v) => ctrl.preview(
-                config.copyWith(
-                  color: config.color.copyWith(saturation: v),
-                ),
+                config.copyWith(color: config.color.copyWith(saturation: v)),
               ),
             ),
             const SizedBox(height: 8),
@@ -279,12 +293,18 @@ class _ColorHslPanelState extends ConsumerState<ColorHslPanel> {
 
     void updateWheel(double hue, double sat) {
       final nextCg = switch (_wheelTarget) {
-        _GradingWheelTarget.shadows =>
-          cg.copyWith(shadowHue: hue, shadowSat: sat),
-        _GradingWheelTarget.midtones =>
-          cg.copyWith(midtoneHue: hue, midtoneSat: sat),
-        _GradingWheelTarget.highlights =>
-          cg.copyWith(highlightHue: hue, highlightSat: sat),
+        _GradingWheelTarget.shadows => cg.copyWith(
+          shadowHue: hue,
+          shadowSat: sat,
+        ),
+        _GradingWheelTarget.midtones => cg.copyWith(
+          midtoneHue: hue,
+          midtoneSat: sat,
+        ),
+        _GradingWheelTarget.highlights => cg.copyWith(
+          highlightHue: hue,
+          highlightSat: sat,
+        ),
       };
       ctrl.preview(config.copyWith(colorGrading: nextCg));
     }
@@ -482,8 +502,8 @@ class _ModeChip extends StatelessWidget {
         child: Text(
           label,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-              ),
+            color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+          ),
         ),
       ),
     );
@@ -533,7 +553,9 @@ class _GradeZoneTab extends StatelessWidget {
               width: 8,
               height: 8,
               decoration: BoxDecoration(
-                color: sat > 1 ? swatch : scheme.onSurfaceVariant.withValues(alpha: 0.3),
+                color: sat > 1
+                    ? swatch
+                    : scheme.onSurfaceVariant.withValues(alpha: 0.3),
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
               ),
@@ -545,11 +567,11 @@ class _GradeZoneTab extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: 10.5,
-                      color: selected
-                          ? scheme.onPrimaryContainer
-                          : scheme.onSurface,
-                    ),
+                  fontSize: 10.5,
+                  color: selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurface,
+                ),
               ),
             ),
           ],
@@ -619,10 +641,7 @@ class _ColorGradeWheel extends StatelessWidget {
         width: size,
         height: size,
         child: CustomPaint(
-          painter: _WheelPainter(
-            puckPos: puckPos,
-            activeColor: activeColor,
-          ),
+          painter: _WheelPainter(puckPos: puckPos, activeColor: activeColor),
           child: Center(
             child: Text(
               '${saturation.round()}%',
@@ -682,8 +701,16 @@ class _WheelPainter extends CustomPainter {
     final cross = Paint()
       ..color = Colors.white.withValues(alpha: 0.25)
       ..strokeWidth = 0.8;
-    canvas.drawLine(Offset(center.dx - 5, center.dy), Offset(center.dx + 5, center.dy), cross);
-    canvas.drawLine(Offset(center.dx, center.dy - 5), Offset(center.dx, center.dy + 5), cross);
+    canvas.drawLine(
+      Offset(center.dx - 5, center.dy),
+      Offset(center.dx + 5, center.dy),
+      cross,
+    );
+    canvas.drawLine(
+      Offset(center.dx, center.dy - 5),
+      Offset(center.dx, center.dy + 5),
+      cross,
+    );
 
     // Outer subtle ring
     canvas.drawCircle(

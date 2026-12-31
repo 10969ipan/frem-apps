@@ -12,10 +12,12 @@ import 'tone_curve_editor.dart';
 /// Light & RGB Tone Curve panel (`editor_cahaya_kurva`).
 class LightCurvePanel extends ConsumerStatefulWidget {
   const LightCurvePanel({
+    this.basic = false,
     required this.onAutoLight,
     super.key,
   });
 
+  final bool basic;
   final VoidCallback onAutoLight;
 
   @override
@@ -53,36 +55,41 @@ class _LightCurvePanelState extends ConsumerState<LightCurvePanel> {
         // Mode switcher (Slider | Kurva RGB) + Auto + Reset
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(FremRadius.base),
-                border: Border.all(color: scheme.outlineVariant),
+            if (widget.basic)
+              Text(l10n.tabLight)
+            else
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(FremRadius.base),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _MiniTab(
+                      label: l10n.sliderMode,
+                      selected: !_curveMode,
+                      onTap: () => setState(() => _curveMode = false),
+                    ),
+                    _MiniTab(
+                      label: l10n.rgbCurveMode,
+                      selected: _curveMode,
+                      onTap: () => setState(() => _curveMode = true),
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _MiniTab(
-                    label: l10n.sliderMode,
-                    selected: !_curveMode,
-                    onTap: () => setState(() => _curveMode = false),
-                  ),
-                  _MiniTab(
-                    label: l10n.rgbCurveMode,
-                    selected: _curveMode,
-                    onTap: () => setState(() => _curveMode = true),
-                  ),
-                ],
-              ),
-            ),
             const Spacer(),
             InkWell(
               borderRadius: BorderRadius.circular(FremRadius.full),
               onTap: widget.onAutoLight,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(FremRadius.full),
@@ -99,9 +106,9 @@ class _LightCurvePanelState extends ConsumerState<LightCurvePanel> {
                     const SizedBox(width: 5),
                     Text(
                       l10n.autoLabel,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurface,
-                          ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelSmall?.copyWith(color: scheme.onSurface),
                     ),
                   ],
                 ),
@@ -110,20 +117,29 @@ class _LightCurvePanelState extends ConsumerState<LightCurvePanel> {
             const SizedBox(width: 10),
             GestureDetector(
               onTap: () => ctrl.update(
-                config.copyWith(light: const LightAdjustment()),
+                config.copyWith(
+                  light: widget.basic
+                      ? config.light.copyWith(
+                          exposureEv: 0,
+                          contrast: 0,
+                          highlights: 0,
+                          shadows: 0,
+                        )
+                      : const LightAdjustment(),
+                ),
               ),
               child: Text(
                 l10n.resetLabel,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: FremSpacing.gutterSm),
 
-        if (_curveMode)
+        if (!widget.basic && _curveMode)
           ToneCurveEditor(
             channel: _curveChannel,
             points: config.light.pointsForChannel(_curveChannel),
@@ -172,9 +188,7 @@ class _LightCurvePanelState extends ConsumerState<LightCurvePanel> {
             onChangeStart: (_) => beginDrag(),
             onChangeEnd: (_) => endDrag(),
             onChanged: (v) => ctrl.preview(
-              config.copyWith(
-                light: config.light.copyWith(highlights: v),
-              ),
+              config.copyWith(light: config.light.copyWith(highlights: v)),
             ),
           ),
           const SizedBox(height: 8),
@@ -222,8 +236,8 @@ class _MiniTab extends StatelessWidget {
         child: Text(
           label,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-              ),
+            color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

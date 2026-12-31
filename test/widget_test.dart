@@ -189,7 +189,10 @@ void main() {
     final modes = container.read(workspaceProvider.notifier);
     final edits = container.read(editHistoryProvider.notifier);
     const config = EditConfig(
-      light: LightAdjustment(curvePoints: [
+      color: ColorAdjustment(saturation: 15, hsl: {
+        HslColorBand.blue: HslChannelAdjustment(saturation: 20),
+      }),
+      light: LightAdjustment(contrast: 15, curvePoints: [
         CurvePoint(0, 0), CurvePoint(.5, .6), CurvePoint(1, 1),
       ]),
       masks: [MaskLayer(id: 'gradient', label: 'Gradient',
@@ -201,6 +204,27 @@ void main() {
     await tester.pump();
     expect(find.text('Tekstur'), findsNothing);
     expect(container.read(editHistoryProvider), same(before));
+    expect(find.byIcon(Symbols.details_rounded), findsNothing);
+    expect(find.text('Hapus Latar'), findsOneWidget);
+    await tester.tap(find.text('Cahaya'));
+    await tester.pump();
+    expect(find.text('Kurva RGB'), findsNothing);
+    await tester.tap(find.text('Reset'));
+    await tester.pump();
+    final light = container.read(editHistoryProvider).current.light;
+    expect(light.contrast, 0);
+    expect(light.curvePoints, config.light.curvePoints);
+    await tester.tap(find.text('Warna'));
+    await tester.pump();
+    expect(find.text('Biru'), findsNothing);
+    await tester.tap(find.text('Reset'));
+    await tester.pump();
+    final color = container.read(editHistoryProvider).current.color;
+    expect(color.saturation, 0);
+    expect(color.hsl, config.color.hsl);
+    edits.undo();
+    edits.undo();
+    await tester.pump();
     final adjusted = config.copyWith(
       light: config.light.copyWith(exposureEv: .5),
     );
