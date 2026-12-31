@@ -233,7 +233,8 @@ class StudioFeatureSampleCard extends StatelessWidget {
 
       case StudioFeatureSampleKind.autoLight:
         return _samplePhoto(
-          'assets/samples/sample_light.jpg',
+          'assets/samples/sample_auto_light.jpg',
+          alignment: const Alignment(0, -0.26),
           filter: isAfter ? _brightBalancedFilter : _underexposedDarkFilter,
         );
 
@@ -260,7 +261,7 @@ class StudioFeatureSampleCard extends StatelessWidget {
       case StudioFeatureSampleKind.backgroundRemoval:
         if (!isAfter) {
           return _samplePhoto(
-            'assets/samples/sample_preset.jpg',
+            'assets/samples/sample_background.jpg',
             alignment: const Alignment(0, -0.35),
           );
         }
@@ -271,7 +272,7 @@ class StudioFeatureSampleCard extends StatelessWidget {
             ClipPath(
               clipper: const _CatCutoutPreviewClipper(),
               child: _samplePhoto(
-                'assets/samples/sample_preset.jpg',
+                'assets/samples/sample_background.jpg',
                 alignment: const Alignment(0, -0.35),
               ),
             ),
@@ -375,24 +376,25 @@ class _CatCutoutPreviewClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     // Map the sunglasses cat outline through the same cover fit as the photo.
-    final scale = (size.width / 736).clamp(size.height / 1104, double.infinity);
+    final scale = (size.width / 736).clamp(size.height / 1308, double.infinity);
     final offset = const Alignment(0, -0.35).alongOffset(
-      Offset(size.width - 736 * scale, size.height - 1104 * scale),
+      Offset(size.width - 736 * scale, size.height - 1308 * scale),
     );
     final outline = Path()
-      ..moveTo(88, 1104)
-      ..lineTo(165, 692)
-      ..quadraticBezierTo(72, 604, 146, 476)
-      ..lineTo(76, 361)
-      ..quadraticBezierTo(76, 340, 119, 335)
-      ..quadraticBezierTo(81, 75, 136, 91)
-      ..lineTo(279, 217)
-      ..lineTo(476, 219)
-      ..quadraticBezierTo(594, 39, 627, 87)
-      ..quadraticBezierTo(669, 172, 611, 336)
-      ..lineTo(669, 470)
-      ..lineTo(736, 804)
-      ..lineTo(736, 1104)
+      ..moveTo(0, 1308)
+      ..lineTo(0, 900)
+      ..lineTo(102, 803)
+      ..cubicTo(79, 748, 125, 723, 93, 621)
+      ..quadraticBezierTo(63, 484, 89, 393)
+      ..cubicTo(34, 39, 89, 138, 225, 244)
+      ..quadraticBezierTo(366, 260, 485, 244)
+      ..cubicTo(601, 179, 684, 14, 625, 393)
+      ..lineTo(637, 418)
+      ..lineTo(637, 452)
+      ..cubicTo(673, 495, 627, 605, 619, 693)
+      ..quadraticBezierTo(642, 769, 626, 805)
+      ..lineTo(736, 906)
+      ..lineTo(736, 1308)
       ..close();
     return outline.transform(Matrix4.diagonal3Values(scale, scale, 1).storage)
         .shift(offset);
