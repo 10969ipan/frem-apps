@@ -23,7 +23,7 @@
     <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
   </p>
 
-  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1"><img src="https://img.shields.io/badge/Download_APK-v1.1.0-beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.1.0-beta.1" /></a></p>
+  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1"><img src="https://img.shields.io/badge/Download_APK-v1.1.0--beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.1.0-beta.1" /></a></p>
 
 </div>
 
