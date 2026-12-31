@@ -1,0 +1,117 @@
+# Frem · PRD dan roadmap Basic & Studio
+
+| Atribut | Nilai |
+| --- | --- |
+| Status | Audit awal selesai ? pembaruan histogram lokal |
+| Dasar | [Android v1.1.0-beta.1](../CHANGELOG.md) |
+| Kandidat berikutnya | v1.2.0-beta.1 · Workspace Update |
+| Terakhir diperbarui | 31 Desember 2026 |
+
+## 1. Tujuan
+
+Pengguna yang ingin memperbaiki satu foto dengan cepat perlu menemukan alat utama tanpa menelusuri seluruh panel editor. Pengguna yang mengatur warna dan fokus secara manual perlu mempertahankan kontrol serta hasil kerjanya. Frem menyediakan dua ruang kerja dalam satu aplikasi.
+
+**Keputusan produk**
+
+- Basic dan Studio sama-sama gratis. Pengguna dapat beralih kapan saja melalui Pengaturan.
+- Kedua mode memakai foto dan data edit yang sama. Perbedaan utamanya adalah alat yang ditampilkan.
+- Histogram editor hanya menampilkan grafik. Hilangkan persentase dan semua teks dari area grafik.
+
+**Pelaksanaan terbaru** ? Pemilik produk mengizinkan pembaruan histogram dan tahap audit awal. [Hasil audit](WORKSPACE_AUDIT.md) menjadi dasar prototipe. Implementasi dua mode belum dimulai.
+
+**Batas perencanaan awal** — Riset, rancangan alur, dan kriteria pengujian. Nomor versi berikutnya masih usulan. Implementasi, perubahan versi, dan publikasi memerlukan tahap tersendiri.
+
+## 2. Ruang lingkup kandidat pertama
+
+P0 wajib lolos sebelum beta. P1 perlu diuji melalui prototipe. Pembagian alat berikut merupakan usulan yang dapat berubah berdasarkan hasil riset.
+
+| Area | Basic | Studio | Prioritas |
+| --- | --- | --- | --- |
+| Beranda | Pilih foto, kamera, lanjutkan edit | Akses lengkap alat studio dan pekerjaan terakhir | P1 |
+| Kamera | Otomatis, fokus sentuh | Kontrol manual, RAW + JPEG, alat bantu fokus sesuai perangkat | P1 |
+| Editor | Preset, cahaya, warna, crop, hapus latar | Seluruh alat Basic, kurva RGB, HSL, masking, detail | P0 |
+| Histogram editor | Tersembunyi secara default | Grafik transparan yang bisa disembunyikan | P0 |
+| Galeri | Pilih dan buka foto | Pilihan jamak dan edit batch | P1 |
+| Ekspor | Pilihan cepat termasuk resolusi asli | Kontrol format, kompresi, metadata, dan profil warna | P0 |
+| Pengaturan | Pilihan pokok dan mode | Semua preferensi dan mode | P0 |
+
+Kualitas maksimal ekspor dan performa adaptif berlaku di kedua mode. Kemampuan perangkat menentukan ketersediaan fitur kamera. RAM rendah tidak memaksa pengguna berpindah ke Basic.
+
+## 3. Alur dan kriteria penerimaan
+
+### W01 · Memilih ruang kerja
+
+- [ ] Instalasi baru menawarkan Basic dan Studio setelah pemilihan bahasa. Jelaskan bahwa keduanya gratis dan dapat diganti.
+- [ ] Usulan migrasi pengguna lama langsung ke Studio agar alat yang biasa dipakai tetap terlihat. Bahasa dan status onboarding tetap tersimpan.
+- [ ] Membuka kembali aplikasi, kembali dari latar belakang, dan memperbarui aplikasi tidak mengulang pilihan yang telah disimpan.
+
+### W02 · Berpindah melalui Pengaturan
+
+- [ ] Pengaturan → Mode Ruang Kerja menampilkan pilihan aktif. Memilih mode lain langsung memperbarui UI tanpa restart.
+- [ ] Jika panel aktif tidak tersedia di mode tujuan, buka panel umum tanpa mereset edit. Jika penyimpanan preferensi gagal, pulihkan pilihan terakhir dan tampilkan pesan.
+- [ ] Uji Studio → Basic → Studio pada foto yang memiliki kurva dan mask. Tanpa edit tambahan, parameter, riwayat undo/redo, dan hasil ekspor dengan pengaturan identik tetap sama.
+- [ ] Jika pengguna mengubah eksposur di Basic, perubahan tersebut tetap ada saat kembali ke Studio. Kurva dan mask sebelumnya tetap berlaku.
+- [ ] Ekspor yang sedang berjalan memakai pengaturan saat pekerjaan dimulai.
+
+### W03 · Histogram editor hanya berupa grafik
+
+**Kondisi awal** — [Painter histogram](../lib/features/editor/widgets/live_histogram_overlay.dart) menggambar label 0 dan 255, persentase piksel, serta informasi kamera.
+
+- [x] Tampilkan kurva RGB dan luminans pada latar transparan di kanan atas foto. Area kosong di bawah grafik ikut dihapus.
+- [x] Tidak ada angka sumbu, persentase, ISO, aperture, legenda teks, atau peringatan clipping pada overlay. Metadata foto tetap utuh.
+- [ ] Grafik mengikuti perubahan edit dan tetap berada di dalam batas foto saat zoom, geser, crop, atau rotasi. Sentuhan diteruskan ke foto.
+- [ ] Periksa foto terang, gelap, potret, dan lanskap pada tema terang dan gelap. Bandingkan keterbacaan pada batas preview 540, 720, dan 1080 px.
+- [x] Pertahankan perhitungan histogram dan ekspor. Perubahan visual ini hanya mencakup editor, tidak mengubah histogram kamera.
+
+## 4. Roadmap berbasis hasil
+
+| Tahap | Hasil yang diharapkan | Syarat lanjut |
+| --- | --- | --- |
+| 1 · Audit | Inventaris alat yang tersedia, parsial, dan belum tersedia | Setiap usulan punya bukti atau pertanyaan riset |
+| 2 · Prototipe | Dua tampilan editor dan pemilih mode | Pengguna memahami perbedaan serta cara beralih |
+| 3 · Preferensi | Alur instalasi, migrasi, dan pergantian mode | W01 dan W02 lulus |
+| 4 · Editor | Toolbar Basic, Studio, dan histogram grafik saja | W03 lulus dan hasil edit konsisten |
+| 5 · Integrasi | Kamera, galeri, ekspor, dan pengaturan | Tugas utama selesai pada kedua mode |
+| 6 · Validasi beta | Hasil pengujian perangkat, aksesibilitas, dan regresi | Semua P0 lulus dan tidak ada kehilangan edit |
+
+### Kandidat setelah evaluasi Workspace
+
+Urutan dan versi berikut bersifat tentatif. Audit fitur yang sudah ada sebelum menetapkan pekerjaan baru.
+
+| Kandidat | Fokus riset | Bukti yang diperlukan |
+| --- | --- | --- |
+| v1.3 · Warna | Color wheels, Point Color, impor LUT .cube | Bandingkan warna pratinjau dan ekspor pada foto acuan |
+| v1.4 · Presisi | Mask bertingkat, gradien, riwayat, snapshot, salinan virtual | Uji pemulihan sesi, undo, dan konsumsi memori |
+| v1.5 · Kamera | Bantuan fokus, bracketing, pemrosesan RAW | Pastikan jalur data sensor DNG dan dukungan perangkat fisik |
+| v1.6 · Ekspor | Preset ekspor, ukuran target, privasi GPS | Periksa dimensi, ukuran, profil warna, dan metadata hasil |
+| v2.0 · Stabilitas | Evaluasi kesiapan rilis stabil | Tinjau regresi, kompatibilitas, dan laporan pengguna beta |
+
+## 5. Rencana riset
+
+| ID | Pertanyaan | Metode dan tolok ukur usulan | Status |
+| --- | --- | --- | --- |
+| R01 | Apakah pilihan mode mudah dipahami? | Minta 5 pengguna kasual dan 5 pengguna berpengalaman memilih mode. Target 8 dari 10 memahami keduanya gratis dan dapat diganti. | Belum diuji |
+| R02 | Apakah Basic mempercepat edit? | Bandingkan waktu dan kesalahan untuk crop, preset, dan ekspor pada UI lama dan prototipe. Tukar urutan percobaan. Target median waktu turun 20% tanpa kenaikan kesalahan. | Belum diuji |
+| R03 | Apakah grafik tetap terbaca? | Minta pengguna Studio mengenali dominasi bayangan atau sorotan pada foto acuan tanpa label. Catat jawaban, waktu, dan bagian foto yang tertutup. | Belum diuji |
+| R04 | Apakah perpindahan aman? | Jalankan 20 siklus pergantian per perangkat, termasuk kembali dari latar belakang dan membuka ulang aplikasi. Target nol kehilangan parameter dan nol pengulangan onboarding. | Belum diuji |
+| R05 | Apakah performa tetap terjaga? | Bandingkan memori puncak dan waktu frame persentil ke-95 dengan versi dasar pada perangkat RAM rendah dan menengah memakai foto yang sama. | Belum diuji |
+
+Target di atas adalah hipotesis pengujian. Catat ukuran sampel, perangkat, versi, dan keterbatasan saat hasil tersedia.
+
+**Pertanyaan terbuka** — Apakah Basic perlu tombol histogram opsional? Apakah pintasan mode di editor membantu selain menu Pengaturan? Di mana pengguna ingin membaca ISO dan aperture jika diperlukan?
+
+## 6. Catatan riset dan keputusan
+
+| Tanggal | Sumber | Temuan atau keputusan | Dampak |
+| --- | --- | --- | --- |
+| 2026-12-31 | Arahan pemilik produk | Basic dan Studio gratis, mode dinamis melalui Pengaturan | W01 dan W02 |
+| 2026-12-31 | Arahan pemilik produk dan [implementasi awal](../lib/features/editor/widgets/live_histogram_overlay.dart) | Overlay masih memuat teks. Target baru hanya grafik. | W03 menggantikan usulan persentase clipping |
+| 2026-12-31 | [Tes histogram](../test/histogram_overlay_test.dart) dan [tes memori](../test/startup_memory_test.dart) | Ada cakupan awal untuk posisi grafik dan onboarding. | Tambahkan skenario lintas mode dan regresi visual saat implementasi |
+
+### Cara memelihara dokumen
+
+Untuk setiap bukti baru, catat tanggal, sumber yang dapat diperiksa, temuan, dan dampaknya pada ID terkait. Perbarui status dan tanggal dokumen hanya bila ada perubahan substantif. Bedakan usulan, keputusan, implementasi, dan hasil uji. Jika bukti bertentangan dengan keputusan produk, catat sebagai pertanyaan terbuka. Pertahankan riwayat keputusan sebelumnya.
+
+## Verifikasi pembaruan histogram
+
+Pada 31 Desember 2026, lima tes pada histogram_overlay_test.dart dan widget_test.dart lulus. Tes mencakup posisi overlay saat zoom dan rotasi serta penerusan sentuhan. Hasil ini belum mencakup pemeriksaan visual seluruh matriks W03 atau implementasi pergantian mode.

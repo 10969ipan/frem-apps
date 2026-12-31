@@ -18,8 +18,6 @@ class LiveHistogramOverlay extends StatefulWidget {
     required this.applyCrop,
     required this.zoom,
     required this.histogram,
-    required this.iso,
-    required this.aperture,
     super.key,
   });
   final int edge, delayMs;
@@ -29,8 +27,6 @@ class LiveHistogramOverlay extends StatefulWidget {
   final bool applyCrop;
   final TransformationController zoom;
   final HistogramData histogram;
-  final int iso;
-  final String aperture;
 
   @override
   State<LiveHistogramOverlay> createState() => _LiveHistogramOverlayState();
@@ -150,14 +146,11 @@ class _LiveHistogramOverlayState extends State<LiveHistogramOverlay> {
                     top: visible.top + 7,
                     right: size.width - visible.right + 7,
                     width: width,
-                    height: width * 0.56,
+                    height: width * 0.56 * .62,
                     child: RepaintBoundary(
                       child: CustomPaint(
                         key: const ValueKey('photo-histogram'),
-                        painter: _HistogramPainter(
-                          data,
-                          'ISO ${widget.iso}   ${widget.aperture}',
-                        ),
+                        painter: _HistogramPainter(data),
                       ),
                     ),
                   ),
@@ -172,13 +165,12 @@ class _LiveHistogramOverlayState extends State<LiveHistogramOverlay> {
 }
 
 class _HistogramPainter extends CustomPainter {
-  const _HistogramPainter(this.data, this.camera);
+  const _HistogramPainter(this.data);
   final HistogramData data;
-  final String camera;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height * .62;
+    final w = size.width, h = size.height;
     final grid = Paint()
       ..color = Colors.white54
       ..strokeWidth = .6;
@@ -229,35 +221,8 @@ class _HistogramPainter extends CustomPainter {
         Paint()..color = colors[k].withValues(alpha: k == 3 ? 0.07 : 0.16),
       );
     }
-    final total = data.luma.fold(0, (a, b) => a + b);
-    String pct(int n) =>
-        total == 0 ? '0%' : '${(100 * n / total).toStringAsFixed(1)}%';
-    void label(String text, double x, double y, double align) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(
-            fontSize: w * .078,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-            shadows: const [
-              Shadow(color: Colors.black, blurRadius: 3),
-              Shadow(color: Colors.black, blurRadius: 2),
-            ],
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      painter.paint(canvas, Offset(x - painter.width * align, y));
-      painter.dispose();
-    }
-
-    label('0 · ${pct(data.luma.first)}', 0, h, 0);
-    label('255 · ${pct(data.luma.last)}', w, h, 1);
-    label(camera, w / 2, h + w * .103, .5);
   }
 
   @override
-  bool shouldRepaint(_HistogramPainter old) =>
-      data != old.data || camera != old.camera;
+  bool shouldRepaint(_HistogramPainter old) => data != old.data;
 }

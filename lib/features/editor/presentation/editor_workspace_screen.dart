@@ -1220,8 +1220,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                 applyCrop: _activeTab != EditorToolTab.crop,
                                 zoom: _zoomController,
                                 histogram: _cachedHistogram,
-                                iso: photo.iso,
-                                aperture: photo.aperture,
                               ),
                           ]);
                         }

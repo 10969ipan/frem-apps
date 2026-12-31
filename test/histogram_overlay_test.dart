@@ -36,8 +36,6 @@ void main() {
                   applyCrop: true,
                   zoom: zoom,
                   histogram: HistogramData.empty,
-                  iso: 100,
-                  aperture: 'f/2.8',
                 ),
               ),
             ),
