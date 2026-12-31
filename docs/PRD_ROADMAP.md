@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Status | Audit awal selesai ? pembaruan histogram lokal |
+| Status | Prototipe tahap 2 tersedia ? validasi pengguna tertunda |
 | Dasar | [Android v1.1.0-beta.1](../CHANGELOG.md) |
 | Kandidat berikutnya | v1.2.0-beta.1 · Workspace Update |
 | Terakhir diperbarui | 31 Desember 2026 |
@@ -17,9 +17,15 @@ Pengguna yang ingin memperbaiki satu foto dengan cepat perlu menemukan alat utam
 - Kedua mode memakai foto dan data edit yang sama. Perbedaan utamanya adalah alat yang ditampilkan.
 - Histogram editor hanya menampilkan grafik. Hilangkan persentase dan semua teks dari area grafik.
 
-**Pelaksanaan terbaru** ? Pemilik produk mengizinkan pembaruan histogram dan tahap audit awal. [Hasil audit](WORKSPACE_AUDIT.md) menjadi dasar prototipe. Implementasi dua mode belum dimulai.
+**Tahap 2** ? [Audit awal](WORKSPACE_AUDIT.md) menjadi dasar [prototipe interaktif](workspace.html). Buka file HTML lokal di Chrome. Pilihan dan edit berlaku selama halaman terbuka. Pengolahan foto contoh memakai Canvas di browser. Integrasi Flutter dan penyimpanan preferensi masuk tahap berikutnya.
 
-**Batas perencanaan awal** — Riset, rancangan alur, dan kriteria pengujian. Nomor versi berikutnya masih usulan. Implementasi, perubahan versi, dan publikasi memerlukan tahap tersendiri.
+### Panduan uji prototipe
+
+1. R01 ? Minta peserta memilih mode untuk edit cepat. Tanyakan apakah kedua mode gratis dan minta peserta beralih lewat Pengaturan tanpa petunjuk tambahan.
+2. R02 ? Minta peserta memilih preset Film, memotong persegi, lalu menyimpan JPEG. Catat durasi, salah pilih dan bantuan. Ulangi di UI lama dengan urutan yang diacak.
+3. Ubah suhu di Studio, pindah ke Basic, sesuaikan cahaya dan kembali ke Studio. Periksa nilai suhu, tampilan histogram, dan riwayat.
+
+Uji otomatis Chrome pada prototipe memeriksa pergantian mode, kesamaan piksel setelah beralih, undo/redo, potongan persegi, unduhan JPEG, dan lebar halaman 320, 390, 460 serta 1280 piksel. Validasi pemahaman pengguna R01 dan waktu tugas R02 masih terbuka.
 
 ## 2. Ruang lingkup kandidat pertama
 
