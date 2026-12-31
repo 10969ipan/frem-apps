@@ -108,22 +108,24 @@ class SettingsScreen extends ConsumerWidget {
                     '${prefs.watermarkEnabled ? (prefs.watermarkType == WatermarkType.image && prefs.hasWatermarkImage ? l10n.trPhotoLogoLabel : '"${prefs.watermarkText}"') : l10n.trGridOff} · Grid ${_SettingsLabels.gridShort(prefs.defaultGridMode, l10n)}',
                 onTap: () => openSegment(_SettingsSegment.watermarkAndGrid),
               ),
-              const Divider(),
-              _SegmentMenuRow(
-                icon: Symbols.memory_rounded,
-                title: l10n.trSegAutomationPerf,
-                subtitle:
-                    '${prefs.lowRamPreviewMode ? '≤ 720 px' : '≤ 1080 px'} · ${prefs.autoDetectSubject ? l10n.autoDetectSubject : l10n.trGridOff}',
-                onTap: () => openSegment(_SettingsSegment.aiAndPerformance),
-              ),
-              const Divider(),
-              _SegmentMenuRow(
-                icon: Symbols.style_rounded,
-                title: l10n.trSegPresetsBackup,
-                subtitle:
-                    '${library.customPresets.length} ${l10n.trCustomPresets} · .json / .xmp',
-                onTap: () => openSegment(_SettingsSegment.presetsAndBackup),
-              ),
+              if (ref.watch(workspaceProvider) == WorkspaceMode.studio) ...[
+                const Divider(),
+                _SegmentMenuRow(
+                  icon: Symbols.memory_rounded,
+                  title: l10n.trSegAutomationPerf,
+                  subtitle:
+                      '${prefs.lowRamPreviewMode ? '≤ 720 px' : '≤ 1080 px'} · ${prefs.autoDetectSubject ? l10n.autoDetectSubject : l10n.trGridOff}',
+                  onTap: () => openSegment(_SettingsSegment.aiAndPerformance),
+                ),
+                const Divider(),
+                _SegmentMenuRow(
+                  icon: Symbols.style_rounded,
+                  title: l10n.trSegPresetsBackup,
+                  subtitle:
+                      '${library.customPresets.length} ${l10n.trCustomPresets} · .json / .xmp',
+                  onTap: () => openSegment(_SettingsSegment.presetsAndBackup),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: FremSpacing.gutterMd),

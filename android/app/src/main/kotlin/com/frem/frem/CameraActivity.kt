@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.camera2.params.MeteringRectangle
 import android.graphics.Color
 import android.graphics.ImageFormat
 import android.hardware.camera2.*
@@ -23,6 +24,12 @@ import kotlin.math.min
 
 @Suppress("DEPRECATION")
 class CameraActivity : Activity(), SurfaceHolder.Callback {
+    private val basic by lazy { intent.getBooleanExtra("basic", false) }
+    private var focusRegion: MeteringRectangle? = null
+    private val restoreFocus = Runnable {
+        focusRegion = null
+        if (!shooting && session != null) repeatPreview()
+    }
     private val main = Handler(Looper.getMainLooper())
     private val manager by lazy { getSystemService(CameraManager::class.java) }
     private lateinit var preview: SurfaceView
@@ -74,7 +81,7 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
             fitsSystemWindows = true
         }
         tools = row()
-        root.addView(HorizontalScrollView(this).apply { addView(tools) },
+        if (!basic) root.addView(HorizontalScrollView(this).apply { addView(tools) },
             LinearLayout.LayoutParams(-1, -2))
         frame = FrameLayout(this)
         frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitPreview() }
@@ -87,9 +94,9 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         value = TextView(this).apply {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            text = "FREM   /   PRO"
+            text = "FREM   /   STUDIO"
         }
-        root.addView(value)
+        if (!basic) root.addView(value)
         slider = SeekBar(this).apply {
             minimumHeight = (48 * resources.displayMetrics.density).toInt()
             max = 1000
@@ -105,9 +112,9 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
                 }
             })
         }
-        root.addView(slider)
+        if (!basic) root.addView(slider)
         controls = row()
-        root.addView(HorizontalScrollView(this).apply {
+        if (!basic) root.addView(HorizontalScrollView(this).apply {
             isFillViewport = true
             addView(controls)
         }, LinearLayout.LayoutParams(-1,-2))
@@ -152,6 +159,9 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
 
     private fun closeCamera() {
         generation++
+        main.removeCallbacks(restoreFocus)
+        focusRegion = null
+        preview.setOnTouchListener(null)
         guides.refresh(false)
         raw?.close()
         raw = null
@@ -287,13 +297,13 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
                 it.second[C.LENS_FACING] in listOf(C.LENS_FACING_FRONT, C.LENS_FACING_BACK) })
                 View.VISIBLE else View.INVISIBLE
             settings = CameraSettings(info)
-            configureControls()
+            if (basic) enableTapFocus(info) else configureControls()
             val map = info[C.SCALER_STREAM_CONFIGURATION_MAP]!!
             val rawSize = if (Build.VERSION.SDK_INT >= 29 &&
                 info[C.REQUEST_AVAILABLE_CAPABILITIES]?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_RAW) == true)
                 map.getOutputSizes(ImageFormat.RAW_SENSOR)?.maxByOrNull { it.width.toLong()*it.height }
                 else null
-            configureTools(rawSize != null)
+            if (!basic) configureTools(rawSize != null)
             val jpeg = map.getOutputSizes(ImageFormat.JPEG).maxBy { it.width.toLong() * it.height }
             val sizes = map.getOutputSizes(SurfaceHolder::class.java).toList()
             val options = sizes.filter { it.width <= 1920 && it.height <= 1080 }.ifEmpty { sizes }
@@ -366,15 +376,62 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         }
     }
 
-    private fun repeatPreview() {
+    private fun enableTapFocus(info: C) {
+        val sensor = info[C.SENSOR_INFO_ACTIVE_ARRAY_SIZE] ?: return
+        if ((info[C.CONTROL_MAX_REGIONS_AF] ?: 0) < 1 ||
+            info[C.CONTROL_AF_AVAILABLE_MODES]?.contains(CaptureRequest.CONTROL_AF_MODE_AUTO) != true) return
+        preview.setOnTouchListener { view, event ->
+            if (event.action == MotionEvent.ACTION_UP && !shooting && session != null) {
+                view.performClick()
+                val u = event.x / view.width
+                val x = if (facing == C.LENS_FACING_FRONT) 1f - u else u
+                val y = event.y / view.height
+                val (sx, sy) = when (rotation) {
+                    90 -> y to 1f - x
+                    180 -> 1f - x to 1f - y
+                    270 -> 1f - y to x
+                    else -> x to y
+                }
+                val size = (min(sensor.width(), sensor.height()) / 8).coerceAtLeast(1)
+                val left = (sensor.left + sx * sensor.width() - size / 2).toInt()
+                    .coerceIn(sensor.left, sensor.right - size)
+                val top = (sensor.top + sy * sensor.height() - size / 2).toInt()
+                    .coerceIn(sensor.top, sensor.bottom - size)
+                focusRegion = MeteringRectangle(left, top, size, size, 1000)
+                main.removeCallbacks(restoreFocus)
+                repeatPreview(triggerFocus = true)
+                main.postDelayed(restoreFocus, 3000)
+            }
+            true
+        }
+    }
+
+    private fun applyFocus(request: CaptureRequest.Builder) {
+        focusRegion?.let {
+            request.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
+            request.set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(it))
+        }
+    }
+
+    private fun repeatPreview(triggerFocus: Boolean = false) {
         val camera = device ?: return
         try {
             val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
             request.addTarget(preview.holder.surface)
             settings.applyTo(request)
+            applyFocus(request)
             session?.setRepeatingRequest(request.build(), metering, main)
-            showSettings()
-        } catch (_: Exception) { fail() }
+            if (triggerFocus) {
+                request.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
+                session?.capture(request.build(), null, main)
+            }
+            if (!basic) showSettings()
+        } catch (_: Exception) {
+            if (triggerFocus) {
+                focusRegion = null
+                repeatPreview()
+            } else fail()
+        }
     }
 
     private fun capture() {
@@ -391,6 +448,7 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
             request.addTarget(reader!!.surface)
             raw?.let { request.addTarget(it.reader.surface) }
             settings.applyTo(request)
+            applyFocus(request)
             request.set(CaptureRequest.JPEG_ORIENTATION, rotation)
             request.set(CaptureRequest.JPEG_QUALITY, 96.toByte())
             current.capture(request.build(), object : CameraCaptureSession.CaptureCallback() {

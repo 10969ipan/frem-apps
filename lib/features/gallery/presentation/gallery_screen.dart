@@ -12,6 +12,7 @@ import '../../../core/l10n/frem_l10n_ext.dart';
 import '../../../core/models/export_options.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/services/app_preferences_provider.dart';
+import '../../../core/services/app_startup.dart';
 import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/services/share_service.dart';
@@ -767,43 +768,45 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
-                  child: Text(
-                    l10n.trEditBatch,
-                    style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
-                          letterSpacing: 1.0,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Symbols.library_add_check_rounded),
-                  title: Text(l10n.trPick),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    setState(() {
-                      if (_tab == _GalleryTab.device) {
-                        _selectingDevice = true;
-                      } else {
-                        _selectingSaved = true;
-                      }
-                    });
-                  },
-                ),
-                if (_tab == _GalleryTab.savedEdits &&
-                    filteredSaved.length > 1)
-                  ListTile(
-                    leading: const Icon(Symbols.download_done_rounded),
-                    title: Text(
-                      '${l10n.trSaveAllToGallery} (${filteredSaved.length})',
+                if (ref.read(workspaceProvider) == WorkspaceMode.studio) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+                    child: Text(
+                      l10n.trEditBatch,
+                      style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
+                            letterSpacing: 1.0,
+                            color: scheme.onSurfaceVariant,
+                          ),
                     ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Symbols.library_add_check_rounded),
+                    title: Text(l10n.trPick),
                     onTap: () {
                       Navigator.of(ctx).pop();
-                      _batchSavePhotosToGallery(filteredSaved);
+                      setState(() {
+                        if (_tab == _GalleryTab.device) {
+                          _selectingDevice = true;
+                        } else {
+                          _selectingSaved = true;
+                        }
+                      });
                     },
                   ),
-                const Divider(height: 8),
+                  if (_tab == _GalleryTab.savedEdits &&
+                      filteredSaved.length > 1)
+                    ListTile(
+                      leading: const Icon(Symbols.download_done_rounded),
+                      title: Text(
+                        '${l10n.trSaveAllToGallery} (${filteredSaved.length})',
+                      ),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _batchSavePhotosToGallery(filteredSaved);
+                      },
+                    ),
+                  const Divider(height: 8),
+                ],
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
                   child: Text(
@@ -1162,10 +1165,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final basic = ref.watch(workspaceProvider) == WorkspaceMode.basic;
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
     final deviceGallery = ref.watch(deviceGalleryProvider);
+    if (basic) _exitSelection();
     final filteredDevice = _filterDeviceAssets(deviceGallery.assets);
     final filteredSaved = _filterSavedPhotos(library.photos);
 
@@ -1709,7 +1714,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     final selIndex = _selectedDeviceIds.indexOf(entity.id);
     final selected = selIndex >= 0;
     return GestureDetector(
-      onLongPress: () => _toggleDeviceSelection(entity.id),
+      onLongPress: ref.read(workspaceProvider) == WorkspaceMode.basic
+          ? null
+          : () => _toggleDeviceSelection(entity.id),
       onTap: () {
         if (_selectingDevice) {
           _toggleDeviceSelection(entity.id);
@@ -1899,7 +1906,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     final selected = selIndex >= 0;
     return InkWell(
       borderRadius: BorderRadius.circular(FremRadius.md),
-      onLongPress: () => _toggleDeviceSelection(entity.id),
+      onLongPress: ref.read(workspaceProvider) == WorkspaceMode.basic
+          ? null
+          : () => _toggleDeviceSelection(entity.id),
       onTap: () {
         if (_selectingDevice) {
           _toggleDeviceSelection(entity.id);
@@ -2152,7 +2161,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     final selIndex = _selectedSavedIds.indexOf(item.id);
     final selected = selIndex >= 0;
     return GestureDetector(
-      onLongPress: () => _toggleSavedSelection(item.id),
+      onLongPress: ref.read(workspaceProvider) == WorkspaceMode.basic
+          ? null
+          : () => _toggleSavedSelection(item.id),
       onTap: () {
         if (_selectingSaved) {
           _toggleSavedSelection(item.id);
@@ -2199,7 +2210,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     final selected = selIndex >= 0;
     return InkWell(
       borderRadius: BorderRadius.circular(FremRadius.lg),
-      onLongPress: () => _toggleSavedSelection(item.id),
+      onLongPress: ref.read(workspaceProvider) == WorkspaceMode.basic
+          ? null
+          : () => _toggleSavedSelection(item.id),
       onTap: () {
         if (_selectingSaved) {
           _toggleSavedSelection(item.id);

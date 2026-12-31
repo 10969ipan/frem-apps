@@ -9,6 +9,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/frem_l10n_ext.dart';
 import '../services/photo_library_provider.dart';
+import '../services/app_startup.dart';
 
 class CameraButton extends ConsumerWidget {
   const CameraButton({super.key});
@@ -26,7 +27,9 @@ class CameraButton extends ConsumerWidget {
         final library = ref.read(photoLibraryProvider.notifier);
         var message = l10n.trCameraFailed;
         try {
-          final path = await channel.invokeMethod<String>('capture');
+          final path = await channel.invokeMethod<String>('capture', {
+            'basic': ref.read(workspaceProvider) == WorkspaceMode.basic,
+          });
           if (path == null) return;
           final asset = await library.importCameraPhoto(path);
           if (asset != null) {

@@ -1679,6 +1679,9 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
               child: TextButton(
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                  foregroundColor: _activeTab == tab
+                      ? Theme.of(context).colorScheme.onPrimaryContainer
+                      : null,
                   backgroundColor: _activeTab == tab
                       ? Theme.of(context).colorScheme.primaryContainer
                       : null,

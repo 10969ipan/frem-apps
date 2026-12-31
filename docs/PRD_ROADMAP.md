@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Status | Tahap 4 diterapkan, validasi visual dan uji pengguna masih terbuka |
+| Status | Tahap 5 diterapkan, validasi beta berikutnya |
 | Dasar | [Android v1.1.0-beta.1](../CHANGELOG.md) |
 | Kandidat berikutnya | v1.2.0-beta.1 · Workspace Update |
 | Terakhir diperbarui | 31 Desember 2026 |
@@ -135,3 +135,15 @@ Basic menampilkan lima alat langsung, yaitu Preset, Cahaya, Warna, Crop, dan Hap
 Reset Cahaya dan Warna di Basic hanya mengatur ulang slider umum. Tes memastikan nilai kurva dan HSL tetap tersimpan. Saat berganti foto dari Hapus Latar di Basic, editor kembali ke Preset agar efek tidak diterapkan otomatis pada foto berikutnya.
 
 Seluruh 50 tes lulus dan analisis Flutter bersih. Tes histogram mencakup geser, zoom, rotasi dan batas grafik dalam 24 kombinasi tiga resolusi, dua orientasi, dua latar polos dan dua tema. Penilaian keterbacaan pada foto nyata serta validasi ekspor dan perangkat fisik masih terbuka. Tahap 5 mencakup integrasi pintasan beranda, kamera, galeri, ekspor, dan pengaturan.
+
+## Verifikasi tahap 5
+
+- Beranda Basic menampilkan kolase, cahaya otomatis, warna, dan hapus latar. Studio juga menyediakan poles wajah dan pengelola preset.
+- Kamera Basic memakai pengaturan otomatis. Fokus sentuh tersedia bila perangkat mendukung area fokus dan AF otomatis. Kamera Studio tetap memiliki kontrol manual.
+- Basic menonaktifkan pilihan jamak di Galeri dan Edit. Beralih ke Basic mengakhiri pilihan batch tanpa menghapus foto.
+- Ekspor Basic mempertahankan format, resolusi asli, EXIF dan transparansi PNG. Kompresi dan profil warna mengikuti preferensi. Studio menampilkan kontrol tambahan.
+- Pengaturan Basic menyembunyikan kategori otomatisasi dan cadangan preset. Mode ruang kerja tetap tersedia.
+
+Seluruh 50 tes lulus. Setelah perbaikan kontras, teks, dan penanganan kegagalan fokus, 10 tes antarmuka dan startup lulus kembali. Analisis Flutter dan build debug berhasil. Emulator 480 x 800 mempertahankan bahasa saat migrasi dari v1.0.0, memilih Studio untuk instalasi lama dan memulihkan Basic setelah aplikasi dibuka ulang. Alur kamera Basic menuju editor dan layar ekspor berhasil pada percobaan ulang.
+
+Tahap 6 perlu menguji tekanan memori saat dialog izin kamera, akurasi fokus pada sensor fisik, ekspor lintas mode dan tugas pengguna. Android menghentikan proses karena memori rendah pada percobaan izin pertama di emulator.

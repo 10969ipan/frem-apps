@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frem/app/app.dart';
+import 'package:frem/features/export/presentation/export_options_screen.dart';
 import 'package:frem/core/services/app_startup.dart';
 import 'package:frem/core/engine/edit_history_controller.dart';
 import 'package:frem/core/models/edit_config.dart';
@@ -65,6 +66,8 @@ void main() {
     await tester.tap(find.text('Basic').last);
     await tester.pumpAndSettle();
     expect(find.text('Basic'), findsOneWidget);
+    expect(find.text('Preset & Cadangan'), findsNothing);
+    expect(find.text('Otomatisasi & Performa'), findsNothing);
     expect(find.text('Ekspor & Warna'), findsOneWidget);
     expect(find.text('Tampilan & Bahasa'), findsOneWidget);
 
@@ -98,10 +101,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Device photos'), findsOneWidget);
 
-    // 7. Return to Home and verify English Studio Tools + Before/After labels
+    // 7. Return to Home and verify English Basic tools + Before/After labels
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
-    expect(find.text('Studio Tools'), findsOneWidget);
+    expect(find.text('Quick tools'), findsOneWidget);
+    expect(find.text('Manage Presets'), findsNothing);
     expect(find.text('Collage'), findsOneWidget);
     expect(find.text('Before'), findsWidgets);
     expect(find.text('After'), findsWidgets);
@@ -342,6 +346,42 @@ void main() {
     expect(find.text('Kolase'), findsOneWidget);
     expect(find.text('Tempelkan'), findsOneWidget);
     expect(find.text('Hapus'), findsOneWidget);
+    final modes = container.read(workspaceProvider.notifier);
+    expect(await modes.select(WorkspaceMode.basic), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(FremFloatingActionDock), findsNothing);
+    final gestures = tester.widgetList<GestureDetector>(find.ancestor(
+      of: find.byType(FremPhotoThumb).first,
+      matching: find.byType(GestureDetector),
+    ));
+    expect(gestures.any((g) => g.onLongPress != null), isFalse);
+    expect(gestures.any((g) => g.onTap != null), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(
+        locale: Locale('id'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: ExportOptionsScreen(photoId: 'hub-1'),
+      ),
+    ));
+    await tester.pump();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -650));
+    await tester.pumpAndSettle();
+    expect(find.text('Asli'), findsOneWidget);
+    expect(find.text('Sertakan Metadata EXIF'), findsOneWidget);
+    expect(find.text('Kualitas Kompresi'), findsNothing);
+    expect(await modes.select(WorkspaceMode.studio), isTrue);
+    await tester.pump();
+    expect(find.text('Kualitas Kompresi'), findsOneWidget);
+
   });
 
   testWidgets('PresetManagerScreen shows visual preview thumbnails & one-tap Copy Preset',

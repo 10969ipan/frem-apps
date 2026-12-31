@@ -45,7 +45,9 @@ class MainActivity : FlutterActivity() {
                     else -> {
                         pendingCapture = result
                         try {
-                            startActivityForResult(Intent(this@MainActivity, CameraActivity::class.java), cameraRequest)
+                            val intent = Intent(this@MainActivity, CameraActivity::class.java)
+                                .putExtra("basic", call.argument<Boolean>("basic") == true)
+                            startActivityForResult(intent, cameraRequest)
                         } catch (_: RuntimeException) {
                             pendingCapture = null
                             result.error("unavailable", null, null)

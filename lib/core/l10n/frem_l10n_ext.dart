@@ -75,6 +75,7 @@ extension FremL10nExt on AppLocalizations {
 
   // Home Screen & 6 Studio Tools
   String get trStudioFeatures => _t(id: 'Fitur Studio', en: 'Studio Tools', ja: 'スタジオ機能', zh: '工作室工具', ko: '스튜디오 도구');
+  String get trQuickTools => _t(id: 'Alat cepat', en: 'Quick tools', ja: 'クイックツール', zh: '快捷工具', ko: '빠른 도구');
   String get trSixTools => _t(id: '6 Alat', en: '6 Tools', ja: '6ツール', zh: '6项工具', ko: '6개 도구');
   String get trNoRecentEdits => _t(id: 'Belum ada hasil edit', en: 'No recent edits yet', ja: '最近の編集はありません', zh: '暂无最近编辑', ko: '최근 편집 항목 없음');
   String get trNoRecentEditsDesc => _t(

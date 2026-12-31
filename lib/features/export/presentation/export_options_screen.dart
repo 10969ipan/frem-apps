@@ -12,6 +12,7 @@ import '../../../core/engine/gpu_shader_renderer.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/models/export_options.dart';
 import '../../../core/services/app_preferences_provider.dart';
+import '../../../core/services/app_startup.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/services/share_service.dart';
 import '../../../core/widgets/frem_live_edited_preview.dart';
@@ -53,6 +54,7 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final basic = ref.watch(workspaceProvider) == WorkspaceMode.basic;
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
@@ -361,20 +363,21 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                 ),
                 const SizedBox(height: FremSpacing.gutterLg),
 
-                // Kualitas Kompresi
-                FremSlider(
-                  label: l10n.compressionQuality,
-                  valueText: '${_options.compressionQuality}%',
-                  value: _options.compressionQuality.toDouble(),
-                  min: 50,
-                  max: 100,
-                  onChanged: (v) => setState(
-                    () => _options =
-                        _options.copyWith(compressionQuality: v.round()),
+                if (!basic) ...[
+                  // Kualitas Kompresi
+                  FremSlider(
+                    label: l10n.compressionQuality,
+                    valueText: '${_options.compressionQuality}%',
+                    value: _options.compressionQuality.toDouble(),
+                    min: 50,
+                    max: 100,
+                    onChanged: (v) => setState(
+                      () => _options =
+                          _options.copyWith(compressionQuality: v.round()),
+                    ),
                   ),
-                ),
-                const SizedBox(height: FremSpacing.gutterMd),
-
+                  const SizedBox(height: FremSpacing.gutterMd),
+                ],
                 // Grouped Toggles
                 Container(
                   decoration: BoxDecoration(
@@ -384,16 +387,18 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                   ),
                   child: Column(
                     children: [
-                      SwitchListTile(
-                        title: Text(
-                          l10n.keepTransparency,
-                          style: Theme.of(context).textTheme.labelMedium,
+                      if (!basic || _options.format == ExportFormat.pngTransparent) ...[
+                        SwitchListTile(
+                          title: Text(
+                            l10n.keepTransparency,
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                          value: _options.keepTransparency,
+                          onChanged: (v) => setState(() => _options =
+                              _options.copyWith(keepTransparency: v)),
                         ),
-                        value: _options.keepTransparency,
-                        onChanged: (v) => setState(() => _options =
-                            _options.copyWith(keepTransparency: v)),
-                      ),
-                      const Divider(),
+                        const Divider(),
+                      ],
                       SwitchListTile(
                         title: Text(
                           l10n.includeExif,
@@ -403,21 +408,23 @@ class _ExportOptionsScreenState extends ConsumerState<ExportOptionsScreen> {
                         onChanged: (v) => setState(() =>
                             _options = _options.copyWith(includeExif: v)),
                       ),
-                      const Divider(),
-                      SwitchListTile(
-                        title: Text(
-                          l10n.displayP3Profile,
-                          style: Theme.of(context).textTheme.labelMedium,
+                      if (!basic) ...[
+                        const Divider(),
+                        SwitchListTile(
+                          title: Text(
+                            l10n.displayP3Profile,
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                          value:
+                              _options.colorSpace == ExportColorSpace.displayP3,
+                          onChanged: (v) => setState(() => _options =
+                              _options.copyWith(
+                                colorSpace: v
+                                    ? ExportColorSpace.displayP3
+                                    : ExportColorSpace.srgb,
+                              )),
                         ),
-                        value:
-                            _options.colorSpace == ExportColorSpace.displayP3,
-                        onChanged: (v) => setState(() => _options =
-                            _options.copyWith(
-                              colorSpace: v
-                                  ? ExportColorSpace.displayP3
-                                  : ExportColorSpace.srgb,
-                            )),
-                      ),
+                      ],
                     ],
                   ),
                 ),

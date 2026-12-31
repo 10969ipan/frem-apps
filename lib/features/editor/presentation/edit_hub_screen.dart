@@ -14,6 +14,7 @@ import '../../../core/models/export_options.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/models/preset_change_summary.dart';
 import '../../../core/services/app_preferences_provider.dart';
+import '../../../core/services/app_startup.dart';
 import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/photo_library_provider.dart';
 import '../../../core/services/share_service.dart';
@@ -296,6 +297,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final basic = ref.watch(workspaceProvider) == WorkspaceMode.basic;
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
@@ -305,6 +307,10 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
     final latest = recentEdits.firstOrNull;
     final recentPresets = library.recentPresets;
 
+    if (basic) {
+      _selectedIds.clear();
+      _selecting = false;
+    }
     // Clean out any stale selected IDs if items were removed
     _selectedIds.removeWhere((id) => !recentEdits.any((p) => p.id == id));
     if (_selecting && _selectedIds.isEmpty) {
@@ -448,7 +454,7 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                       final selIndex = _selectedIds.indexOf(item.id);
                       final selected = selIndex >= 0;
                       return GestureDetector(
-                        onLongPress: () => _toggleSelection(item.id),
+                        onLongPress: basic ? null : () => _toggleSelection(item.id),
                         onTap: () {
                           if (_selecting) {
                             _toggleSelection(item.id);

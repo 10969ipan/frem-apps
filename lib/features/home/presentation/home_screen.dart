@@ -85,6 +85,7 @@ class HomeScreen extends ConsumerWidget {
     final library = ref.watch(photoLibraryProvider);
     final featured = library.photos.firstOrNull;
 
+    final basic = ref.watch(workspaceProvider) == WorkspaceMode.basic;
     final studioFeatures = [
       (
         kind: StudioFeatureSampleKind.collage,
@@ -108,24 +109,26 @@ class HomeScreen extends ConsumerWidget {
       (
         kind: StudioFeatureSampleKind.colorGrade,
         title: l10n.trToolColor,
-        subtitle: l10n.trToolColorSub,
+        subtitle: basic ? l10n.temperatureLabel : l10n.trToolColorSub,
         icon: Symbols.palette_rounded,
         onTap: () => _openToolOnPhoto(context, ref, tab: 'color'),
       ),
-      (
-        kind: StudioFeatureSampleKind.retouch,
-        title: l10n.trToolRetouch,
-        subtitle: l10n.trToolRetouchSub,
-        icon: Symbols.face_retouching_natural_rounded,
-        onTap: () => _openToolOnPhoto(context, ref, tab: 'retouch'),
-      ),
-      (
-        kind: StudioFeatureSampleKind.presets,
-        title: l10n.trToolPresets,
-        subtitle: '${library.allPresets.length} ${l10n.trToolPresetsSub}',
-        icon: Symbols.style_rounded,
-        onTap: () => context.push('/tools/presets'),
-      ),
+      if (!basic) ...[
+        (
+          kind: StudioFeatureSampleKind.retouch,
+          title: l10n.trToolRetouch,
+          subtitle: l10n.trToolRetouchSub,
+          icon: Symbols.face_retouching_natural_rounded,
+          onTap: () => _openToolOnPhoto(context, ref, tab: 'retouch'),
+        ),
+        (
+          kind: StudioFeatureSampleKind.presets,
+          title: l10n.trToolPresets,
+          subtitle: '${library.allPresets.length} ${l10n.trToolPresetsSub}',
+          icon: Symbols.style_rounded,
+          onTap: () => context.push('/tools/presets'),
+        ),
+      ],
       (
         kind: StudioFeatureSampleKind.backgroundRemoval,
         title: l10n.trToolBgRemoval,
@@ -202,7 +205,7 @@ class HomeScreen extends ConsumerWidget {
           else
             _EmptyHeroCard(
               title: l10n.trNoRecentEdits,
-              subtitle: l10n.trNoRecentEditsDesc,
+              subtitle: basic ? l10n.trChooseDevicePhoto : l10n.trNoRecentEditsDesc,
               buttonLabel: l10n.trChoosePhoto,
               onPickPhoto: () async {
                 final imported = await ref
@@ -221,11 +224,11 @@ class HomeScreen extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                l10n.trStudioFeatures,
+                basic ? l10n.trQuickTools : l10n.trStudioFeatures,
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               Text(
-                l10n.trSixTools,
+                basic ? '${studioFeatures.length}' : l10n.trSixTools,
                 style: FremTypography.mono(
                   fontSize: 11,
                   color: scheme.onSurfaceVariant,

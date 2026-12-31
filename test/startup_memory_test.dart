@@ -64,6 +64,7 @@ void main() {
       expect(home, findsOneWidget);
       await launch(tester);
       expect(home, findsOneWidget);
+      expect(find.text(action == 'skip' ? 'Alat cepat' : 'Quick tools'), findsOneWidget);
       expect(find.text('Mulai Mengedit'), findsNothing);
     });
   }
