@@ -27,7 +27,9 @@
 
 </div>
 
-## Galeri Aplikasi
+<a name="galeri-aplikasi"></a>
+
+## 🖼️ Galeri Aplikasi
 
 <div align="center">
   <table>
@@ -42,23 +44,29 @@
   </table>
 </div>
 
-## Fitur utama
+<a name="fitur-utama"></a>
+
+## ✨ Fitur utama
 
 <table>
   <tr>
-    <td width="50%" valign="top"><h3>Kamera & galeri</h3><ul><li>Ambil foto atau pilih dari galeri</li><li>Atur fokus, ISO, dan kecepatan rana</li><li>Simpan RAW dan JPEG di perangkat yang mendukungnya</li></ul></td>
-    <td width="50%" valign="top"><h3>Cahaya & warna</h3><ul><li>Periksa bayangan dan sorotan lewat histogram</li><li>Sesuaikan kurva, warna, dan detail</li><li>Bandingkan hasil edit dengan foto asli</li></ul></td>
+    <td width="50%" valign="top"><h3>📷 Kamera & galeri</h3><ul><li>Ambil foto atau pilih dari galeri</li><li>Atur fokus, ISO, dan kecepatan rana</li><li>Simpan RAW dan JPEG di perangkat yang mendukungnya</li></ul></td>
+    <td width="50%" valign="top"><h3>🎨 Cahaya & warna</h3><ul><li>Periksa bayangan dan sorotan lewat histogram</li><li>Sesuaikan kurva, warna, dan detail</li><li>Bandingkan hasil edit dengan foto asli</li></ul></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><h3>Preset & komposisi</h3><ul><li>Coba preset dan atur intensitasnya</li><li>Simpan gaya sendiri untuk foto lain</li><li>Gabungkan dua hingga empat foto dalam kolase</li></ul></td>
-    <td width="50%" valign="top"><h3>Ekspor & berbagi</h3><ul><li>Pilih JPEG, PNG transparan, atau WebP</li><li>Atur resolusi, kualitas, dan metadata</li><li>Simpan ke galeri atau bagikan langsung</li></ul></td>
+    <td width="50%" valign="top"><h3>🎛️ Preset & komposisi</h3><ul><li>Coba preset dan atur intensitasnya</li><li>Simpan gaya sendiri untuk foto lain</li><li>Gabungkan dua hingga empat foto dalam kolase</li></ul></td>
+    <td width="50%" valign="top"><h3>📤 Ekspor & berbagi</h3><ul><li>Pilih JPEG, PNG transparan, atau WebP</li><li>Atur resolusi, kualitas, dan metadata</li><li>Simpan ke galeri atau bagikan langsung</li></ul></td>
   </tr>
 </table>
 
-## Unduh Frem
+<a name="unduh-frem"></a>
+
+## 📥 Unduh Frem
 
 Buka [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/latest), unduh `frem-apps.apk` dari bagian **Assets**, lalu buka berkas tersebut di perangkat Android untuk memasang Frem.
 
-## Masukan
+<a name="masukan"></a>
+
+## 💬 Masukan
 
 Menemukan masalah selama uji beta? [Kirim laporan](https://github.com/10969ipan/frem-apps/issues/new) dengan model perangkat, versi Android, dan langkah untuk mengulangi masalah.

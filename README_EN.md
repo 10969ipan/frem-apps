@@ -27,7 +27,9 @@
 
 </div>
 
-## App Gallery
+<a name="app-gallery"></a>
+
+## 🖼️ App Gallery
 
 <div align="center">
   <table>
@@ -42,23 +44,29 @@
   </table>
 </div>
 
-## Features
+<a name="features"></a>
+
+## ✨ Features
 
 <table>
   <tr>
-    <td width="50%" valign="top"><h3>Camera & gallery</h3><ul><li>Take a photo or pick one from your gallery</li><li>Adjust focus, ISO, and shutter speed</li><li>Capture RAW and JPEG on supported devices</li></ul></td>
-    <td width="50%" valign="top"><h3>Light & color</h3><ul><li>Check shadows and highlights with the histogram</li><li>Fine-tune curves, color, and detail</li><li>Compare your edit with the original</li></ul></td>
+    <td width="50%" valign="top"><h3>📷 Camera & gallery</h3><ul><li>Take a photo or pick one from your gallery</li><li>Adjust focus, ISO, and shutter speed</li><li>Capture RAW and JPEG on supported devices</li></ul></td>
+    <td width="50%" valign="top"><h3>🎨 Light & color</h3><ul><li>Check shadows and highlights with the histogram</li><li>Fine-tune curves, color, and detail</li><li>Compare your edit with the original</li></ul></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><h3>Presets & composition</h3><ul><li>Preview presets and adjust their intensity</li><li>Save your own look for other photos</li><li>Combine two to four photos in a collage</li></ul></td>
-    <td width="50%" valign="top"><h3>Export & sharing</h3><ul><li>Choose JPEG, transparent PNG, or WebP</li><li>Set resolution, quality, and metadata</li><li>Save to your gallery or share directly</li></ul></td>
+    <td width="50%" valign="top"><h3>🎛️ Presets & composition</h3><ul><li>Preview presets and adjust their intensity</li><li>Save your own look for other photos</li><li>Combine two to four photos in a collage</li></ul></td>
+    <td width="50%" valign="top"><h3>📤 Export & sharing</h3><ul><li>Choose JPEG, transparent PNG, or WebP</li><li>Set resolution, quality, and metadata</li><li>Save to your gallery or share directly</li></ul></td>
   </tr>
 </table>
 
-## Get Frem
+<a name="get-frem"></a>
+
+## 📥 Get Frem
 
 Open [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/latest), download `frem-apps.apk` under **Assets**, and open the file on your Android device to install Frem.
 
-## Feedback
+<a name="feedback"></a>
+
+## 💬 Feedback
 
 Found a bug in the beta? [Open an issue](https://github.com/10969ipan/frem-apps/issues/new) with your device model, Android version, and steps to reproduce it.
