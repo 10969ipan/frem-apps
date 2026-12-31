@@ -32,16 +32,14 @@
 ## 🖼️ Galeri Aplikasi
 
 <div align="center">
-  <table>
-    <tr>
-      <td align="center" width="50%"><strong>Beranda</strong><br /><br /><a href="docs/assets/previews/home.jpg"><img src="docs/assets/previews/home.jpg" width="240" alt="Beranda" /></a></td>
-      <td align="center" width="50%"><strong>Editor</strong><br /><br /><a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" width="240" alt="Editor" /></a></td>
-    </tr>
-    <tr>
-      <td align="center" width="50%"><strong>Ekspor</strong><br /><br /><a href="docs/assets/previews/export.jpg"><img src="docs/assets/previews/export.jpg" width="240" alt="Ekspor" /></a></td>
-      <td align="center" width="50%"><strong>Pengaturan</strong><br /><br /><a href="docs/assets/previews/settings.jpg"><img src="docs/assets/previews/settings.jpg" width="240" alt="Pengaturan" /></a></td>
-    </tr>
-  </table>
+  <a href="docs/assets/previews/home.jpg"><img src="docs/assets/previews/home.jpg" alt="Beranda Studio" width="30%" /></a>
+  <a href="docs/assets/previews/edits.jpg"><img src="docs/assets/previews/edits.jpg" alt="Riwayat edit foto" width="30%" /></a>
+  <a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" alt="Editor cahaya dan histogram" width="30%" /></a>
+  <a href="docs/assets/previews/camera.jpg"><img src="docs/assets/previews/camera.jpg" alt="Kamera Studio" width="30%" /></a>
+  <a href="docs/assets/previews/background.jpg"><img src="docs/assets/previews/background.jpg" alt="Hapus latar foto" width="30%" /></a>
+  <a href="docs/assets/previews/watermark.jpg"><img src="docs/assets/previews/watermark.jpg" alt="Posisi dan ukuran watermark" width="30%" /></a>
+  <a href="docs/assets/previews/workspace.jpg"><img src="docs/assets/previews/workspace.jpg" alt="Pilihan Basic dan Studio" width="30%" /></a>
+  <a href="docs/assets/previews/settings.jpg"><img src="docs/assets/previews/settings.jpg" alt="Pengaturan Frem" width="30%" /></a>
 </div>
 
 <a name="fitur-utama"></a>

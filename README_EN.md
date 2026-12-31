@@ -32,16 +32,14 @@
 ## 🖼️ App Gallery
 
 <div align="center">
-  <table>
-    <tr>
-      <td align="center" width="50%"><strong>Home</strong><br /><br /><a href="docs/assets/previews/home.jpg"><img src="docs/assets/previews/home.jpg" width="240" alt="Home" /></a></td>
-      <td align="center" width="50%"><strong>Editor</strong><br /><br /><a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" width="240" alt="Editor" /></a></td>
-    </tr>
-    <tr>
-      <td align="center" width="50%"><strong>Export</strong><br /><br /><a href="docs/assets/previews/export.jpg"><img src="docs/assets/previews/export.jpg" width="240" alt="Export" /></a></td>
-      <td align="center" width="50%"><strong>Settings</strong><br /><br /><a href="docs/assets/previews/settings.jpg"><img src="docs/assets/previews/settings.jpg" width="240" alt="Settings" /></a></td>
-    </tr>
-  </table>
+  <a href="docs/assets/previews/home.jpg"><img src="docs/assets/previews/home.jpg" alt="Studio home" width="30%" /></a>
+  <a href="docs/assets/previews/edits.jpg"><img src="docs/assets/previews/edits.jpg" alt="Recent edits" width="30%" /></a>
+  <a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" alt="Light controls and histogram" width="30%" /></a>
+  <a href="docs/assets/previews/camera.jpg"><img src="docs/assets/previews/camera.jpg" alt="Studio camera" width="30%" /></a>
+  <a href="docs/assets/previews/background.jpg"><img src="docs/assets/previews/background.jpg" alt="Background removal" width="30%" /></a>
+  <a href="docs/assets/previews/watermark.jpg"><img src="docs/assets/previews/watermark.jpg" alt="Watermark position and size" width="30%" /></a>
+  <a href="docs/assets/previews/workspace.jpg"><img src="docs/assets/previews/workspace.jpg" alt="Basic and Studio workspace selection" width="30%" /></a>
+  <a href="docs/assets/previews/settings.jpg"><img src="docs/assets/previews/settings.jpg" alt="Frem settings" width="30%" /></a>
 </div>
 
 <a name="features"></a>
