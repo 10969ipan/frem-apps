@@ -18,12 +18,12 @@
   <p><a href="#app-gallery">App Gallery</a> &bull; <a href="#features">Features</a> &bull; <a href="#get-frem">Get Frem</a> &bull; <a href="CHANGELOG.md">Changelog</a> &bull; <a href="#feedback">Feedback</a></p>
 
   <p>
-    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
+    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.2.0-beta.1"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
     <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Downloads" /></a>
     <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
   </p>
 
-  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1"><img src="https://img.shields.io/badge/Download_APK-v1.1.0--beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.1.0-beta.1" /></a></p>
+  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.2.0-beta.1"><img src="https://img.shields.io/badge/Download_APK-v1.2.0--beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.2.0-beta.1" /></a></p>
 
 </div>
 
@@ -46,6 +46,10 @@
 
 ## ✨ Features
 
+**Basic** includes presets, light, color, cropping, retouching and background removal. **Studio** adds RGB curves, HSL, masking, a histogram and batch editing.
+
+Both workspaces are free. Switch in **Settings → Workspace mode** without losing your edits. You can save custom presets in either mode.
+
 <table>
   <tr>
     <td width="50%" valign="top"><h3>📷 Camera & gallery</h3><ul><li>Take a photo or pick one from your gallery</li><li>Adjust focus, ISO, and shutter speed</li><li>Capture RAW and JPEG on supported devices</li></ul></td>
@@ -61,7 +65,7 @@
 
 ## 📥 Get Frem
 
-Open [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1), download `frem-apps.apk` under **Assets**, and open the file on your Android device to install Frem.
+Open [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.2.0-beta.1), download `frem-apps.apk` under **Assets**, and open the file on your Android device to install Frem.
 
 <a name="feedback"></a>
 

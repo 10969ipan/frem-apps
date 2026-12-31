@@ -3,8 +3,8 @@
 | Atribut | Nilai |
 | --- | --- |
 | Status | Tahap 6 berlangsung. Uji regresi dan kamera emulator lulus. Uji perangkat fisik dan pengguna masih terbuka. |
-| Dasar | [Android v1.1.0-beta.1](../CHANGELOG.md) |
-| Kandidat berikutnya | v1.2.0-beta.1 · Workspace Update |
+| Dasar | [Android v1.1.0-beta.1](https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1) |
+| Rilis beta | v1.2.0-beta.1 · Workspace Update |
 | Terakhir diperbarui | 31 Desember 2026 |
 
 ## 1. Tujuan

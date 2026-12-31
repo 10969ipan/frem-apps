@@ -1,3 +1,27 @@
+# Frem v1.2.0-beta.1 · Workspace Update
+
+## 🌓 Dua ruang kerja, satu riwayat edit
+
+Pilih **Basic** untuk mengedit dengan cepat atau **Studio** untuk mengatur detail foto. Keduanya gratis. Beralih lewat **Pengaturan → Mode Ruang Kerja** tanpa memulai ulang aplikasi. Kurva dan mask yang dibuat di Studio tetap diterapkan saat kamu melanjutkan edit di Basic.
+
+## ✨ Yang baru
+
+- **Basic** menyediakan Preset, Cahaya, Warna, Crop, Poles dan Hapus Latar. Kedua mode punya kategori preset, rincian perubahan dan pilihan menyimpan preset sendiri.
+- **Studio** menyediakan kurva RGB, HSL, pengaturan tiga rentang warna, masking dan edit batch. Histogram transparan di sudut foto kini hanya menampilkan grafik.
+- **Kamera** menempatkan grid dan zoom di dekat pratinjau. Studio menampilkan ISO, kecepatan rana, EV, fokus dan white balance sesuai dukungan perangkat.
+- **Crop** menampilkan empat rasio sekaligus dalam kisi 2 × 2. Geser ke samping untuk melihat pilihan lain.
+- **Beranda** menampilkan contoh sebelum dan sesudah yang baru. Pratinjau dan ekspor kini memakai ambang saturasi yang sama untuk pengaturan tiga rentang warna.
+
+## 📥 Memperbarui Frem
+
+Unduh **frem-apps.apk** di bagian **Assets** dan pasang sebagai pembaruan. Instalasi lama menggunakan Studio secara default. Pada instalasi baru, pilih ruang kerja setelah memilih bahasa.
+
+Versi ini masih dalam pengujian. Jika menemukan masalah, [kirim laporan](https://github.com/10969ipan/frem-apps/issues/new) beserta model perangkat, versi Android dan langkah untuk mengulanginya.
+
+[Galeri aplikasi](https://github.com/10969ipan/frem-apps/blob/v1.2.0-beta.1/README.md#galeri-aplikasi) · [Perubahan lengkap](https://github.com/10969ipan/frem-apps/compare/v1.1.0-beta.1...v1.2.0-beta.1)
+
+---
+
 # Frem v1.1.0-beta.1
 
 Pembaruan Frem berfokus pada tiga hal yang terasa saat memotret dan mengedit di Android. Kamu bisa **menyimpan RAW sambil langsung mengedit JPEG**, memantau cahaya lewat **histogram di atas foto**, dan tetap mengedit saat perangkat mulai panas dengan bantuan **pratinjau adaptif**.
