@@ -35,7 +35,7 @@ P0 wajib lolos sebelum beta. P1 perlu diuji melalui prototipe. Pembagian alat be
 | --- | --- | --- | --- |
 | Beranda | Pilih foto, kamera, lanjutkan edit | Akses lengkap alat studio dan pekerjaan terakhir | P1 |
 | Kamera | Otomatis, fokus sentuh | Kontrol manual, RAW + JPEG, alat bantu fokus sesuai perangkat | P1 |
-| Editor | Preset, cahaya, warna, crop, hapus latar | Seluruh alat Basic, kurva RGB, HSL, masking, detail | P0 |
+| Editor | Preset lengkap, cahaya, warna, crop, poles, hapus latar | Seluruh alat Basic, kurva RGB, HSL, masking, detail | P0 |
 | Histogram editor | Tersembunyi secara default | Grafik transparan yang bisa disembunyikan | P0 |
 | Galeri | Pilih dan buka foto | Pilihan jamak dan edit batch | P1 |
 | Ekspor | Pilihan cepat termasuk resolusi asli | Kontrol format, kompresi, metadata, dan profil warna | P0 |
@@ -130,7 +130,7 @@ Seluruh 49 tes lulus dan analisis Flutter bersih. Tes mencakup migrasi, pembukaa
 
 ## Verifikasi tahap 4
 
-Basic menampilkan lima alat langsung, yaitu Preset, Cahaya, Warna, Crop, dan Hapus Latar. Panel Preset Basic memakai preset bawaan. Studio mempertahankan kategori dan penyimpanan preset kustom, kurva RGB, HSL, grading, dan toolbar lengkap. Pemilihan Basic menyembunyikan histogram secara default. Pengguna tetap dapat mengaktifkannya melalui menu editor.
+Basic menampilkan Preset, Cahaya, Warna, Crop, Poles, dan Hapus Latar. Kedua mode berbagi panel Preset lengkap dengan kategori, detail dan penyimpanan preset kustom. Crop menampilkan rasio dalam kisi 2 × 2 yang dapat digeser ke samping. Studio mempertahankan kurva RGB, HSL, grading, dan toolbar lengkap. Pemilihan Basic menyembunyikan histogram secara default. Pengguna tetap dapat mengaktifkannya melalui menu editor.
 
 Reset Cahaya dan Warna di Basic hanya mengatur ulang slider umum. Tes memastikan nilai kurva dan HSL tetap tersimpan. Saat berganti foto dari Hapus Latar di Basic, editor kembali ke Preset agar efek tidak diterapkan otomatis pada foto berikutnya.
 
@@ -138,7 +138,7 @@ Seluruh 50 tes lulus dan analisis Flutter bersih. Tes histogram mencakup geser, 
 
 ## Verifikasi tahap 5
 
-- Beranda Basic menampilkan kolase, cahaya otomatis, warna, dan hapus latar. Studio juga menyediakan poles wajah dan pengelola preset.
+- Beranda Basic menampilkan kolase, cahaya otomatis, warna, poles wajah, dan hapus latar. Studio juga menyediakan pengelola preset.
 - Kamera Basic memakai pengaturan otomatis. Fokus sentuh tersedia bila perangkat mendukung area fokus dan AF otomatis. Kamera Studio tetap memiliki kontrol manual.
 - Basic menonaktifkan pilihan jamak di Galeri dan Edit. Beralih ke Basic mengakhiri pilihan batch tanpa menghapus foto.
 - Ekspor Basic mempertahankan format, resolusi asli, EXIF dan transparansi PNG. Kompresi dan profil warna mengikuti preferensi. Studio menampilkan kontrol tambahan.

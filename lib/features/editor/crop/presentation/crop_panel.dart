@@ -67,10 +67,7 @@ class CropPanel extends ConsumerWidget {
               ),
               child: Text(
                 '$outW × $outH px',
-                style: FremTypography.mono(
-                  fontSize: 11,
-                  color: scheme.primary,
-                ),
+                style: FremTypography.mono(fontSize: 11, color: scheme.primary),
               ),
             ),
             const Spacer(),
@@ -115,9 +112,8 @@ class CropPanel extends ConsumerWidget {
               icon: Symbols.swap_vert_rounded,
               tooltip: 'Balik Vertikal',
               active: crop.flipVertical,
-              onTap: () => applyCrop(
-                crop.copyWith(flipVertical: !crop.flipVertical),
-              ),
+              onTap: () =>
+                  applyCrop(crop.copyWith(flipVertical: !crop.flipVertical)),
             ),
             const SizedBox(width: 6),
             InkWell(
@@ -126,8 +122,10 @@ class CropPanel extends ConsumerWidget {
                   ? () => applyCrop(const CropAdjustment())
                   : null,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(FremRadius.full),
@@ -136,10 +134,10 @@ class CropPanel extends ConsumerWidget {
                 child: Text(
                   l10n.trReset,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: crop.isModified
-                            ? scheme.onSurface
-                            : scheme.onSurfaceVariant.withValues(alpha: 0.45),
-                      ),
+                    color: crop.isModified
+                        ? scheme.onSurface
+                        : scheme.onSurfaceVariant.withValues(alpha: 0.45),
+                  ),
                 ),
               ),
             ),
@@ -154,90 +152,111 @@ class CropPanel extends ConsumerWidget {
         ),
         const SizedBox(height: FremSpacing.gutterXs),
 
-        // Platform & Standard Ratio Template Strip
+        // Two visible columns, with additional ratios available horizontally.
         SizedBox(
-          height: 68,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: CropTemplate.all.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final tpl = CropTemplate.all[index];
-              final selected = crop.aspectPresetId == tpl.id;
-              return GestureDetector(
-                onTap: () {
-                  if (tpl.id == 'free') {
-                    applyCrop(crop.copyWith(aspectPresetId: 'free'));
-                    return;
-                  }
-                  final target = tpl.id == 'original'
-                      ? rotAspect
-                      : (tpl.aspectRatio ?? rotAspect);
-                  applyCrop(
-                    CropTemplate.centeredForAspect(
-                      crop,
-                      presetId: tpl.id,
-                      imageAspect: rotAspect,
-                      targetAspect: target,
+          height:
+              152 +
+              4 *
+                  math.max(
+                    0.0,
+                    MediaQuery.textScalerOf(context).scale(11) - 11,
+                  ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return GridView.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisExtent: (constraints.maxWidth - 8) / 2,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                ),
+                scrollDirection: Axis.horizontal,
+                itemCount: CropTemplate.all.length,
+                itemBuilder: (context, index) {
+                  final tpl = CropTemplate.all[index];
+                  final selected = crop.aspectPresetId == tpl.id;
+                  return GestureDetector(
+                    onTap: () {
+                      if (tpl.id == 'free') {
+                        applyCrop(crop.copyWith(aspectPresetId: 'free'));
+                        return;
+                      }
+                      final target = tpl.id == 'original'
+                          ? rotAspect
+                          : (tpl.aspectRatio ?? rotAspect);
+                      applyCrop(
+                        CropTemplate.centeredForAspect(
+                          crop,
+                          presetId: tpl.id,
+                          imageAspect: rotAspect,
+                          targetAspect: target,
+                        ),
+                      );
+                    },
+                    child: AnimatedContainer(
+                      duration: FremMotion.stateChange,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? scheme.primaryContainer
+                            : scheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(FremRadius.base),
+                        border: Border.all(
+                          color: selected
+                              ? scheme.primary
+                              : scheme.outlineVariant,
+                          width: selected ? 1.5 : 1.0,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            height: 16,
+                            child: Center(
+                              child: _AspectMiniIcon(
+                                ratio: tpl.aspectRatio,
+                                isFree: tpl.id == 'free',
+                                color: selected
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            tpl.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  fontSize: 11,
+                                  color: selected
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.onSurface,
+                                ),
+                          ),
+                          Text(
+                            tpl.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: FremTypography.mono(
+                              fontSize: 9,
+                              color: selected
+                                  ? scheme.onPrimaryContainer.withValues(
+                                      alpha: 0.78,
+                                    )
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 },
-                child: AnimatedContainer(
-                  duration: FremMotion.stateChange,
-                  width: 88,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? scheme.primaryContainer
-                        : scheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(FremRadius.base),
-                    border: Border.all(
-                      color: selected
-                          ? scheme.primary
-                          : scheme.outlineVariant,
-                      width: selected ? 1.5 : 1.0,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _AspectMiniIcon(
-                        ratio: tpl.aspectRatio,
-                        isFree: tpl.id == 'free',
-                        color: selected
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        tpl.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              fontSize: 11,
-                              color: selected
-                                  ? scheme.onPrimaryContainer
-                                  : scheme.onSurface,
-                            ),
-                      ),
-                      Text(
-                        tpl.subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: FremTypography.mono(
-                          fontSize: 9,
-                          color: selected
-                              ? scheme.onPrimaryContainer
-                                  .withValues(alpha: 0.78)
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               );
             },
           ),
@@ -281,8 +300,7 @@ class _CropQuickBtn extends StatelessWidget {
           child: Icon(
             icon,
             size: 16,
-            color:
-                active ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+            color: active ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
           ),
         ),
       ),

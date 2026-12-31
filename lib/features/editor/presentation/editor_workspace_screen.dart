@@ -125,6 +125,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     EditorToolTab.light,
     EditorToolTab.color,
     EditorToolTab.crop,
+    EditorToolTab.retouch,
   };
   bool get _basic => ref.read(workspaceProvider) == WorkspaceMode.basic;
   bool _showHistogram = true;
@@ -1667,6 +1668,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       (EditorToolTab.light, Symbols.wb_sunny_rounded, l10n.tabLight),
       (EditorToolTab.color, Symbols.palette_rounded, l10n.tabColor),
       (EditorToolTab.crop, Symbols.crop_rounded, l10n.trTabCrop),
+      (EditorToolTab.retouch, Symbols.face_retouching_natural_rounded, l10n.trTabRetouch),
       (EditorToolTab.masking, Symbols.content_cut_rounded, l10n.trToolBgRemoval),
     ];
     return Row(
@@ -1781,7 +1783,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           onHorizonDragChanged: (dragging) =>
               setState(() => _draggingHorizon = dragging),
         ),
-      EditorToolTab.presets => PresetsPanel(photo: photo, basic: _basic),
+      EditorToolTab.presets => PresetsPanel(photo: photo),
     };
   }
 }

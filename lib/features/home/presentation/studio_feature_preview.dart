@@ -253,13 +253,14 @@ class StudioFeatureSampleCard extends StatelessWidget {
       case StudioFeatureSampleKind.presets:
         return _samplePhoto(
           'assets/samples/sample_preset.jpg',
+          alignment: const Alignment(0, -0.35),
           filter: isAfter ? _cinematicPresetFilter : _rawNeutralMutedFilter,
         );
 
       case StudioFeatureSampleKind.backgroundRemoval:
         if (!isAfter) {
           return _samplePhoto(
-            'assets/samples/sample_retouch.jpg',
+            'assets/samples/sample_preset.jpg',
             alignment: const Alignment(0, -0.35),
           );
         }
@@ -268,9 +269,9 @@ class StudioFeatureSampleCard extends StatelessWidget {
           children: [
             const CustomPaint(painter: _CheckerboardSamplePainter()),
             ClipPath(
-              clipper: const _PortraitCutoutPreviewClipper(),
+              clipper: const _CatCutoutPreviewClipper(),
               child: _samplePhoto(
-                'assets/samples/sample_retouch.jpg',
+                'assets/samples/sample_preset.jpg',
                 alignment: const Alignment(0, -0.35),
               ),
             ),
@@ -368,34 +369,37 @@ class _CheckerboardSamplePainter extends CustomPainter {
   bool shouldRepaint(covariant _CheckerboardSamplePainter oldDelegate) => false;
 }
 
-class _PortraitCutoutPreviewClipper extends CustomClipper<Path> {
-  const _PortraitCutoutPreviewClipper();
+class _CatCutoutPreviewClipper extends CustomClipper<Path> {
+  const _CatCutoutPreviewClipper();
 
   @override
   Path getClip(Size size) {
-    final w = size.width;
-    final h = size.height;
-    final p = Path();
-    // Stylized head & shoulders silhouette around portrait sample center
-    p.addOval(
-      Rect.fromCenter(
-        center: Offset(w * 0.56, h * 0.40),
-        width: w * 0.42,
-        height: h * 0.54,
-      ),
+    // Map the sunglasses cat outline through the same cover fit as the photo.
+    final scale = (size.width / 736).clamp(size.height / 1104, double.infinity);
+    final offset = const Alignment(0, -0.35).alongOffset(
+      Offset(size.width - 736 * scale, size.height - 1104 * scale),
     );
-    p.addOval(
-      Rect.fromCenter(
-        center: Offset(w * 0.56, h * 1.02),
-        width: w * 0.92,
-        height: h * 0.78,
-      ),
-    );
-    return p;
+    final outline = Path()
+      ..moveTo(88, 1104)
+      ..lineTo(165, 692)
+      ..quadraticBezierTo(72, 604, 146, 476)
+      ..lineTo(76, 361)
+      ..quadraticBezierTo(76, 340, 119, 335)
+      ..quadraticBezierTo(81, 75, 136, 91)
+      ..lineTo(279, 217)
+      ..lineTo(476, 219)
+      ..quadraticBezierTo(594, 39, 627, 87)
+      ..quadraticBezierTo(669, 172, 611, 336)
+      ..lineTo(669, 470)
+      ..lineTo(736, 804)
+      ..lineTo(736, 1104)
+      ..close();
+    return outline.transform(Matrix4.diagonal3Values(scale, scale, 1).storage)
+        .shift(offset);
   }
 
   @override
-  bool shouldReclip(covariant _PortraitCutoutPreviewClipper oldClipper) => false;
+  bool shouldReclip(covariant _CatCutoutPreviewClipper oldClipper) => false;
 }
 
 class _MicroTag extends StatelessWidget {

@@ -16,10 +16,9 @@ import '../../../../core/widgets/preset_details_sheet.dart';
 
 /// 3D LUT Presets panel (`workspace_editor_utama`).
 class PresetsPanel extends ConsumerStatefulWidget {
-  const PresetsPanel({required this.photo, this.basic = false, super.key});
+  const PresetsPanel({required this.photo, super.key});
 
   final PhotoAsset photo;
-  final bool basic;
 
   @override
   ConsumerState<PresetsPanel> createState() => _PresetsPanelState();
@@ -38,7 +37,6 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
     final allPresets = ref.watch(photoLibraryProvider).allPresets;
 
     final filtered = allPresets.where((p) {
-      if (widget.basic) return p.customConfig == null;
       if (_category == PresetCategory.all) return true;
       return p.category == _category;
     }).toList();
@@ -63,70 +61,67 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!widget.basic) ...[
-          // Row 1: Clean dedicated header (Presets title on left, + Save Preset on right)
-          Row(
-            children: [
-              Text(
-                l10n.tabPreset,
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              const Spacer(),
-              InkWell(
-                borderRadius: BorderRadius.circular(FremRadius.full),
-                onTap: () => _promptSavePreset(context, config, ctrl),
-                child: Container(
-                  height: 30,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 11),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(FremRadius.full),
-                    border: Border.all(color: scheme.outlineVariant),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Symbols.add_rounded,
-                        size: 14,
-                        color: scheme.primary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        l10n.savePreset,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.labelSmall?.copyWith(fontSize: 11),
-                      ),
-                    ],
-                  ),
+        // Row 1: Clean dedicated header (Presets title on left, + Save Preset on right)
+        Row(
+          children: [
+            Text(
+              l10n.tabPreset,
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const Spacer(),
+            InkWell(
+              borderRadius: BorderRadius.circular(FremRadius.full),
+              onTap: () => _promptSavePreset(context, config, ctrl),
+              child: Container(
+                height: 30,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 11),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(FremRadius.full),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Symbols.add_rounded,
+                      size: 14,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      l10n.savePreset,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelSmall?.copyWith(fontSize: 11),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-
-          // Row 2: Full-width symmetrical Category Filter pills
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 32,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.only(right: 8),
-              itemCount: categories.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 7),
-              itemBuilder: (context, idx) {
-                final item = categories[idx];
-                return _CategoryPill(
-                  label: item.label,
-                  selected: _category == item.cat,
-                  onTap: () => setState(() => _category = item.cat),
-                );
-              },
             ),
+          ],
+        ),
+        // Row 2: Full-width symmetrical Category Filter pills
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 32,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(right: 8),
+            itemCount: categories.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 7),
+            itemBuilder: (context, idx) {
+              final item = categories[idx];
+              return _CategoryPill(
+                label: item.label,
+                selected: _category == item.cat,
+                onTap: () => setState(() => _category = item.cat),
+              );
+            },
           ),
-          const SizedBox(height: 10),
-        ],
+        ),
+        const SizedBox(height: 10),
         SizedBox(
           height: 92,
           child: filtered.isEmpty
@@ -279,60 +274,58 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
         ),
         const SizedBox(height: FremSpacing.gutterXs),
 
-        if (!widget.basic) ...[
-          // Live summary of what the selected preset changes + tap for full breakdown
-          InkWell(
-            borderRadius: BorderRadius.circular(FremRadius.base),
-            onTap: () {
-              if (activePreset != null) {
-                showStudioPresetDetails(context, activePreset);
-              } else {
-                showPresetDetailsSheet(
-                  context: context,
-                  title: 'Detail Perubahan Aktif',
-                  changes: activeChanges,
-                );
-              }
-            },
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(FremRadius.base),
-                border: Border.all(color: scheme.outlineVariant),
-              ),
-              child: Row(
-                children: [
-                  Icon(Symbols.info_rounded, size: 13, color: scheme.primary),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      PresetChangeSummary.compactSummary(
-                        activeChanges,
-                        maxItems: 3,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(fontSize: 10.5),
+        // Live summary of what the selected preset changes + tap for full breakdown
+        InkWell(
+          borderRadius: BorderRadius.circular(FremRadius.base),
+          onTap: () {
+            if (activePreset != null) {
+              showStudioPresetDetails(context, activePreset);
+            } else {
+              showPresetDetailsSheet(
+                context: context,
+                title: 'Detail Perubahan Aktif',
+                changes: activeChanges,
+              );
+            }
+          },
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(FremRadius.base),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                Icon(Symbols.info_rounded, size: 13, color: scheme.primary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    PresetChangeSummary.compactSummary(
+                      activeChanges,
+                      maxItems: 3,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(fontSize: 10.5),
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    l10n.trDetail,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: 10.5,
-                      color: scheme.primary,
-                    ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  l10n.trDetail,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 10.5,
+                    color: scheme.primary,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-        ],
+        ),
+        const SizedBox(height: 4),
         FremSlider(
           compact: true,
           label: l10n.filterIntensity,

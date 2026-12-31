@@ -105,6 +105,7 @@ void main() {
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     expect(find.text('Quick tools'), findsOneWidget);
+    expect(find.text('Face Retouch'), findsOneWidget);
     expect(find.text('Manage Presets'), findsNothing);
     expect(find.text('Collage'), findsOneWidget);
     expect(find.text('Before'), findsWidgets);
@@ -210,6 +211,18 @@ void main() {
     expect(container.read(editHistoryProvider), same(before));
     expect(find.byIcon(Symbols.details_rounded), findsNothing);
     expect(find.text('Hapus Latar'), findsOneWidget);
+    expect(find.text('Film'), findsOneWidget);
+    await tester.tap(find.text('Poles'));
+    await tester.pump();
+    expect(find.text('Poles Wajah'), findsOneWidget);
+    await tester.tap(find.text('Crop'));
+    await tester.pump();
+    final first = tester.getCenter(find.text('Bebas'));
+    final second = tester.getCenter(find.text('Asli'));
+    final third = tester.getCenter(find.text('IG Feed'));
+    expect(second.dy, greaterThan(first.dy));
+    expect(third.dx, greaterThan(first.dx));
+    expect(third.dy, first.dy);
     await tester.tap(find.text('Cahaya'));
     await tester.pump();
     expect(find.text('Kurva RGB'), findsNothing);

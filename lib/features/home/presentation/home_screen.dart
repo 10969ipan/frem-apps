@@ -113,22 +113,20 @@ class HomeScreen extends ConsumerWidget {
         icon: Symbols.palette_rounded,
         onTap: () => _openToolOnPhoto(context, ref, tab: 'color'),
       ),
-      if (!basic) ...[
-        (
-          kind: StudioFeatureSampleKind.retouch,
-          title: l10n.trToolRetouch,
-          subtitle: l10n.trToolRetouchSub,
-          icon: Symbols.face_retouching_natural_rounded,
-          onTap: () => _openToolOnPhoto(context, ref, tab: 'retouch'),
-        ),
-        (
-          kind: StudioFeatureSampleKind.presets,
-          title: l10n.trToolPresets,
-          subtitle: '${library.allPresets.length} ${l10n.trToolPresetsSub}',
-          icon: Symbols.style_rounded,
-          onTap: () => context.push('/tools/presets'),
-        ),
-      ],
+      (
+        kind: StudioFeatureSampleKind.retouch,
+        title: l10n.trToolRetouch,
+        subtitle: l10n.trToolRetouchSub,
+        icon: Symbols.face_retouching_natural_rounded,
+        onTap: () => _openToolOnPhoto(context, ref, tab: 'retouch'),
+      ),
+      if (!basic) (
+        kind: StudioFeatureSampleKind.presets,
+        title: l10n.trToolPresets,
+        subtitle: '${library.allPresets.length} ${l10n.trToolPresetsSub}',
+        icon: Symbols.style_rounded,
+        onTap: () => context.push('/tools/presets'),
+      ),
       (
         kind: StudioFeatureSampleKind.backgroundRemoval,
         title: l10n.trToolBgRemoval,

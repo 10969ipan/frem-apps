@@ -272,11 +272,11 @@ extension FremL10nExt on AppLocalizations {
   String get trResetSettingsTitle => _t(id: 'Reset Pengaturan ke Default', en: 'Reset Settings to Default', ja: '設定を初期化', zh: '恢复默认设置', ko: '설정 초기화');
   String get trVersion10 => _t(id: 'Versi 1.1.0-beta.1', en: 'Version 1.1.0-beta.1', ja: 'バージョン 1.1.0-beta.1', zh: '版本 1.1.0-beta.1', ko: '버전 1.1.0-beta.1');
   String get trAboutDescription => _t(
-        id: 'Frem adalah studio edit foto minimalis untuk Android dan iOS yang dirancang ringan untuk segala jenis smartphone. Dilengkapi penyesuaian cahaya, kurva warna RGB, HSL, crop berbagai ukuran, hapus & ganti latar belakang, kolase foto, serta preset kustom non-destruktif.',
-        en: 'Frem is a minimalist mobile photo studio for Android and iOS built to run smoothly on any smartphone. It features light & RGB curve grading, HSL, multi-ratio crop, background removal & color replacement, photo collage, and non-destructive custom presets (with Adobe Lightroom .xmp support).',
-        ja: 'Fremは、あらゆるスマートフォンで軽快に動作するよう設計されたAndroid・iOS向けのミニマル写真編集スタジオです。光・RGBカーブ・HSL補正、多彩な比率の切り抜き、背景削除・背景色変更、コラージュ、非破壊カスタムプリセット（Lightroom .xmp対応）を搭載しています。',
-        zh: 'Frem 是一款专为 Android 与 iOS 打造的极简轻量级手机修图工作室，适配各类机型。支持光影与 RGB 曲线调色、HSL 分色、多比例裁剪、智能抠图与换背景色、照片拼图以及无损自定义预设（支持 Adobe Lightroom .xmp）。',
-        ko: 'Frem은 모든 스마트폰에서 가볍게 실행되도록 설계된 Android 및 iOS용 미니멀 사진 편집 스튜디오입니다. 조명 및 RGB 커브 보정, HSL, 다양한 비율 자르기, 배경 제거 및 배경색 변경, 콜라주, 비파괴 사용자 프리셋(Adobe Lightroom .xmp 지원)을 제공합니다.',
+        id: 'Frem adalah studio foto untuk menyunting dan membagikan momen favoritmu. Atur cahaya dan warna, poles wajah, ganti latar, atau susun kolase. Simpan gaya editmu sebagai preset untuk foto berikutnya tanpa mengubah foto asli.',
+        en: 'Frem is a photo studio for editing and sharing your favorite moments. Adjust light and color, retouch portraits, change backgrounds, or make collages. Save your edits as presets for future photos while keeping the originals intact.',
+        ja: 'Fremは、お気に入りの瞬間を編集して共有できるフォトスタジオです。光や色の調整、ポートレートの補正、背景の変更、コラージュ作成ができます。元の写真を残したまま、編集内容をプリセットとして保存できます。',
+        zh: 'Frem 是一款用于编辑和分享精彩瞬间的照片工作室。你可以调整光线和色彩、美化人像、更换背景或制作拼贴画。将编辑效果保存为预设，方便下次使用，同时保留原始照片。',
+        ko: 'Frem은 소중한 순간을 편집하고 공유하는 사진 스튜디오입니다. 빛과 색을 조절하고 인물을 보정하거나 배경을 바꾸고 콜라주를 만들어 보세요. 원본을 유지하면서 편집 설정을 프리셋으로 저장할 수 있습니다.',
       );
 
   // Share sheet
