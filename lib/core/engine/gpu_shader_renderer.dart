@@ -119,6 +119,17 @@ class FremGpuPhotoView extends StatefulWidget {
     return Offset(x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
   }
 
+  static double previewAspect(ui.Image image, CropAdjustment crop, bool applyCrop) {
+
+    final oddTurn = (crop.quarterTurns % 2) == 1;
+    final rotW = oddTurn ? image.height.toDouble() : image.width.toDouble();
+    final rotH = oddTurn ? image.width.toDouble() : image.height.toDouble();
+    final dispW = applyCrop ? rotW * crop.widthFraction : rotW;
+    final dispH = applyCrop ? rotH * crop.heightFraction : rotH;
+    return (dispW / math.max(1.0, dispH)).clamp(0.15, 6.0);
+
+  }
+
   /// Computes the output pixel dimensions after rotation & crop.
   static (int width, int height) croppedDimensions(
     int origW,
@@ -141,11 +152,15 @@ class FremGpuPhotoView extends StatefulWidget {
     required EditConfig config,
     ui.Image? subjectMaskImage,
     int maxEdge = 384,
+    bool histogramSample = false,
+    bool applyCrop = true,
   }) async {
     final program = FremShaderCache.cached ?? await FremShaderCache.load();
     if (program == null) return null;
 
-    final (cw, ch) = croppedDimensions(image.width, image.height, config.crop);
+    final (cw, ch) = applyCrop
+        ? croppedDimensions(image.width, image.height, config.crop)
+        : config.crop.quarterTurns.isOdd ? (image.height, image.width) : (image.width, image.height);
     final longest = math.max(1, math.max(cw, ch));
     final scale = (maxEdge / longest).clamp(0.05, 1.0);
     final outW = math.max(32, (cw * scale).round());
@@ -160,8 +175,8 @@ class FremGpuPhotoView extends StatefulWidget {
       shader: shader,
       image: image,
       subjectMaskImage: subjectMaskImage,
-      config: config.copyWith(showOriginal: false),
-      applyCrop: true,
+      config: histogramSample ? config : config.copyWith(showOriginal: false),
+      applyCrop: applyCrop,
       splitCompareX: 0.0,
     );
     ui.Picture? picture;
@@ -170,7 +185,7 @@ class FremGpuPhotoView extends StatefulWidget {
       painter.paint(canvas, Size(outW.toDouble(), outH.toDouble()));
       picture = recorder.endRecording();
       rendered = await picture.toImage(outW, outH);
-      final data = await rendered.toByteData(format: ui.ImageByteFormat.png);
+      final data = await rendered.toByteData(format: histogramSample ? ui.ImageByteFormat.rawStraightRgba : ui.ImageByteFormat.png);
       return data?.buffer.asUint8List();
     } finally {
       rendered?.dispose();
@@ -216,13 +231,7 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
       );
     }
 
-    final crop = widget.config.crop;
-    final oddTurn = (crop.quarterTurns % 2) == 1;
-    final rotW = oddTurn ? image.height.toDouble() : image.width.toDouble();
-    final rotH = oddTurn ? image.width.toDouble() : image.height.toDouble();
-    final dispW = widget.applyCrop ? rotW * crop.widthFraction : rotW;
-    final dispH = widget.applyCrop ? rotH * crop.heightFraction : rotH;
-    final aspect = (dispW / math.max(1.0, dispH)).clamp(0.15, 6.0);
+    final aspect = FremGpuPhotoView.previewAspect(image, widget.config.crop, widget.applyCrop);
 
     return Center(
       child: AspectRatio(

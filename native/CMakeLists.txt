@@ -11,6 +11,7 @@ endif()
 
 set(FREM_SOURCES
   src/engine/frem_engine.cpp
+  src/export/color_export.cpp
   src/histogram/histogram_simd.cpp
   src/raw/dng_parser.cpp
   src/optics/lens_optics.cpp
@@ -38,6 +39,7 @@ endif()
 if(MSVC)
   target_compile_options(frem_engine PRIVATE /W4)
 else()
+  set_source_files_properties(src/export/color_export.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
   target_compile_options(frem_engine PRIVATE
     -Wall -Wextra
     $<$<CONFIG:Release>:-O2 -fvisibility=hidden -ffunction-sections -fdata-sections>

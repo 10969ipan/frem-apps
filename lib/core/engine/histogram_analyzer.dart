@@ -13,8 +13,10 @@ import 'native_ffi_engine.dart';
 abstract final class HistogramAnalyzer {
   static HistogramData computeFromRgbaProxy(
     Uint8List rgbaBytes,
-    EditConfig config,
-  ) {
+    EditConfig config, {
+    int stride = 1,
+  }) {
+    assert(stride > 0);
     final rBins = List<int>.filled(256, 0);
     final gBins = List<int>.filled(256, 0);
     final bBins = List<int>.filled(256, 0);
@@ -36,7 +38,7 @@ abstract final class HistogramAnalyzer {
     final presetIdx = config.preset.resolvedShaderIndex;
     final presetInt = config.preset.intensity.clamp(0.0, 1.0);
 
-    for (var i = 0; i + 3 < rgbaBytes.length; i += 4) {
+    for (var i = 0; i + 3 < rgbaBytes.length; i += 4 * stride) {
       var r = rgbaBytes[i] / 255.0;
       var g = rgbaBytes[i + 1] / 255.0;
       var b = rgbaBytes[i + 2] / 255.0;

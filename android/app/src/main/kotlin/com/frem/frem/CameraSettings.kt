@@ -2,6 +2,9 @@ package com.frem.frem
 
 import android.hardware.camera2.CameraCharacteristics as C
 import android.hardware.camera2.CaptureRequest as R
+import android.hardware.camera2.params.RggbChannelVector
+import android.hardware.camera2.params.ColorSpaceTransform
+import android.os.Build
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -18,9 +21,24 @@ internal class CameraSettings(private val info: C) {
     private val manual = info[C.REQUEST_AVAILABLE_CAPABILITIES]
         ?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true &&
         isoRange != null && timeRange != null
+    val canLockExposure = info[C.CONTROL_AE_LOCK_AVAILABLE] == true
+    val canLockFocus = near > 0 && R.CONTROL_AF_MODE_OFF in af
+    var exposureLock = false
+    var focusLock = false
+    private var kelvin = 0
+    private var transform: ColorSpaceTransform? = null
+    var zoom = 1f
+        private set
+    private val zoomRange = if (Build.VERSION.SDK_INT >= 30) info[C.CONTROL_ZOOM_RATIO_RANGE] else null
+    val ratios = listOfNotNull(zoomRange?.lower?.takeIf { it < 1f }, 1f, 2f, 3f, 5f)
+        .filter { zoomRange?.contains(it) == true }
+    fun selectZoom(value: Float) { zoom = value }
     val modes = buildList {
         if (evRange != null && evRange.upper > evRange.lower && evStep > 0) add("EV")
         if (manual) { add("ISO"); add("S") }
+        if (info[C.REQUEST_AVAILABLE_CAPABILITIES]?.contains(
+            C.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_POST_PROCESSING) == true &&
+            info[C.CONTROL_AWB_AVAILABLE_MODES]?.contains(R.CONTROL_AWB_MODE_OFF) == true) add("WB")
         if (near > 0 && R.CONTROL_AF_MODE_OFF in af) add("MF")
     }
     private var manualExposure = false
@@ -30,17 +48,30 @@ internal class CameraSettings(private val info: C) {
     private var focus = 0f
     private var ev = 0
 
-    fun meter(sensitivity: Int?, exposure: Long?, distance: Float?) {
+    fun meter(sensitivity: Int?, exposure: Long?, distance: Float?, matrix: ColorSpaceTransform?) {
+        if (kelvin == 0 && matrix != null) transform = matrix
         if (!manualExposure) {
             iso = sensitivity ?: iso
             shutter = exposure ?: shutter
         }
-        if (!manualFocus) focus = distance ?: focus
+        if (!manualFocus && !focusLock) focus = distance ?: focus
+    }
+
+    fun toggleExposure() {
+        manualExposure = false
+        exposureLock = !exposureLock
+    }
+    fun toggleFocus() {
+        manualFocus = false
+        focusLock = !focusLock
     }
 
     fun reset() {
         manualExposure = false
         manualFocus = false
+        exposureLock = false
+        focusLock = false
+        kelvin = 0
         ev = 0
     }
 
@@ -49,6 +80,7 @@ internal class CameraSettings(private val info: C) {
         "S" -> timeRange!!.let {
             it.lower.toDouble() to it.clamp(500_000_000L).toDouble()
         }
+        "WB" -> 2500.0 to 9000.0
         "MF" -> 0.0 to near.toDouble()
         else -> evRange!!.let { it.lower.toDouble() to it.upper.toDouble() }
     }
@@ -59,6 +91,7 @@ internal class CameraSettings(private val info: C) {
         val value = when (mode) {
             "ISO" -> iso.toDouble()
             "S" -> shutter.toDouble()
+            "WB" -> if (kelvin == 0) 5400.0 else kelvin.toDouble()
             "MF" -> focus.toDouble()
             else -> ev.toDouble()
         }.coerceIn(lo, hi)
@@ -70,9 +103,11 @@ internal class CameraSettings(private val info: C) {
         val (lo, hi) = limits(mode)
         val t = position / 1000.0
         val v = if (lo > 0) lo * exp(t * ln(hi / lo)) else lo + t * (hi - lo)
+        if (mode in listOf("EV","ISO","S")) exposureLock = false
         when (mode) {
+            "WB" -> kelvin = (v / 50).roundToInt() * 50
             "EV" -> { manualExposure = false; ev = v.roundToInt() }
-            "MF" -> { manualFocus = true; focus = v.toFloat() }
+            "MF" -> { focusLock = false; manualFocus = true; focus = v.toFloat() }
             "ISO" -> { manualExposure = true; iso = v.roundToInt() }
             "S" -> { manualExposure = true; shutter = v.roundToLong() }
         }
@@ -83,19 +118,30 @@ internal class CameraSettings(private val info: C) {
             "ISO $iso  1/${(1e9 / shutter).roundToInt()} s"
         } else "AE  %+.1f EV".format(ev * evStep)
         val distance = if (manualFocus) "MF %.2f D".format(focus) else if (near > 0) "AF" else ""
-        return "$exposure    $distance"
+        val wb = if (kelvin > 0) "  ${kelvin}K" else ""
+        return "$exposure  $distance$wb"
     }
 
     fun applyTo(builder: R.Builder) = with(builder) {
+        if (Build.VERSION.SDK_INT >= 30 && zoomRange != null) set(R.CONTROL_ZOOM_RATIO, zoom)
+        if (kelvin != 0) {
+            // Approximate gains around daylight. Actual spectral response varies by sensor.
+            val t = kelvin / 5400f
+            set(R.CONTROL_AWB_MODE, R.CONTROL_AWB_MODE_OFF)
+            set(R.COLOR_CORRECTION_MODE, R.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX)
+            set(R.COLOR_CORRECTION_GAINS, RggbChannelVector((2f*t).coerceIn(1f,4f),1f,1f,(1.7f/t).coerceIn(1f,4f)))
+            transform?.let { set(R.COLOR_CORRECTION_TRANSFORM,it) }
+        }
         if (manualExposure) {
             set(R.CONTROL_AE_MODE, R.CONTROL_AE_MODE_OFF)
             set(R.SENSOR_SENSITIVITY, isoRange!!.clamp(iso))
             set(R.SENSOR_EXPOSURE_TIME, timeRange!!.clamp(shutter))
         } else {
             set(R.CONTROL_AE_MODE, R.CONTROL_AE_MODE_ON)
+            if (canLockExposure) set(R.CONTROL_AE_LOCK,exposureLock)
             if ("EV" in modes) set(R.CONTROL_AE_EXPOSURE_COMPENSATION, ev)
         }
-        if (manualFocus) {
+        if (manualFocus || focusLock) {
             set(R.CONTROL_AF_MODE, R.CONTROL_AF_MODE_OFF)
             set(R.LENS_FOCUS_DISTANCE, focus)
         } else if (R.CONTROL_AF_MODE_CONTINUOUS_PICTURE in af) {

@@ -109,6 +109,15 @@ void main() {
       final small = await loader.load(asset);
       addTearDown(small.dispose);
       expect(small.previewImage.height, 720);
+      loader.setPreviewLimit(540);
+      final light = await loader.load(asset);
+      addTearDown(light.dispose);
+      expect(light.previewImage.height, 540);
+      loader.setPreviewLimit(1080);
+      final restored = await loader.load(asset);
+      addTearDown(restored.dispose);
+      expect(restored.previewImage.height, 1080);
+      expect(await light.previewImage.toByteData(), isNotNull);
       expect(small.maskHeight, 384);
       expect(small.maskProxyRgba.length, 384 * 192 * 4);
     },

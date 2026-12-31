@@ -69,6 +69,15 @@ class MainActivity : FlutterActivity() {
                 try {
                     when (call.method) {
                         "exif" -> result.success(readPhotoExif(call.argument<String>("path")!!))
+                        "performance" -> {
+                            val power = getSystemService(android.os.PowerManager::class.java)
+                            val ram = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
+                            result.success(mapOf(
+                                "lowMemory" to ram.lowMemory,
+                                "powerSave" to power.isPowerSaveMode,
+                                "thermal" to if (Build.VERSION.SDK_INT >= 29) power.currentThermalStatus else 0
+                            ))
+                        }
                         "capabilities" -> result.success(mapOf(
                             "lowRam" to lowRam, "mediaStore" to (Build.VERSION.SDK_INT >= 29)
                         ))

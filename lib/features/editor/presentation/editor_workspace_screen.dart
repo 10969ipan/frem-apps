@@ -21,6 +21,7 @@ import '../../../core/l10n/frem_l10n_ext.dart';
 import '../../../core/models/edit_config.dart';
 import '../../../core/models/photo_asset.dart';
 import '../../../core/models/preset_change_summary.dart';
+import '../../../core/services/adaptive_performance.dart';
 import '../../../core/services/app_preferences_provider.dart';
 import '../../../core/services/device_gallery_provider.dart';
 import '../../../core/services/edited_thumb_cache.dart';
@@ -919,6 +920,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final budget = ref.watch(adaptivePerformanceProvider).budget;
     final history = ref.watch(editHistoryProvider);
     final historyCtrl = ref.read(editHistoryProvider.notifier);
     final library = ref.watch(photoLibraryProvider);
@@ -948,6 +950,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       _cachedHistogram = HistogramAnalyzer.computeFromRgbaProxy(
         _proxy!.histogramRgba,
         history.current,
+        stride: budget.stride,
       );
       _lastHistConfig = history.current;
     }
@@ -1205,7 +1208,22 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                               child: photoView,
                             ),
                           );
-                          return photoView;
+                          return Stack(fit: StackFit.expand, children: [
+                            photoView,
+                            if (_showHistogram && photo != null)
+                              LiveHistogramOverlay(
+                                edge: budget.histogramEdge,
+                                delayMs: budget.delayMs,
+                                image: _proxy!.previewImage,
+                                mask: _subjectMaskImage,
+                                config: history.current,
+                                applyCrop: _activeTab != EditorToolTab.crop,
+                                zoom: _zoomController,
+                                histogram: _cachedHistogram,
+                                iso: photo.iso,
+                                aperture: photo.aperture,
+                              ),
+                          ]);
                         }
 
                         return _SwipePlaceholderPhoto(
@@ -1257,22 +1275,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                         ),
                       ),
 
-                    if (_showHistogram && photo != null)
-                      Positioned(
-                        top: 8,
-                        left: 8,
-                        child: LiveHistogramOverlay(
-                          histogram: _cachedHistogram,
-                          iso: photo.iso,
-                          aperture: photo.aperture,
-                        ),
-                      ),
-
-                    // Top-right: Zoom indicator pill when zoomed in (> 1.03x)
                     if (isZoomed)
                       Positioned(
                         top: 8,
-                        right: 8,
+                        left: 8,
                         child: GestureDetector(
                           onTap: _resetZoom,
                           child: Container(
@@ -1758,7 +1764,7 @@ class _SplitBeforeAfterOverlay extends StatelessWidget {
                       ),
                     ),
                   ),
-                  // Bottom corner micro labels (clear of top-left Live Histogram!)
+                  // Bottom corner micro labels (clear of top-right Live Histogram!)
                   Positioned(
                     bottom: 10,
                     left: 10,

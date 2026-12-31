@@ -52,7 +52,15 @@ class PhotoProxyLoader {
   final Map<String, DecodedPhotoProxy> _lru = {};
   Future<void> _pending = Future.value();
   int _epoch = 0;
-  bool _compact = false;
+  int _limit = 1080;
+  int get previewEdge => math.min(maxPreviewEdgePx, _limit);
+
+  void setPreviewLimit(int limit) {
+    assert(limit > 0);
+    final previous = previewEdge;
+    _limit = limit;
+    if (previous != previewEdge) clear();
+  }
 
   /// Serializing decodes bounds peak memory when swiping rapidly.
   /// Each caller owns one handle and must dispose it.
@@ -75,9 +83,7 @@ class PhotoProxyLoader {
     ui.Image? preview;
     try {
       descriptor = await ui.ImageDescriptor.encoded(buffer);
-      final edge = _compact
-          ? math.min(720, maxPreviewEdgePx)
-          : maxPreviewEdgePx;
+      final edge = previewEdge;
       final scale = math.min(
         1.0,
         edge / math.max(descriptor.width, descriptor.height),
@@ -155,7 +161,7 @@ class PhotoProxyLoader {
   }
 
   void reduceMemory() {
-    _compact = true;
+    _limit = math.min(_limit, 720);
     clear();
   }
 

@@ -36,6 +36,12 @@ typedef struct FremDngInfo {
 // Phase 2 Native C++17 FFI API
 FREM_API int32_t frem_engine_version(void);
 
+// In-place RGB8/RGBA8. Parameters: RGB gains, shadows, highlights, contrast,
+// saturation, vibrance, 3 x 4 curve biases, 256 master curve samples, Filmic mix.
+FREM_API int32_t frem_export_color_v1(
+  uint8_t* pixels, int32_t count, int32_t channels, const double* params
+);
+
 FREM_API int32_t frem_compute_histogram_rgba(
   const uint8_t* rgba,
   int32_t pixel_count,

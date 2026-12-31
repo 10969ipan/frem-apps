@@ -1,4 +1,4 @@
-﻿package com.frem.frem
+package com.frem.frem
 
 import android.Manifest
 import android.app.Activity
@@ -9,6 +9,7 @@ import android.graphics.ImageFormat
 import android.hardware.camera2.*
 import android.hardware.camera2.CameraCharacteristics as C
 import android.media.ImageReader
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -32,6 +33,12 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var controls: LinearLayout
     private lateinit var slider: SeekBar
     private lateinit var settings: CameraSettings
+    private lateinit var tools: LinearLayout
+    private lateinit var guides: CameraGuides
+    private var rawEnabled = false
+    private var raw: RawShot? = null
+    private var rawDone = false
+    private var savedPhoto: File? = null
     private var mode = ""
     private var facing = C.LENS_FACING_BACK
     private var active = false
@@ -66,11 +73,16 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
             setBackgroundColor(Color.BLACK)
             fitsSystemWindows = true
         }
+        tools = row()
+        root.addView(HorizontalScrollView(this).apply { addView(tools) },
+            LinearLayout.LayoutParams(-1, -2))
         frame = FrameLayout(this)
         frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitPreview() }
         preview = SurfaceView(this)
         preview.holder.addCallback(this)
         frame.addView(preview)
+        guides = CameraGuides(this, preview)
+        frame.addView(guides)
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
         value = TextView(this).apply {
             gravity = Gravity.CENTER
@@ -95,7 +107,10 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         }
         root.addView(slider)
         controls = row()
-        root.addView(controls)
+        root.addView(HorizontalScrollView(this).apply {
+            isFillViewport = true
+            addView(controls)
+        }, LinearLayout.LayoutParams(-1,-2))
         shutter = button("\u25C9") { capture() }.apply {
             contentDescription = getString(R.string.camera_capture)
             textSize = 42f
@@ -103,6 +118,7 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         }
         lens = button("\u21C4") {
             if (!shooting && session != null) {
+                rawEnabled = false
                 facing = if (facing == C.LENS_FACING_BACK) C.LENS_FACING_FRONT else C.LENS_FACING_BACK
                 closeCamera()
                 openCamera()
@@ -136,6 +152,11 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
 
     private fun closeCamera() {
         generation++
+        guides.refresh(false)
+        raw?.close()
+        raw = null
+        savedPhoto?.delete()
+        savedPhoto = null
         main.removeCallbacks(timeout)
         opening = false
         shooting = false
@@ -154,6 +175,54 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         finish()
     }
 
+    private fun configureTools(rawAvailable: Boolean) {
+        tools.removeAllViews()
+        fun tool(title: String, selected: () -> Boolean, action: () -> Unit) {
+            val item = button(title) {
+                if (!shooting && session != null) {
+                    action()
+                    refreshTools()
+                }
+            }
+            item.tag = selected
+            item.setPadding(24,0,24,0)
+            tools.addView(item)
+        }
+        if (rawAvailable) tool("RAW+JPEG", { rawEnabled }) {
+            rawEnabled = !rawEnabled
+            closeCamera()
+            openCamera()
+        }
+        if (settings.canLockExposure) tool("AE-L", { settings.exposureLock }) {
+            settings.toggleExposure()
+            repeatPreview()
+        }
+        if (settings.canLockFocus) tool("AF-L", { settings.focusLock }) {
+            settings.toggleFocus()
+            repeatPreview()
+        }
+        for (ratio in settings.ratios) {
+            tool("%.1fx".format(ratio), { settings.zoom == ratio }) {
+                settings.selectZoom(ratio)
+                repeatPreview()
+            }
+        }
+        for (key in guides.options) tool(key, { key in guides.enabledGuides }) {
+            if (!guides.enabledGuides.add(key)) guides.enabledGuides.remove(key)
+            guides.refresh(true)
+        }
+        refreshTools()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun refreshTools() {
+        for (index in 0 until tools.childCount) {
+            val item = tools.getChildAt(index) as Button
+            item.isSelected = (item.tag as () -> Boolean).invoke()
+            item.setTextColor(if (item.isSelected) Color.rgb(121,174,255) else Color.WHITE)
+        }
+    }
+
     private fun configureControls() {
         mode = ""
         slider.visibility = View.GONE
@@ -164,7 +233,7 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
             slider.visibility = View.GONE
             mode = ""
             repeatPreview()
-        }, weight())
+        })
         for (key in settings.modes) {
             controls.addView(button(key) {
                 if (shooting) return@button
@@ -173,11 +242,12 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
                 slider.progress = settings.position(key)
                 slider.visibility = View.VISIBLE
                 showSettings()
-            }, weight())
+            })
         }
     }
 
     private fun showSettings() {
+        refreshTools()
         value.text = settings.label()
         for (index in 0 until controls.childCount) {
             val control = controls.getChildAt(index) as Button
@@ -197,6 +267,7 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         val height = (h * scale).toInt()
         if (preview.layoutParams.width != width || preview.layoutParams.height != height) {
             preview.layoutParams = FrameLayout.LayoutParams(width, height, Gravity.CENTER)
+            guides.layoutParams = FrameLayout.LayoutParams(width, height, Gravity.CENTER)
         }
     }
 
@@ -218,6 +289,11 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
             settings = CameraSettings(info)
             configureControls()
             val map = info[C.SCALER_STREAM_CONFIGURATION_MAP]!!
+            val rawSize = if (Build.VERSION.SDK_INT >= 29 &&
+                info[C.REQUEST_AVAILABLE_CAPABILITIES]?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_RAW) == true)
+                map.getOutputSizes(ImageFormat.RAW_SENSOR)?.maxByOrNull { it.width.toLong()*it.height }
+                else null
+            configureTools(rawSize != null)
             val jpeg = map.getOutputSizes(ImageFormat.JPEG).maxBy { it.width.toLong() * it.height }
             val sizes = map.getOutputSizes(SurfaceHolder::class.java).toList()
             val options = sizes.filter { it.width <= 1920 && it.height <= 1080 }.ifEmpty { sizes }
@@ -235,25 +311,36 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
                     if (generation == token && shooting) save(source, token)
                 }, main)
             }
+            if (rawEnabled && rawSize != null) {
+                val output = ImageReader.newInstance(rawSize.width,rawSize.height,ImageFormat.RAW_SENSOR,2)
+                raw = RawShot(contentResolver,info,rotation,output) { ok ->
+                    if (token == generation) {
+                        if (!ok) Toast.makeText(this, R.string.raw_failed, Toast.LENGTH_LONG).show()
+                        rawDone = true
+                        deliver()
+                    }
+                }
+            }
             manager.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
                     if (generation != token) { camera.close(); return }
                     device = camera
                     try {
-                        camera.createCaptureSession(listOf(preview.holder.surface, reader!!.surface),
+                        camera.createCaptureSession(listOfNotNull(preview.holder.surface, reader!!.surface, raw?.reader?.surface),
                             object : CameraCaptureSession.StateCallback() {
                                 override fun onConfigured(s: CameraCaptureSession) {
                                     if (generation != token) { s.close(); return }
                                     session = s
                                     main.removeCallbacks(timeout)
+                                    guides.refresh(true)
                                     shutter.isEnabled = true
                                     repeatPreview()
                                 }
                                 override fun onConfigureFailed(s: CameraCaptureSession) {
-                                    if (generation == token) fail()
+                                    if (generation == token) recoverSession()
                                 }
                             }, main)
-                    } catch (_: Exception) { fail() }
+                    } catch (_: Exception) { recoverSession() }
                 }
                 override fun onDisconnected(camera: CameraDevice) {
                     camera.close()
@@ -264,10 +351,18 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         } catch (_: Exception) { fail() }
     }
 
+    private fun recoverSession() {
+        if (!rawEnabled) { fail(); return }
+        rawEnabled = false
+        Toast.makeText(this, R.string.raw_failed, Toast.LENGTH_LONG).show()
+        closeCamera()
+        openCamera()
+    }
+
     private val metering = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(s: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
             if (s == session) settings.meter(result[CaptureResult.SENSOR_SENSITIVITY],
-                result[CaptureResult.SENSOR_EXPOSURE_TIME], result[CaptureResult.LENS_FOCUS_DISTANCE])
+                result[CaptureResult.SENSOR_EXPOSURE_TIME], result[CaptureResult.LENS_FOCUS_DISTANCE], result[CaptureResult.COLOR_CORRECTION_TRANSFORM])
         }
     }
 
@@ -286,22 +381,36 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         val camera = device ?: return
         val current = session ?: return
         if (shooting) return
+        rawDone = raw == null
         shooting = true
         shutter.isEnabled = false
-        value.text = "FREM   /   JPEG …"
+        value.text = if (rawDone) "FREM   /   JPEG ..." else "FREM   /   RAW+JPEG ..."
         main.postDelayed(timeout, 15000)
         try {
             val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
             request.addTarget(reader!!.surface)
+            raw?.let { request.addTarget(it.reader.surface) }
             settings.applyTo(request)
             request.set(CaptureRequest.JPEG_ORIENTATION, rotation)
             request.set(CaptureRequest.JPEG_QUALITY, 96.toByte())
             current.capture(request.build(), object : CameraCaptureSession.CaptureCallback() {
+                override fun onCaptureCompleted(s: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
+                    if (s == session) raw?.metadata(result)
+                }
                 override fun onCaptureFailed(s: CameraCaptureSession, r: CaptureRequest, failure: CaptureFailure) {
                     if (s == session) fail()
                 }
             }, main)
         } catch (_: Exception) { fail() }
+    }
+
+    private fun deliver() {
+        val photo = savedPhoto ?: return
+        if (!rawDone || isFinishing) return
+        savedPhoto = null
+        main.removeCallbacks(timeout)
+        setResult(RESULT_OK, Intent().putExtra("path", photo.absolutePath))
+        finish()
     }
 
     private fun save(source: ImageReader, token: Int) {
@@ -319,9 +428,8 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
                     file.delete()
                     if (!saved && token == generation) fail()
                 } else {
-                    main.removeCallbacks(timeout)
-                    setResult(RESULT_OK, Intent().putExtra("path", file.absolutePath))
-                    finish()
+                    savedPhoto = file
+                    deliver()
                 }
             }
         }

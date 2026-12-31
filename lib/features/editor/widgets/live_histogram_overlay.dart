@@ -1,175 +1,263 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../../../app/theme/frem_tokens.dart';
-import '../../../app/theme/frem_typography.dart';
 import '../../../core/engine/frem_engine_bridge.dart';
+import '../../../core/engine/gpu_shader_renderer.dart';
+import '../../../core/models/edit_config.dart';
 
-/// Floating Live RGB Histogram & EXIF telemetry HUD (`workspace_editor_utama`).
-class LiveHistogramOverlay extends StatelessWidget {
+class LiveHistogramOverlay extends StatefulWidget {
   const LiveHistogramOverlay({
+    this.edge = 192,
+    this.delayMs = 120,
+    required this.image,
+    required this.mask,
+    required this.config,
+    required this.applyCrop,
+    required this.zoom,
     required this.histogram,
     required this.iso,
     required this.aperture,
     super.key,
   });
-
+  final int edge, delayMs;
+  final ui.Image image;
+  final ui.Image? mask;
+  final EditConfig config;
+  final bool applyCrop;
+  final TransformationController zoom;
   final HistogramData histogram;
   final int iso;
   final String aperture;
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark
-        ? const Color(0xFF0C0E16).withValues(alpha: 0.84)
-        : const Color(0xFFFAFAFA).withValues(alpha: 0.88);
-    final borderColor = Theme.of(context).colorScheme.outlineVariant;
-    final textColor = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0A);
+  State<LiveHistogramOverlay> createState() => _LiveHistogramOverlayState();
+}
 
-    return Container(
-      width: 126,
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 7),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(FremRadius.md),
-        border: Border.all(color: borderColor, width: 1),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: 36,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _HistogramPainter(
-                histogram: histogram,
-                isDark: isDark,
-              ),
-            ),
+class _LiveHistogramOverlayState extends State<LiveHistogramOverlay> {
+  Timer? _timer;
+  HistogramData? _sample;
+  int _version = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(LiveHistogramOverlay old) {
+    super.didUpdateWidget(old);
+    if (old.edge != widget.edge ||
+        old.delayMs != widget.delayMs ||
+        old.config != widget.config ||
+        old.image != widget.image ||
+        old.mask != widget.mask ||
+        old.applyCrop != widget.applyCrop) {
+      _schedule();
+    }
+  }
+
+  void _schedule() {
+    _sample = null;
+    _timer?.cancel();
+    final version = ++_version;
+    // Use the CPU estimate during a drag, then sample the actual shader output.
+    _timer = Timer(Duration(milliseconds: widget.delayMs), () async {
+      if (!mounted) return;
+      final image = widget.image.clone();
+      final mask = widget.mask?.clone();
+      try {
+        final bytes = await FremGpuPhotoView.renderOffscreenThumbnail(
+          image: image,
+          subjectMaskImage: mask,
+          config: widget.config,
+          applyCrop: widget.applyCrop,
+          histogramSample: true,
+          maxEdge: widget.edge,
+        );
+        if (!mounted || version != _version || bytes == null) return;
+        final bins = List.generate(4, (_) => List<int>.filled(256, 0));
+        for (var i = 0; i < bytes.length; i += 4) {
+          if (bytes[i + 3] == 0) continue;
+          final r = bytes[i], g = bytes[i + 1], b = bytes[i + 2];
+          bins[0][r]++;
+          bins[1][g]++;
+          bins[2][b]++;
+          bins[3][(0.2126 * r + 0.7152 * g + 0.0722 * b).round()]++;
+        }
+        setState(
+          () => _sample = HistogramData(
+            red: bins[0],
+            green: bins[1],
+            blue: bins[2],
+            luma: bins[3],
           ),
-          const SizedBox(height: 5),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  'ISO $iso',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: FremTypography.mono(fontSize: 9.5, color: textColor),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                aperture,
-                maxLines: 1,
-                style: FremTypography.mono(fontSize: 9.5, color: textColor),
-              ),
-            ],
-          ),
-        ],
+        );
+      } catch (_) {
+        // Keep the proxy histogram when GPU readback is unavailable.
+      } finally {
+        mask?.dispose();
+        image.dispose();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = _sample ?? widget.histogram;
+    final aspect = FremGpuPhotoView.previewAspect(
+      widget.image,
+      widget.config.crop,
+      widget.applyCrop,
+    );
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (_, constraints) {
+          final size = constraints.biggest;
+          final fit = applyBoxFit(
+            BoxFit.contain,
+            Size(aspect, 1),
+            size,
+          ).destination;
+          final bounds = Offset.zero & size;
+          final photo = Alignment.center.inscribe(fit, bounds);
+          return AnimatedBuilder(
+            animation: widget.zoom,
+            builder: (_, child) {
+              final visible = MatrixUtils.transformRect(
+                widget.zoom.value,
+                photo,
+              ).intersect(bounds);
+              if (visible.width < 48 || visible.height < 32) {
+                return const SizedBox.shrink();
+              }
+              final width = math.min(
+                172.0,
+                math.min(visible.width * 0.52, visible.height * 0.86),
+              );
+              return Stack(
+                children: [
+                  Positioned(
+                    top: visible.top + 7,
+                    right: size.width - visible.right + 7,
+                    width: width,
+                    height: width * 0.56,
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        key: const ValueKey('photo-histogram'),
+                        painter: _HistogramPainter(
+                          data,
+                          'ISO ${widget.iso}   ${widget.aperture}',
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
       ),
     );
   }
 }
 
 class _HistogramPainter extends CustomPainter {
-  _HistogramPainter({required this.histogram, required this.isDark});
-
-  final HistogramData histogram;
-  final bool isDark;
+  const _HistogramPainter(this.data, this.camera);
+  final HistogramData data;
+  final String camera;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Downsample 256 bins into 32 smooth buckets for crisp studio silhouette
-    const buckets = 32;
-    final rB = _bucketize(histogram.red, buckets);
-    final gB = _bucketize(histogram.green, buckets);
-    final bB = _bucketize(histogram.blue, buckets);
-    final lB = _bucketize(histogram.luma, buckets);
-
-    double maxVal = 1.0;
-    for (var i = 1; i < buckets - 1; i++) {
-      maxVal = math.max(maxVal, math.max(lB[i], math.max(rB[i], math.max(gB[i], bB[i]))));
+    final w = size.width, h = size.height * .62;
+    final grid = Paint()
+      ..color = Colors.white54
+      ..strokeWidth = .6;
+    final shadow = Paint()
+      ..color = Colors.black54
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    for (var i = 0; i <= 4; i++) {
+      final x = w * i / 4;
+      canvas.drawLine(Offset(x, 0), Offset(x, h), grid);
+      canvas.drawLine(Offset(0, h * i / 4), Offset(w, h * i / 4), grid);
     }
-
-    _drawChannel(
-      canvas,
-      size,
-      bB,
-      maxVal,
-      const Color(0xFF60A5FA).withValues(alpha: 0.35),
-      const Color(0xFF60A5FA).withValues(alpha: 0.85),
+    final channels = [data.red, data.green, data.blue, data.luma];
+    const colors = [
+      Color(0xffff6368),
+      Color(0xff58ed98),
+      Color(0xff66afff),
+      Colors.white,
+    ];
+    final peak = channels.fold(
+      1,
+      (int m, c) => math.max(m, c.reduce(math.max)),
     );
-    _drawChannel(
-      canvas,
-      size,
-      lB,
-      maxVal,
-      (isDark ? Colors.white : const Color(0xFF27272A)).withValues(alpha: 0.18),
-      (isDark ? Colors.white : const Color(0xFF27272A)).withValues(alpha: 0.72),
-    );
-  }
-
-  List<double> _bucketize(List<int> bins, int buckets) {
-    final result = List<double>.filled(buckets, 0);
-    final step = bins.length ~/ buckets;
-    for (var b = 0; b < buckets; b++) {
-      var sum = 0.0;
-      for (var k = 0; k < step; k++) {
-        sum += bins[b * step + k];
+    for (var k = 0; k < 4; k++) {
+      final line = Path();
+      for (var i = 0; i < 256; i++) {
+        final x = w * i / 255, y = h * (1 - math.sqrt(channels[k][i] / peak));
+        if (i == 0) {
+          line.moveTo(x, y);
+        } else {
+          line.lineTo(x, y);
+        }
       }
-      result[b] = sum / step;
+      canvas.drawPath(line, shadow);
+      canvas.drawPath(
+        line,
+        Paint()
+          ..color = colors[k]
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = k == 3 ? 1.2 : .85,
+      );
+      line
+        ..lineTo(w, h)
+        ..lineTo(0, h)
+        ..close();
+      canvas.drawPath(
+        line,
+        Paint()..color = colors[k].withValues(alpha: k == 3 ? 0.07 : 0.16),
+      );
     }
-    return result;
-  }
-
-  void _drawChannel(
-    Canvas canvas,
-    Size size,
-    List<double> values,
-    double maxVal,
-    Color fill,
-    Color stroke,
-  ) {
-    final path = Path()..moveTo(0, size.height);
-    final strokePath = Path();
-
-    for (var i = 0; i < values.length; i++) {
-      final x = size.width * (i / (values.length - 1));
-      final norm = (values[i] / maxVal).clamp(0.0, 1.0);
-      final y = size.height * (1.0 - norm * 0.92);
-      if (i == 0) {
-        strokePath.moveTo(x, y);
-        path.lineTo(x, y);
-      } else {
-        final prevX = size.width * ((i - 1) / (values.length - 1));
-        final midX = (prevX + x) * 0.5;
-        final prevY = size.height * (1.0 - (values[i - 1] / maxVal).clamp(0.0, 1.0) * 0.92);
-        strokePath.quadraticBezierTo(prevX, prevY, midX, (prevY + y) * 0.5);
-        path.quadraticBezierTo(prevX, prevY, midX, (prevY + y) * 0.5);
-      }
+    final total = data.luma.fold(0, (a, b) => a + b);
+    String pct(int n) =>
+        total == 0 ? '0%' : '${(100 * n / total).toStringAsFixed(1)}%';
+    void label(String text, double x, double y, double align) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontSize: w * .078,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+            shadows: const [
+              Shadow(color: Colors.black, blurRadius: 3),
+              Shadow(color: Colors.black, blurRadius: 2),
+            ],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painter.paint(canvas, Offset(x - painter.width * align, y));
+      painter.dispose();
     }
-    final lastY = size.height * (1.0 - (values.last / maxVal).clamp(0.0, 1.0) * 0.92);
-    strokePath.lineTo(size.width, lastY);
-    path
-      ..lineTo(size.width, lastY)
-      ..lineTo(size.width, size.height)
-      ..close();
 
-    canvas.drawPath(path, Paint()..color = fill);
-    canvas.drawPath(
-      strokePath,
-      Paint()
-        ..color = stroke
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
-    );
+    label('0 · ${pct(data.luma.first)}', 0, h, 0);
+    label('255 · ${pct(data.luma.last)}', w, h, 1);
+    label(camera, w / 2, h + w * .103, .5);
   }
 
   @override
-  bool shouldRepaint(covariant _HistogramPainter oldDelegate) =>
-      oldDelegate.histogram != histogram || oldDelegate.isDark != isDark;
+  bool shouldRepaint(_HistogramPainter old) =>
+      data != old.data || camera != old.camera;
 }

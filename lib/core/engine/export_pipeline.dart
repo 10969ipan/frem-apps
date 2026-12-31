@@ -20,6 +20,7 @@ import 'detail_blur.dart';
 import 'dng_raw_decoder.dart';
 import 'exif_reader.dart';
 import 'icc_exif_writer.dart';
+import 'native_color_export.dart';
 import 'subject_mask_engine.dart';
 
 class WatermarkExportSpec {
@@ -129,7 +130,7 @@ class FremExportPipeline {
         ExportFormat.pngTransparent => 'png',
         ExportFormat.jpeg => 'jpg',
         ExportFormat.dngRaw => 'png',
-        ExportFormat.webp => 'jpg',
+        ExportFormat.webp => 'webp',
       };
 
   static String displayExtensionForFormat(ExportFormat format) =>
@@ -248,6 +249,8 @@ class FremExportPipeline {
         bytes: sourceBytes,
         configJson: config.toJson(),
         format: options.format,
+        includeExif: options.includeExif,
+        colorSpace: options.colorSpace,
         resolution: options.resolution,
         quality: options.compressionQuality,
         keepTransparency: options.keepTransparency,
@@ -281,7 +284,8 @@ class FremExportPipeline {
           colorSpace: options.colorSpace,
           exifPayload: originalExif,
         ),
-      ExportFormat.jpeg || ExportFormat.webp => IccExifWriter.injectIntoJpeg(
+      ExportFormat.webp => encoded.bytes,
+      ExportFormat.jpeg => IccExifWriter.injectIntoJpeg(
           jpegBytes: encoded.bytes,
           colorSpace: options.colorSpace,
           exifPayload: originalExif,
@@ -458,6 +462,8 @@ class _ExportWorkerPayload {
   const _ExportWorkerPayload({
     required this.bytes,
     required this.configJson,
+    required this.includeExif,
+    required this.colorSpace,
     required this.format,
     required this.resolution,
     required this.quality,
@@ -477,6 +483,8 @@ class _ExportWorkerPayload {
 
   final Uint8List bytes;
   final Map<String, dynamic> configJson;
+  final bool includeExif;
+  final ExportColorSpace colorSpace;
   final ExportFormat format;
   final ExportResolution resolution;
   final int quality;
@@ -517,7 +525,7 @@ _ExportWorkerOutput _runExportWorker(
 ) {
   final decoded = img.decodeImage(payload.bytes);
   if (decoded == null) {
-    return _ExportWorkerOutput(bytes: payload.bytes, width: 0, height: 0);
+    throw const FormatException('Unsupported or corrupt image');
   }
 
   sendPort.send(const _WorkerProgressMsg(0.14, 'Menyesuaikan crop & geometri...'));
@@ -765,7 +773,29 @@ _ExportWorkerOutput _runExportWorker(
   final h = working.height;
   final reportInterval = math.max(1, h ~/ 28); // ~28 smooth real-time updates across scanlines
 
-  for (var y = 0; y < h; y++) {
+  // Keep the original effect order for edits the native pass cannot express.
+  final compatible = bgMode == BackgroundReplacementMode.none &&
+      !needsBokeh && !retouch.isActive && !fx.isActive && !det.isActive &&
+      !hasHslEdits && !cgActive && !config.masks.any((m) => m.enabled) &&
+      (presetIdx <= 1 || presetInt == 0);
+  final nativeRendered = compatible &&
+      (NativeColorExport.instance?.apply(
+        working,
+        [
+          expMul * (1.0 + tempNorm * 0.18),
+          expMul * (1.0 - tintNorm * 0.10),
+          expMul * (1.0 - tempNorm * 0.18),
+          shadows, highlights, contrastFactor, sat, vib,
+          ...redBias, ...greenBias, ...blueBias,
+          ...masterLut.map((v) => v.toDouble()),
+          presetIdx == 1 ? presetInt : 0.0,
+        ],
+        (fraction) => sendPort.send(_WorkerProgressMsg(
+          0.28 + fraction * 0.48, 'Merender cahaya dan warna...',
+        )),
+      ) ?? false);
+
+  for (var y = 0; !nativeRendered && y < h; y++) {
     fineBlurCopy?.beginRow(y);
     if (y % reportInterval == 0) {
       final frac = y / math.max(1, h);
@@ -1179,11 +1209,18 @@ _ExportWorkerOutput _runExportWorker(
   }
 
   sendPort.send(const _WorkerProgressMsg(0.80, 'Mengompresi berkas output...'));
+  // JPEG and PNG are tagged once in the caller. WebP carries its own chunks.
+  final webp = payload.format == ExportFormat.webp;
+  working.exif = webp && payload.includeExif ? decoded.exif.clone() : img.ExifData();
+  working.iccProfile = webp
+      ? img.IccProfile(payload.colorSpace.name, img.IccProfileCompression.none,
+          IccExifWriter.buildIccProfile(payload.colorSpace))
+      : null;
   final Uint8List outBytes = switch (payload.format) {
     ExportFormat.pngTransparent || ExportFormat.dngRaw =>
-      Uint8List.fromList(img.encodePng(working, level: 4)),
-    ExportFormat.jpeg || ExportFormat.webp =>
-      Uint8List.fromList(img.encodeJpg(working, quality: payload.quality)),
+      img.encodePng(working, level: 4),
+    ExportFormat.jpeg => img.encodeJpg(working, quality: payload.quality),
+    ExportFormat.webp => img.encodeWebP(working, lossless: false, quality: payload.quality),
   };
 
   sendPort.send(const _WorkerProgressMsg(0.86, 'Menyiapkan metadata & profil warna...'));

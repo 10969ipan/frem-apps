@@ -18,6 +18,8 @@ class AndroidGallery {
     }
   }
 
+  static Future<Map?> performance() => _invoke<Map>('performance');
+
   static Future<Map?> readExif(String path) =>
       _invoke<Map>('exif', {'path': path});
 

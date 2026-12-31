@@ -104,7 +104,7 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Symbols.memory_rounded,
                 title: l10n.trSegAutomationPerf,
                 subtitle:
-                    '${prefs.lowRamPreviewMode ? '720p RAM' : '1080p GPU'} · ${prefs.autoDetectSubject ? l10n.autoDetectSubject : l10n.trGridOff}',
+                    '${prefs.lowRamPreviewMode ? '≤ 720 px' : '≤ 1080 px'} · ${prefs.autoDetectSubject ? l10n.autoDetectSubject : l10n.trGridOff}',
                 onTap: () => openSegment(_SettingsSegment.aiAndPerformance),
               ),
               const Divider(),
