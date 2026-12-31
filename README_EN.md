@@ -11,7 +11,7 @@
 
   <a href="https://github.com/10969ipan/frem-apps/releases/latest"><img src="https://img.shields.io/badge/Download_APK-v1.0.0_Beta-2563EB?style=for-the-badge&logo=android&logoColor=white" alt="Download Frem v1.0.0 Beta" /></a>
 
-  <p><a href="README.md">Bahasa Indonesia</a> &middot; <a href="README_EN.md">English</a></p>
+  <p><a href="README.md">Bahasa Indonesia</a> &middot; <a href="README_EN.md">English</a> &middot; <a href="CHANGELOG.md">Update notes (Indonesian)</a></p>
 
 </div>
 
