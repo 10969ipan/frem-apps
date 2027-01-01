@@ -68,6 +68,14 @@ class CreativePainter extends CustomPainter {
     canvas.restore();
   }
 
+  static Rect selectionBounds(CreativeLayer layer, Size size) {
+    final rect = _draw(null, size, layer).inflate(3);
+    final transform = Matrix4.identity()
+      ..translateByDouble(layer.x * size.width, layer.y * size.height, 0, 1)
+      ..rotateZ(layer.angle * math.pi / 180);
+    return MatrixUtils.transformRect(transform, rect);
+  }
+
   static bool nearCorner(CreativeLayer layer, Size size, Offset point) {
     final delta = point - Offset(layer.x * size.width, layer.y * size.height);
     final angle = layer.angle * math.pi / 180;
@@ -82,7 +90,11 @@ class CreativePainter extends CustomPainter {
     );
   }
 
-  static int hit(List<CreativeLayer> layers, Size size, Offset point) {
+  static Iterable<int> hits(
+    List<CreativeLayer> layers,
+    Size size,
+    Offset point,
+  ) sync* {
     for (var i = layers.length - 1; i >= 0; i--) {
       final layer = layers[i];
       final delta = point - Offset(layer.x * size.width, layer.y * size.height);
@@ -91,9 +103,8 @@ class CreativePainter extends CustomPainter {
         delta.dx * math.cos(angle) + delta.dy * math.sin(angle),
         delta.dy * math.cos(angle) - delta.dx * math.sin(angle),
       );
-      if (_draw(null, size, layer).inflate(20).contains(local)) return i;
+      if (_draw(null, size, layer).inflate(20).contains(local)) yield i;
     }
-    return -1;
   }
 
   static Rect _draw(Canvas? canvas, Size frame, CreativeLayer l) {

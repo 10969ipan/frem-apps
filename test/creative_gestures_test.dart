@@ -16,6 +16,7 @@ void main() {
         layers: [CreativeLayer(kind: kind, text: 'Hi', size: .2)],
       );
       ctrl.loadSession('photo', original);
+      var selected = 0;
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: scope,
@@ -23,7 +24,10 @@ void main() {
             home: Center(
               child: SizedBox.square(
                 dimension: 300,
-                child: CreativeOverlay(selected: 0, select: (_) {}),
+                child: CreativeOverlay(
+                  selected: 0,
+                  select: (i) => selected = i,
+                ),
               ),
             ),
           ),
@@ -59,6 +63,23 @@ void main() {
         expect(box.size, closeTo(.4, .001));
         expect(box.x, .5);
       }
+      expect(
+        find.byIcon(Icons.edit_outlined),
+        kind == LayerKind.text ? findsOneWidget : findsNothing,
+      );
+      await tester.tap(find.byIcon(Icons.rotate_right));
+      await tester.pump();
+      expect(scope.read(editHistoryProvider).current.layers.single.angle, 90);
+      await tester.tap(find.byIcon(Icons.copy));
+      await tester.pump();
+      expect(scope.read(editHistoryProvider).current.layers.length, 2);
+      selected = 0;
+      await tester.tapAt(center);
+      await tester.pump();
+      expect(selected, 1);
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pump();
+      expect(scope.read(editHistoryProvider).current.layers.length, 1);
       // Let the double-tap recognizer finish tracking the last pointer.
       await tester.pump(const Duration(milliseconds: 350));
     });

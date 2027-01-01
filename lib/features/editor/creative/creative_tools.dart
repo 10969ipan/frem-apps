@@ -109,6 +109,7 @@ class CreativeOverlay extends ConsumerStatefulWidget {
 class _OverlayState extends ConsumerState<CreativeOverlay> {
   EditConfig? start;
   int index = -1;
+  int nextOnTap = -1;
   final touches = <int, Offset>{};
   EditConfig? baseline;
   Offset origin = Offset.zero, vector = Offset.zero;
@@ -123,8 +124,7 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
     return LayoutBuilder(
       builder: (context, bounds) {
         final size = bounds.biggest;
-        int pick(Offset point) =>
-            CreativePainter.hit(config.layers, size, point);
+
         Offset center(CreativeLayer layer) =>
             Offset(layer.x * size.width, layer.y * size.height);
         void anchor() {
@@ -143,6 +143,10 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
             if (index >= 0) anchor();
             return;
           }
+          if (!transformed && event is PointerUpEvent && nextOnTap >= 0) {
+            widget.select(nextOnTap);
+          }
+          nextOnTap = -1;
           if (transformed && start != null) ctrl.pushUndoSnapshot(start!);
           start = baseline = null;
           index = -1;
@@ -153,106 +157,233 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
           }
         }
 
-        return Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (event) {
-            if (touches.length >= 2) return;
-            touches[event.pointer] = event.localPosition;
-            if (touches.length == 1) {
-              transformed = false;
-              start = config;
-              final selected = widget.selected;
-              corner =
-                  selected >= 0 &&
-                  selected < config.layers.length &&
-                  CreativePainter.nearCorner(
-                    config.layers[selected],
-                    size,
-                    event.localPosition,
-                  );
-              index = corner ? selected : pick(event.localPosition);
-            } else {
-              corner = false;
-              if (index < 0) index = widget.selected;
-            }
-            if (index < 0 || index >= config.layers.length) return;
-            anchor();
-            if (index != widget.selected) widget.select(index);
-          },
-          onPointerMove: (event) {
-            if (!touches.containsKey(event.pointer)) return;
-            touches[event.pointer] = event.localPosition;
-            final initial = baseline;
-            if (initial == null || index < 0) return;
-            final layer = initial.layers[index];
-            final first = touches.values.first;
-            final last = touches.values.last;
-            final pinch = touches.length == 2;
-            final delta = (first + last) / 2 - origin;
-            final current = pinch ? last - first : first - center(layer);
-            if (!transformed &&
-                delta.distance < 2 &&
-                (!pinch || (current - vector).distance < 3)) {
-              return;
-            }
-            transformed = true;
-            final scale = (pinch || corner) && vector.distance > 1
-                ? current.distance / vector.distance
-                : 1.0;
-            final rotation = pinch
-                ? (current.direction - vector.direction) * 180 / math.pi
-                : 0.0;
-            final x = layer.x + (corner ? 0 : delta.dx / size.width);
-            final y = layer.y + (corner ? 0 : delta.dy / size.height);
-            snapX = !corner && !pinch && (x - .5).abs() < .015;
-            snapY = !corner && !pinch && (y - .5).abs() < .015;
-            ctrl.preview(
+        final i = widget.selected;
+        final layer = i >= 0 && i < config.layers.length
+            ? config.layers[i]
+            : null;
+
+        Future<void> edit(int target) async {
+          final value = await _input(context, config.layers[target].text);
+          if (mounted &&
+              value != null &&
+              identical(config, ref.read(editHistoryProvider).current)) {
+            ctrl.update(
               _replace(
-                initial,
-                index,
-                layer.change({
-                  'x': snapX ? .5 : x,
-                  'y': snapY ? .5 : y,
-                  'size': layer.size * scale,
-                  'angle': (layer.angle + rotation + 180) % 360 - 180,
-                }),
+                config,
+                target,
+                config.layers[target].change({'text': value}),
               ),
             );
-          },
-          onPointerUp: finish,
-          onPointerCancel: finish,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onDoubleTapDown: (d) => doubleTapPoint = d.localPosition,
-            onDoubleTap: () async {
-              if (transformed) return;
-              final i = pick(doubleTapPoint);
-              if (i < 0 || config.layers[i].kind != LayerKind.text) return;
-              widget.select(i);
-              final value = await _input(context, config.layers[i].text);
-              if (mounted && value != null) {
-                ctrl.update(
-                  _replace(config, i, config.layers[i].change({'text': value})),
-                );
-              }
-            },
+          }
+        }
 
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CustomPaint(
-                  painter: CreativePainter(
-                    config.layers,
-                    selected: widget.selected,
-                  ),
+        Widget actions(CreativeLayer item) {
+          final rect = CreativePainter.selectionBounds(item, size);
+          final isText = item.kind == LayerKind.text;
+          final width = math.min(size.width, isText ? 176.0 : 132.0);
+          const height = 44.0;
+          final above = rect.top - height - 8;
+          final top = above >= 0
+              ? above
+              : rect.bottom + 8 + height <= size.height
+              ? rect.bottom + 8
+              : 0.0;
+          Widget action(IconData icon, String tooltip, VoidCallback run) =>
+              IconButton(
+                icon: Icon(icon, size: 20),
+                tooltip: tooltip,
+                onPressed: run,
+                color: Colors.white,
+                constraints: const BoxConstraints.tightFor(
+                  width: 44,
+                  height: 44,
                 ),
-                if (snapX)
-                  Center(child: Container(width: 1, color: Colors.white)),
-                if (snapY)
-                  Center(child: Container(height: 1, color: Colors.white)),
-              ],
+              );
+          return Positioned(
+            top: top.clamp(0.0, math.max(0.0, size.height - height)),
+            left: (rect.center.dx - width / 2).clamp(0.0, size.width - width),
+            width: width,
+            child: Material(
+              color: const Color(0xF01B1B1E),
+              shape: const StadiumBorder(
+                side: BorderSide(color: Colors.white38),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isText)
+                      action(
+                        Icons.edit_outlined,
+                        _Label.edit(context),
+                        () => edit(i),
+                      ),
+                    action(Icons.copy, _Label.duplicate(context), () {
+                      final copy = item.change({
+                        'x': item.x > .9 ? item.x - .06 : item.x + .06,
+                        'y': item.y > .9 ? item.y - .06 : item.y + .06,
+                      });
+                      ctrl.update(
+                        config.copyWith(
+                          layers: List.unmodifiable([...config.layers, copy]),
+                        ),
+                      );
+                      widget.select(config.layers.length);
+                    }),
+                    action(Icons.rotate_right, _Label.angle(context), () {
+                      ctrl.update(
+                        _replace(
+                          config,
+                          i,
+                          item.change({
+                            'angle': (item.angle + 270) % 360 - 180,
+                          }),
+                        ),
+                      );
+                    }),
+                    action(
+                      Icons.delete_outline,
+                      MaterialLocalizations.of(context).deleteButtonTooltip,
+                      () {
+                        ctrl.update(
+                          config.copyWith(
+                            layers: List.unmodifiable(
+                              [...config.layers]..removeAt(i),
+                            ),
+                          ),
+                        );
+                        widget.select(i - 1);
+                      },
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+          );
+        }
+
+        // Keep actions outside the photo listener so taps cannot move the object.
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (event) {
+                if (touches.length >= 2) return;
+                touches[event.pointer] = event.localPosition;
+                if (touches.length == 1) {
+                  transformed = false;
+                  start = config;
+                  final selected = widget.selected;
+                  corner =
+                      selected >= 0 &&
+                      selected < config.layers.length &&
+                      CreativePainter.nearCorner(
+                        config.layers[selected],
+                        size,
+                        event.localPosition,
+                      );
+                  final hits = CreativePainter.hits(
+                    config.layers,
+                    size,
+                    event.localPosition,
+                  ).toList();
+                  final position = hits.indexOf(selected);
+                  // Drag the active layer, or tap through overlapping layers.
+                  index = corner || position >= 0
+                      ? selected
+                      : hits.firstOrNull ?? -1;
+                  nextOnTap = position >= 0 && hits.length > 1
+                      ? hits[(position + 1) % hits.length]
+                      : -1;
+                } else {
+                  nextOnTap = -1;
+                  corner = false;
+                  if (index < 0) index = widget.selected;
+                }
+                if (index < 0 || index >= config.layers.length) return;
+                anchor();
+                if (index != widget.selected) widget.select(index);
+              },
+              onPointerMove: (event) {
+                if (!touches.containsKey(event.pointer)) return;
+                touches[event.pointer] = event.localPosition;
+                final initial = baseline;
+                if (initial == null || index < 0) return;
+                final layer = initial.layers[index];
+                final first = touches.values.first;
+                final last = touches.values.last;
+                final pinch = touches.length == 2;
+                final delta = (first + last) / 2 - origin;
+                final current = pinch ? last - first : first - center(layer);
+                if (!transformed &&
+                    delta.distance < 2 &&
+                    (!pinch || (current - vector).distance < 3)) {
+                  return;
+                }
+                transformed = true;
+                final scale = (pinch || corner) && vector.distance > 1
+                    ? current.distance / vector.distance
+                    : 1.0;
+                final rotation = pinch
+                    ? (current.direction - vector.direction) * 180 / math.pi
+                    : 0.0;
+                final x = layer.x + (corner ? 0 : delta.dx / size.width);
+                final y = layer.y + (corner ? 0 : delta.dy / size.height);
+                snapX = !corner && !pinch && (x - .5).abs() < .015;
+                snapY = !corner && !pinch && (y - .5).abs() < .015;
+                ctrl.preview(
+                  _replace(
+                    initial,
+                    index,
+                    layer.change({
+                      'x': snapX ? .5 : x,
+                      'y': snapY ? .5 : y,
+                      'size': layer.size * scale,
+                      'angle': (layer.angle + rotation + 180) % 360 - 180,
+                    }),
+                  ),
+                );
+              },
+              onPointerUp: finish,
+              onPointerCancel: finish,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onDoubleTapDown: (d) => doubleTapPoint = d.localPosition,
+                onDoubleTap: () async {
+                  if (transformed) return;
+                  final i =
+                      CreativePainter.hits(
+                        config.layers,
+                        size,
+                        doubleTapPoint,
+                      ).firstOrNull ??
+                      -1;
+                  if (i < 0 || config.layers[i].kind != LayerKind.text) return;
+                  widget.select(i);
+                  await edit(i);
+                },
+
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CustomPaint(
+                      painter: CreativePainter(
+                        config.layers,
+                        selected: widget.selected,
+                      ),
+                    ),
+                    if (snapX)
+                      Center(child: Container(width: 1, color: Colors.white)),
+                    if (snapY)
+                      Center(child: Container(height: 1, color: Colors.white)),
+                  ],
+                ),
+              ),
+            ),
+            if (layer != null) actions(layer),
+          ],
         );
       },
     );
@@ -416,6 +547,9 @@ class _PanelState extends ConsumerState<CreativePanel> {
       children: [
         strip([
           OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
             onPressed: () async {
               final v = await _input(context, '');
               if (mounted && v != null) {
@@ -425,10 +559,9 @@ class _PanelState extends ConsumerState<CreativePanel> {
             icon: const Icon(Icons.add),
             label: Text(l.trTextLabel),
           ),
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
+          IconButton.outlined(
             icon: const Icon(Icons.category_outlined),
-            label: Text(_Label.symbols(context)),
+            tooltip: _Label.symbols(context),
             onPressed: () async {
               final shape = await showModalBottomSheet<LayerKind>(
                 context: context,
@@ -466,58 +599,7 @@ class _PanelState extends ConsumerState<CreativePanel> {
               }
             },
           ),
-        ]),
-        if (layer == null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text(_Label.hint(context)),
-          )
-        else ...[
-          strip([
-            if (text)
-              IconButton(
-                tooltip: _Label.edit(context),
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () async {
-                  final v = await _input(context, layer.text);
-                  if (mounted && v != null) change('text', v);
-                },
-              ),
-            IconButton(
-              tooltip: _Label.duplicate(context),
-              onPressed: () => add(
-                layer.change({
-                  'x': layer.x > .9 ? layer.x - .06 : layer.x + .06,
-                  'y': layer.y > .9 ? layer.y - .06 : layer.y + .06,
-                }),
-              ),
-              icon: const Icon(Icons.copy),
-            ),
-            IconButton(
-              tooltip: l.trDelete,
-              onPressed: () {
-                ctrl.update(
-                  config.copyWith(
-                    layers: List.unmodifiable([...layers]..removeAt(i)),
-                  ),
-                );
-                widget.select(i - 1);
-              },
-              icon: const Icon(Icons.delete_outline),
-            ),
-            if (layers.length > 1)
-              for (int n = 0; n < layers.length; n++)
-                ChoiceChip(
-                  label: Text(
-                    layers[n].kind == LayerKind.text
-                        ? String.fromCharCodes(layers[n].text.runes.take(12))
-                        : '${layers[n].kind.name} ${n + 1}',
-                  ),
-                  selected: i == n,
-                  onSelected: (_) => widget.select(n),
-                ),
-          ]),
-          strip([
+          if (layer != null)
             for (final entry in [
               _Label.style,
               _Label.badge,
@@ -530,7 +612,13 @@ class _PanelState extends ConsumerState<CreativePanel> {
                   selected: active == entry.$1,
                   onSelected: (_) => setState(() => section = entry.$1),
                 ),
-          ]),
+        ]),
+        if (layer == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(_Label.hint(context)),
+          )
+        else ...[
           const Divider(height: 14),
           if (active == 0) ...[
             if (text) ...[
