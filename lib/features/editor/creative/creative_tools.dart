@@ -12,6 +12,13 @@ import '../../../core/models/edit_config.dart';
 enum _Label {
   style('Gaya', 'Style', 'スタイル', '样式', '스타일'),
   layout('Tata letak', 'Layout', '配置', '布局', '배치'),
+  curve('Kurva', 'Curve', 'カーブ', '曲线', '곡선'),
+  tilt('Putar 3D', '3D rotation', '3D 回転', '3D 旋转', '3D 회전'),
+  perspective('Perspektif', 'Perspective', '遠近', '透视', '원근'),
+  padding('Bantalan', 'Padding', '余白', '内边距', '여백'),
+  depth('Kedalaman', 'Depth', '奥行き', '深度', '깊이'),
+  skew('Miring', 'Skew', '傾き', '倾斜', '기울기'),
+  crop('Pangkas', 'Crop', '切り抜き', '裁剪', '자르기'),
   symbols('Simbol', 'Symbols', '記号', '符号', '기호'),
   none('Tanpa latar', 'None', 'なし', '无', '없음'),
   solid('Solid', 'Solid', '塗りつぶし', '纯色', '단색'),
@@ -50,7 +57,7 @@ enum _Label {
       };
 }
 
-Future<String?> _input(
+Future<String?> creativeInput(
   BuildContext context,
   String value, {
   bool hex = false,
@@ -136,9 +143,11 @@ class CreativeOverlay extends ConsumerStatefulWidget {
   const CreativeOverlay({
     super.key,
     this.photos = const {},
+    this.canvasMode = false,
     required this.selected,
     required this.select,
   });
+  final bool canvasMode;
   final Map<String, ui.Image> photos;
   final int selected;
   final ValueChanged<int> select;
@@ -147,6 +156,8 @@ class CreativeOverlay extends ConsumerStatefulWidget {
 }
 
 class _OverlayState extends ConsumerState<CreativeOverlay> {
+  EditConfig? rotationStart;
+  double rotationOrigin = 0;
   EditConfig? start;
   int index = -1;
   int nextOnTap = -1;
@@ -204,7 +215,10 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
             : null;
 
         Future<void> edit(int target) async {
-          final value = await _input(context, config.layers[target].text);
+          final value = await creativeInput(
+            context,
+            config.layers[target].text,
+          );
           if (mounted &&
               value != null &&
               identical(config, ref.read(editHistoryProvider).current)) {
@@ -216,6 +230,77 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
               ),
             );
           }
+        }
+
+        Widget rotateHandle(CreativeLayer item) {
+          final box = CreativePainter.selectionBounds(
+            item.change({'angle': 0}),
+            size,
+          );
+          final pivot = center(item);
+          final angle = item.angle * math.pi / 180;
+          final direction = Offset(-math.sin(angle), math.cos(angle));
+          final position = pivot + direction * (box.height / 2 + 26);
+          double bearing(Offset global) =>
+              ((context.findRenderObject() as RenderBox).globalToLocal(global) -
+                      pivot)
+                  .direction;
+          void finishRotation() {
+            final old = rotationStart;
+            if (old != null &&
+                !identical(old, ref.read(editHistoryProvider).current)) {
+              ctrl.pushUndoSnapshot(old);
+            }
+            rotationStart = null;
+          }
+
+          return Positioned(
+            left: (position.dx - 22).clamp(0.0, math.max(0.0, size.width - 44)),
+            top: (position.dy - 22).clamp(0.0, math.max(0.0, size.height - 44)),
+            child: GestureDetector(
+              key: const ValueKey('canvas-rotate'),
+              behavior: HitTestBehavior.opaque,
+              onPanDown: (d) {
+                rotationStart = config;
+                rotationOrigin = bearing(d.globalPosition);
+              },
+              onPanUpdate: (d) {
+                final initial = rotationStart;
+                if (initial == null) return;
+                final original = initial.layers[i];
+                final delta = bearing(d.globalPosition) - rotationOrigin;
+                final next = original.change({
+                  'angle':
+                      (original.angle + delta * 180 / math.pi + 180) % 360 -
+                      180,
+                });
+                ctrl.preview(transformGroup(initial, i, next, size));
+              },
+              onPanEnd: (_) => finishRotation(),
+              onPanCancel: finishRotation,
+              child: SizedBox.square(
+                dimension: 44,
+                child: Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.black87,
+                      border: Border.all(color: Colors.white70),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(5),
+                      child: Icon(
+                        Icons.rotate_right,
+                        size: 19,
+                        color: Colors.white,
+                        semanticLabel: _Label.angle(context),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
         }
 
         Widget actions(CreativeLayer item) {
@@ -447,7 +532,8 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                 ),
               ),
             ),
-            if (layer != null) actions(layer),
+            if (layer != null && !widget.canvasMode) actions(layer),
+            if (layer != null && widget.canvasMode) rotateHandle(layer),
           ],
         );
       },
@@ -457,7 +543,9 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
 
 class CreativePanel extends ConsumerStatefulWidget {
   final Size frame;
+  final String? tool;
   const CreativePanel({
+    this.tool,
     this.frame = const Size.square(1000),
     super.key,
     required this.selected,
@@ -508,7 +596,15 @@ class _PanelState extends ConsumerState<CreativePanel> {
     final i = widget.selected;
     final layer = i < 0 || i >= layers.length ? null : layers[i];
     final text = layer?.kind == LayerKind.text;
-    final active = !text && section == 1 ? 0 : section;
+    final tool = widget.tool;
+    bool show(String name) => tool == null || tool == name;
+    final active = tool == null
+        ? (!text && section == 1 ? 0 : section)
+        : switch (tool) {
+            'badge' => 1,
+            'size' || 'font' || 'style' || 'color' => 0,
+            _ => 2,
+          };
     void add(CreativeLayer next) {
       section = 0;
       ctrl.update(
@@ -595,7 +691,7 @@ class _PanelState extends ConsumerState<CreativePanel> {
         ),
       TextButton(
         onPressed: () async {
-          final v = await _input(
+          final v = await creativeInput(
             context,
             current.toRadixString(16).substring(2),
             hex: true,
@@ -613,135 +709,139 @@ class _PanelState extends ConsumerState<CreativePanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        strip([
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+        if (tool == null)
+          strip([
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              onPressed: () async {
+                final v = await creativeInput(context, '');
+                if (mounted && v != null) {
+                  add(CreativeLayer(text: v, shadow: true));
+                }
+              },
+              icon: const Icon(Icons.add),
+              label: Text(l.trTextLabel),
             ),
-            onPressed: () async {
-              final v = await _input(context, '');
-              if (mounted && v != null) {
-                add(CreativeLayer(text: v, shadow: true));
-              }
-            },
-            icon: const Icon(Icons.add),
-            label: Text(l.trTextLabel),
-          ),
-          IconButton.outlined(
-            icon: const Icon(Icons.category_outlined),
-            tooltip: _Label.symbols(context),
-            onPressed: () async {
-              final shape = await showModalBottomSheet<LayerKind>(
-                context: context,
-                sheetAnimationStyle: AnimationStyle.noAnimation,
-                builder: (ctx) => SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _Label.symbols(ctx),
-                          style: Theme.of(ctx).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            for (final kind in LayerKind.values.skip(1))
-                              IconButton.outlined(
-                                tooltip: kind.name,
-                                onPressed: () => Navigator.pop(ctx, kind),
-                                icon: Icon(symbols[kind.index]),
-                              ),
-                          ],
-                        ),
-                      ],
+            IconButton.outlined(
+              icon: const Icon(Icons.category_outlined),
+              tooltip: _Label.symbols(context),
+              onPressed: () async {
+                final shape = await showModalBottomSheet<LayerKind>(
+                  context: context,
+                  sheetAnimationStyle: AnimationStyle.noAnimation,
+                  builder: (ctx) => SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _Label.symbols(ctx),
+                            style: Theme.of(ctx).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: [
+                              for (final kind in LayerKind.values.skip(1))
+                                IconButton.outlined(
+                                  tooltip: kind.name,
+                                  onPressed: () => Navigator.pop(ctx, kind),
+                                  icon: Icon(symbols[kind.index]),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              );
-              if (mounted && shape != null) {
-                add(CreativeLayer(kind: shape, size: .32, stroke: .05));
-              }
-            },
-          ),
-          if (layer != null)
-            for (final entry in [
-              _Label.style,
-              _Label.badge,
-              _Label.layout,
-            ].indexed)
-              if (text || entry.$1 != 1)
-                ChoiceChip(
-                  showCheckmark: false,
-                  label: Text(entry.$2(context)),
-                  selected: active == entry.$1,
-                  onSelected: (_) => setState(() => section = entry.$1),
-                ),
-        ]),
+                );
+                if (mounted && shape != null) {
+                  add(CreativeLayer(kind: shape, size: .32, stroke: .05));
+                }
+              },
+            ),
+            if (layer != null)
+              for (final entry in [
+                _Label.style,
+                _Label.badge,
+                _Label.layout,
+              ].indexed)
+                if (text || entry.$1 != 1)
+                  ChoiceChip(
+                    showCheckmark: false,
+                    label: Text(entry.$2(context)),
+                    selected: active == entry.$1,
+                    onSelected: (_) => setState(() => section = entry.$1),
+                  ),
+          ]),
         if (layer == null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(_Label.hint(context)),
           )
         else ...[
-          const Divider(height: 14),
+          if (tool == null) const Divider(height: 14),
           if (active == 0) ...[
             if (text) ...[
-              strip([
-                for (final f in LayerFont.values)
-                  ChoiceChip(
-                    selected: layer.font == f,
-                    onSelected: (_) => change('font', f.name),
-                    label: Text(
-                      const [
-                        'Sans',
-                        'Serif',
-                        'Mono',
-                        'Cursive',
-                        'Condensed',
-                      ][f.index],
-                      style: TextStyle(fontFamily: layerFamilies[f.index]),
+              if (show("font"))
+                strip([
+                  for (final f in LayerFont.values)
+                    ChoiceChip(
+                      selected: layer.font == f,
+                      onSelected: (_) => change('font', f.name),
+                      label: Text(
+                        const [
+                          'Sans',
+                          'Serif',
+                          'Mono',
+                          'Cursive',
+                          'Condensed',
+                        ][f.index],
+                        style: TextStyle(fontFamily: layerFamilies[f.index]),
+                      ),
                     ),
+                ]),
+              if (show("style"))
+                strip([
+                  toggle(Icons.format_bold, 'bold', layer.bold, 'Bold'),
+                  toggle(Icons.format_italic, 'italic', layer.italic, 'Italic'),
+                  toggle(
+                    Icons.format_underline,
+                    'underline',
+                    layer.underline,
+                    'Underline',
                   ),
-              ]),
-              strip([
-                toggle(Icons.format_bold, 'bold', layer.bold, 'Bold'),
-                toggle(Icons.format_italic, 'italic', layer.italic, 'Italic'),
-                toggle(
-                  Icons.format_underline,
-                  'underline',
-                  layer.underline,
-                  'Underline',
-                ),
-                toggle(
-                  Icons.format_strikethrough,
-                  'strike',
-                  layer.strike,
-                  'Strike',
-                ),
-                toggle(
-                  Icons.blur_on,
-                  'shadow',
-                  layer.shadow,
-                  _Label.shadow(context),
-                ),
-                for (int a = 0; a < 3; a++)
-                  IconButton(
-                    isSelected: a == layer.align,
-                    onPressed: () => change('align', a),
-                    icon: Icon(
-                      [
-                        Icons.format_align_left,
-                        Icons.format_align_center,
-                        Icons.format_align_right,
-                      ][a],
+                  toggle(
+                    Icons.format_strikethrough,
+                    'strike',
+                    layer.strike,
+                    'Strike',
+                  ),
+                  toggle(
+                    Icons.blur_on,
+                    'shadow',
+                    layer.shadow,
+                    _Label.shadow(context),
+                  ),
+                  for (int a = 0; a < 3; a++)
+                    IconButton(
+                      isSelected: a == layer.align,
+                      onPressed: () => change('align', a),
+                      icon: Icon(
+                        [
+                          Icons.format_align_left,
+                          Icons.format_align_center,
+                          Icons.format_align_right,
+                        ][a],
+                      ),
                     ),
-                  ),
-              ]),
-            ] else if (layer.photo.isEmpty &&
+                ]),
+            ] else if (show("color") &&
+                layer.photo.isEmpty &&
                 layer.kind != LayerKind.line &&
                 layer.kind != LayerKind.arrow)
               FilterChip(
@@ -749,16 +849,21 @@ class _PanelState extends ConsumerState<CreativePanel> {
                 selected: layer.filled,
                 onSelected: (v) => change('filled', v),
               ),
-            if (layer.photo.isEmpty)
+            if (show("color") && layer.photo.isEmpty)
               palette(_Label.color, 'color', layer.color),
-            slider(
-              _Label.size,
-              'size',
-              layer.size,
-              .025,
-              layer.photo.isEmpty ? .75 : 4,
-              factor: 100,
-            ),
+            if (show("size"))
+              slider(
+                _Label.size,
+                'size',
+                layer.size,
+                .025,
+                layer.path.isNotEmpty
+                    ? math.max(4.0, layer.size)
+                    : layer.photo.isEmpty
+                    ? .75
+                    : math.max(4.0, layer.size),
+                factor: 100,
+              ),
           ],
           if (text && active == 1) ...[
             strip([
@@ -781,49 +886,90 @@ class _PanelState extends ConsumerState<CreativePanel> {
               palette(_Label.badge, 'background', layer.background),
           ],
           if (active == 2) ...[
-            strip([
-              for (final (icon, x, y) in [
-                (Icons.align_horizontal_left, 0.0, null),
-                (Icons.align_horizontal_center, .5, null),
-                (Icons.align_horizontal_right, 1.0, null),
-                (Icons.align_vertical_top, null, 0.0),
-                (Icons.align_vertical_center, null, .5),
-                (Icons.align_vertical_bottom, null, 1.0),
-              ])
-                IconButton(
-                  icon: Icon(icon),
-                  onPressed: () {
-                    final frame = widget.frame;
-                    final bounds = CreativePainter.selectionBounds(
-                      layer,
-                      frame,
-                    );
-                    final dx = math.max(0.0, (frame.width - bounds.width) / 2);
-                    final dy = math.max(
-                      0.0,
-                      (frame.height - bounds.height) / 2,
-                    );
-                    ctrl.update(
-                      transformGroup(
-                        config,
-                        i,
-                        layer.change({
-                          if (x != null)
-                            'x': .5 + (2 * x - 1) * dx / frame.width,
-                          if (y != null)
-                            'y': .5 + (2 * y - 1) * dy / frame.height,
-                        }),
+            if (show("align"))
+              strip([
+                for (final (icon, x, y) in [
+                  (Icons.align_horizontal_left, 0.0, null),
+                  (Icons.align_horizontal_center, .5, null),
+                  (Icons.align_horizontal_right, 1.0, null),
+                  (Icons.align_vertical_top, null, 0.0),
+                  (Icons.align_vertical_center, null, .5),
+                  (Icons.align_vertical_bottom, null, 1.0),
+                ])
+                  IconButton(
+                    icon: Icon(icon),
+                    onPressed: () {
+                      final frame = widget.frame;
+                      final bounds = CreativePainter.selectionBounds(
+                        layer,
                         frame,
-                      ),
-                    );
-                  },
-                ),
-            ]),
-            slider(_Label.angle, 'angle', layer.angle, -180, 180),
-            slider(_Label.opacity, 'opacity', layer.opacity, 0, 1, factor: 100),
-            if (!layer.filled && layer.photo.isEmpty)
+                      );
+                      final dx = math.max(
+                        0.0,
+                        (frame.width - bounds.width) / 2,
+                      );
+                      final dy = math.max(
+                        0.0,
+                        (frame.height - bounds.height) / 2,
+                      );
+                      ctrl.update(
+                        transformGroup(
+                          config,
+                          i,
+                          layer.change({
+                            if (x != null)
+                              'x': .5 + (2 * x - 1) * dx / frame.width,
+                            if (y != null)
+                              'y': .5 + (2 * y - 1) * dy / frame.height,
+                          }),
+                          frame,
+                        ),
+                      );
+                    },
+                  ),
+              ]),
+            if (tool == 'padding')
+              slider(
+                _Label.padding,
+                'padding',
+                layer.padding,
+                0,
+                1,
+                factor: 100,
+              ),
+            if (tool == 'curve')
+              slider(_Label.curve, 'curve', layer.curve, -1, 1, factor: 100),
+            if (tool == 'tilt')
+              slider(_Label.tilt, 'tilt', layer.tilt, -1, 1, factor: 100),
+            if (tool == 'perspective')
+              slider(
+                _Label.perspective,
+                'perspective',
+                layer.perspective,
+                -.5,
+                .5,
+                factor: 100,
+              ),
+            if (tool == 'depth')
+              slider(_Label.depth, 'depth', layer.depth, 0, .4, factor: 100),
+            if (tool == 'skew')
+              slider(_Label.skew, 'skew', layer.skew, -.7, .7, factor: 100),
+            if (tool == 'crop')
+              slider(_Label.crop, 'crop', layer.crop, 0, .45, factor: 100),
+            if (show("angle"))
+              slider(_Label.angle, 'angle', layer.angle, -180, 180),
+            if (show("opacity"))
+              slider(
+                _Label.opacity,
+                'opacity',
+                layer.opacity,
+                0,
+                1,
+                factor: 100,
+              ),
+            if (show("stroke") && !layer.filled && layer.photo.isEmpty)
               slider(_Label.stroke, 'stroke', layer.stroke, 0, .2, factor: 100),
-            if (text) ...[
+            if (text && show("spacing")) ...[
               slider(
                 _Label.spacing,
                 'spacing',

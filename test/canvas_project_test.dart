@@ -107,6 +107,108 @@ void main() {
     expect(pixels.getPixel(50, 50).b, 0);
     expect(pixels.getPixel(50, 15).g, 255);
   });
+  test(
+    'Canvas effects and drawn paths survive save, reopen and export',
+    () async {
+      const items = [
+        CreativeLayer(
+          kind: LayerKind.line,
+          bezier: true,
+          path: [-.4, .2, 0, -.5, .4, .2],
+          size: .9,
+          stroke: .06,
+          y: .75,
+        ),
+        CreativeLayer(
+          text: 'Frem',
+          size: .18,
+          y: .32,
+          texture: true,
+          curve: .2,
+          depth: .12,
+          tilt: .15,
+          perspective: .2,
+          cast: true,
+          inner: true,
+          emboss: true,
+          skew: .1,
+        ),
+      ];
+      final project = CanvasProject(dir, 400, 400, [], items);
+      project.save(items);
+      final loaded = await CanvasProject.load(dir);
+      expect(
+        loaded.layers.map((item) => item.toJson()),
+        items.map((item) => item.toJson()),
+      );
+      final pixels = img.decodePng(
+        await loaded.encode(loaded.layers, {}, 'png'),
+      )!;
+      expect(pixels.getPixel(200, 246).a, greaterThan(0));
+      expect(
+        pixels.any(
+          (pixel) =>
+              pixel.y < 200 && pixel.y > 50 && pixel.x > 100 && pixel.a > 0,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('Narrow canvas adds, rotates, reorders and deletes objects', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 680));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final scope = ProviderContainer();
+    addTearDown(scope.dispose);
+    final project = CanvasProject(dir, 300, 300, [], []);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: scope,
+        child: MaterialApp(
+          localizationsDelegates: const [AppLocalizations.delegate],
+          home: CanvasStudio(project),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shapes').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Box'));
+    await tester.pumpAndSettle();
+    final handle = find.byKey(const ValueKey('canvas-rotate'));
+    final center = tester.getCenter(find.byType(CreativeOverlay));
+    final finger = await tester.startGesture(tester.getCenter(handle));
+    await finger.moveBy(const Offset(25, 0));
+    await tester.pump();
+    await finger.moveTo(center + const Offset(75, 0));
+    await tester.pump();
+    await finger.up();
+    await tester.pumpAndSettle();
+    final state = scope.read(editHistoryProvider);
+    expect(state.current.layers.first.angle, closeTo(-90, 1));
+    expect(state.undoStack.length, 2);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Date'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byIcon(Icons.flip_to_back));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.flip_to_back));
+    await tester.pumpAndSettle();
+    expect(
+      scope.read(editHistoryProvider).current.layers.first.kind,
+      LayerKind.text,
+    );
+    await tester.tap(find.text('Layers (2)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete_outline).hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(scope.read(editHistoryProvider).current.layers.length, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Layer actions autosave and undo in isolated canvas history', (
     tester,
   ) async {

@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/engine/edit_history_controller.dart';
+import '../../../core/engine/creative_renderer.dart';
 import '../../../core/models/creative_layer.dart';
 import '../../../core/models/edit_config.dart';
 import '../../../core/services/gallery_saver_service.dart';
 import 'creative_tools.dart';
 import 'canvas_project.dart';
+part 'canvas_dock.dart';
 
 String _t(BuildContext c, String id, String en) =>
     Localizations.localeOf(c).languageCode == 'id' ? id : en;
@@ -36,13 +38,14 @@ Future<void> openCanvas(BuildContext context) async {
 }
 
 class CanvasSetup extends StatefulWidget {
-  const CanvasSetup({super.key});
+  const CanvasSetup({super.key, this.current});
+  final CanvasProject? current;
   @override
   State<CanvasSetup> createState() => _Setup();
 }
 
 class _Setup extends State<CanvasSetup> {
-  final recent = CanvasProject.recent();
+  late final recent = CanvasProject.recent();
   final w = TextEditingController(text: '1080'),
       h = TextEditingController(text: '1080');
   int background = 0;
@@ -51,6 +54,19 @@ class _Setup extends State<CanvasSetup> {
     TextEditingController(text: 'FFFFFF'),
     TextEditingController(text: '5266EC'),
   ];
+  @override
+  void initState() {
+    super.initState();
+    final source = widget.current;
+    if (source == null) return;
+    w.text = source.width.toString();
+    h.text = source.height.toString();
+    background = source.colors.length;
+    for (final (i, v) in source.colors.indexed) {
+      colors[i].text = v.toRadixString(16).substring(2).toUpperCase();
+    }
+  }
+
   @override
   void dispose() {
     for (final field in [w, h, ...colors]) {
@@ -75,37 +91,40 @@ class _Setup extends State<CanvasSetup> {
                 'Studio Canvas',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              FutureBuilder(
-                future: recent,
-                builder: (context, snapshot) {
-                  final projects = snapshot.data ?? [];
-                  if (projects.isEmpty) return const SizedBox(height: 12);
-                  return Column(
-                    children: [
-                      for (final (i, p) in projects.indexed)
-                        ListTile(
-                          leading: const Icon(Icons.history),
-                          title: Text(
-                            i == 0
-                                ? t(
-                                    'Lanjutkan proyek terakhir',
-                                    'Resume latest project',
-                                  )
-                                : p.dimensions,
+              if (widget.current == null)
+                FutureBuilder(
+                  future: recent,
+                  builder: (context, snapshot) {
+                    final projects = snapshot.data ?? [];
+                    if (projects.isEmpty) return const SizedBox(height: 12);
+                    return Column(
+                      children: [
+                        for (final (i, p) in projects.indexed)
+                          ListTile(
+                            leading: const Icon(Icons.history),
+                            title: Text(
+                              i == 0
+                                  ? t(
+                                      'Lanjutkan proyek terakhir',
+                                      'Resume latest project',
+                                    )
+                                  : p.dimensions,
+                            ),
+                            subtitle: Text(
+                              '${p.dimensions} · ${p.file.lastModifiedSync().toString().substring(0, 16)}',
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.pop(context, p),
                           ),
-                          subtitle: Text(
-                            '${p.dimensions} · ${p.file.lastModifiedSync().toString().substring(0, 16)}',
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.pop(context, p),
-                        ),
-                      const Divider(),
-                    ],
-                  );
-                },
-              ),
+                        const Divider(),
+                      ],
+                    );
+                  },
+                ),
               Text(
-                t('Kanvas baru', 'New canvas'),
+                widget.current == null
+                    ? t('Kanvas baru', 'New canvas')
+                    : t('Ukuran dan latar', 'Size and background'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               Wrap(
@@ -194,15 +213,16 @@ class _Setup extends State<CanvasSetup> {
                           }
                           final dir = await CanvasProject.root();
                           final p = CanvasProject(
-                            Directory(
-                              '${dir.path}/${DateTime.now().microsecondsSinceEpoch}',
-                            ),
+                            widget.current?.directory ??
+                                Directory(
+                                  '${dir.path}/${DateTime.now().microsecondsSinceEpoch}',
+                                ),
                             int.parse(w.text),
                             int.parse(h.text),
                             palette,
                             [],
                           );
-                          p.save([]);
+                          if (widget.current == null) p.save([]);
                           if (context.mounted) Navigator.pop(context, p);
                         } catch (_) {
                           if (context.mounted) {
@@ -222,7 +242,11 @@ class _Setup extends State<CanvasSetup> {
                           if (mounted) setState(() => busy = false);
                         }
                       },
-                child: Text(t('Buat kanvas', 'Create canvas')),
+                child: Text(
+                  widget.current == null
+                      ? t('Buat kanvas', 'Create canvas')
+                      : t('Terapkan', 'Apply'),
+                ),
               ),
             ],
           ),
@@ -240,7 +264,49 @@ class CanvasStudio extends ConsumerStatefulWidget {
 }
 
 class _Studio extends ConsumerState<CanvasStudio> with WidgetsBindingObserver {
-  CanvasProject get project => widget.project;
+  late CanvasProject project = widget.project;
+  bool? drawing;
+  void draw(bool bezier) => setState(() => drawing = bezier);
+  void append(CreativeLayer layer) {
+    setState(() {
+      drawing = null;
+      selected = layers.length;
+    });
+    update([...layers, layer]);
+  }
+
+  void remove(int i) {
+    select(i - 1);
+    update([...layers]..removeAt(i));
+  }
+
+  Future<void> editText(int i) async {
+    final item = layers[i];
+    final value = await creativeInput(context, item.text);
+    if (mounted && value != null) {
+      update([...layers]..[i] = item.change({'text': value}));
+    }
+  }
+
+  void applySettings(CanvasProject next) {
+    setState(() => project = next);
+    dirty = true;
+    save();
+  }
+
+  void transparent() => applySettings(
+    CanvasProject(project.directory, project.width, project.height, [], layers),
+  );
+  Future<void> settings() async {
+    final next = await showModalBottomSheet<CanvasProject>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (_) => CanvasSetup(current: project),
+    );
+    if (mounted && next != null) applySettings(next);
+  }
+
   final photos = <String, ui.Image>{};
   Timer? debounce;
   bool busy = true, failed = false, dirty = false, saveError = false;
@@ -505,21 +571,73 @@ class _Studio extends ConsumerState<CanvasStudio> with WidgetsBindingObserver {
                                     },
                                   ),
                                 ),
-                                IconButton(
-                                  icon: Icon(
-                                    l.hidden
-                                        ? Icons.visibility_off
-                                        : Icons.visibility_outlined,
-                                  ),
-                                  onPressed: () =>
-                                      patch(i, {'hidden': !l.hidden}),
-                                ),
-                                IconButton(
-                                  icon: Icon(
-                                    l.locked ? Icons.lock : Icons.lock_open,
-                                  ),
-                                  onPressed: () =>
-                                      patch(i, {'locked': !l.locked}),
+                                Column(
+                                  children: [
+                                    Row(
+                                      children: [
+                                        IconButton(
+                                          icon: Icon(
+                                            l.locked
+                                                ? Icons.lock
+                                                : Icons.lock_open,
+                                          ),
+                                          onPressed: () =>
+                                              patch(i, {'locked': !l.locked}),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.edit_outlined),
+                                          onPressed: l.locked
+                                              ? null
+                                              : () async {
+                                                  if (l.kind ==
+                                                      LayerKind.text) {
+                                                    await editText(i);
+                                                    if (ctx.mounted) {
+                                                      refresh(() {});
+                                                    }
+                                                  } else {
+                                                    if (l.hidden) {
+                                                      patch(i, {
+                                                        'hidden': false,
+                                                      });
+                                                    }
+                                                    select(i);
+                                                    Navigator.pop(ctx);
+                                                  }
+                                                },
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      children: [
+                                        IconButton(
+                                          icon: Icon(
+                                            l.hidden
+                                                ? Icons.visibility_off
+                                                : Icons.visibility_outlined,
+                                          ),
+                                          onPressed: () =>
+                                              patch(i, {'hidden': !l.hidden}),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                          ),
+                                          onPressed: l.locked
+                                              ? null
+                                              : () {
+                                                  checked.clear();
+                                                  remove(i);
+                                                  if (layers.isEmpty) {
+                                                    Navigator.pop(ctx);
+                                                  } else {
+                                                    refresh(() {});
+                                                  }
+                                                },
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -631,11 +749,25 @@ class _Studio extends ConsumerState<CanvasStudio> with WidgetsBindingObserver {
                                     project.colors,
                                     preview: true,
                                   ),
-                                  child: CreativeOverlay(
-                                    selected: i,
-                                    select: select,
-                                    photos: photos,
-                                  ),
+                                  child: drawing != null
+                                      ? Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            CustomPaint(
+                                              painter: CreativePainter(
+                                                layers,
+                                                photos: photos,
+                                              ),
+                                            ),
+                                            _Sketch(drawing!, append),
+                                          ],
+                                        )
+                                      : CreativeOverlay(
+                                          canvasMode: true,
+                                          selected: i,
+                                          select: select,
+                                          photos: photos,
+                                        ),
                                 ),
                               ),
                             ),
@@ -643,32 +775,23 @@ class _Studio extends ConsumerState<CanvasStudio> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        TextButton.icon(
-                          onPressed: addPhotos,
-                          icon: const Icon(Icons.add_photo_alternate_outlined),
-                          label: Text(t('Foto', 'Photo')),
+                    if (drawing != null)
+                      ListTile(
+                        title: Text(
+                          drawing!
+                              ? t(
+                                  'Ketuk titik awal, kontrol, dan akhir',
+                                  'Tap start, control and end points',
+                                )
+                              : t('Geser untuk menggambar', 'Drag to draw'),
                         ),
-                        TextButton.icon(
-                          onPressed: layers.isEmpty ? null : manage,
-                          icon: const Icon(Icons.layers_outlined),
-                          label: Text('Layers (${layers.length})'),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() => drawing = null),
                         ),
-                      ],
-                    ),
-                    SizedBox(
-                      height: MediaQuery.sizeOf(context).height * .28,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: CreativePanel(
-                          frame: project.size,
-                          selected: i,
-                          select: select,
-                        ),
-                      ),
-                    ),
+                      )
+                    else
+                      _CanvasDock(studio: this, index: i),
                   ],
                 ),
               ),

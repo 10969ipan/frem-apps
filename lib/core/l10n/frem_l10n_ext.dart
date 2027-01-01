@@ -76,7 +76,8 @@ extension FremL10nExt on AppLocalizations {
   // Home Screen & 6 Studio Tools
   String get trStudioFeatures => _t(id: 'Fitur Studio', en: 'Studio Tools', ja: 'スタジオ機能', zh: '工作室工具', ko: '스튜디오 도구');
   String get trQuickTools => _t(id: 'Alat cepat', en: 'Quick tools', ja: 'クイックツール', zh: '快捷工具', ko: '빠른 도구');
-  String get trSixTools => _t(id: '6 Alat', en: '6 Tools', ja: '6ツール', zh: '6项工具', ko: '6개 도구');
+  String get trSevenTools => _t(id: '7 Alat', en: '7 Tools', ja: '7ツール', zh: '7项工具', ko: '7개 도구');
+  String get trCanvasHint => _t(id: 'Buat desain atau lanjutkan proyek', en: 'Create a design or resume a project', ja: 'デザインを作成・再開', zh: '创建设计或继续项目', ko: '디자인 만들기 또는 프로젝트 이어가기');
   String get trNoRecentEdits => _t(id: 'Belum ada hasil edit', en: 'No recent edits yet', ja: '最近の編集はありません', zh: '暂无最近编辑', ko: '최근 편집 항목 없음');
   String get trNoRecentEditsDesc => _t(
         id: 'Pilih foto dari perangkat atau gunakan salah satu fitur studio di bawah untuk memulai.',

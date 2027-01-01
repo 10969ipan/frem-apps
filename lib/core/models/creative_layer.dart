@@ -13,6 +13,20 @@ class CreativeLayer {
     this.photo = '',
     this.aspect = 1,
     this.group = 0,
+    this.path = const [],
+    this.bezier = false,
+    this.padding = .27,
+    this.depth = 0,
+    this.mask = false,
+    this.crop = 0,
+    this.skew = 0,
+    this.curve = 0,
+    this.tilt = 0,
+    this.perspective = 0,
+    this.emboss = false,
+    this.inner = false,
+    this.cast = false,
+    this.texture = false,
     this.hidden = false,
     this.locked = false,
     this.blend = LayerBlend.normal,
@@ -41,6 +55,10 @@ class CreativeLayer {
   final String photo;
   final double aspect;
   final int group;
+  final List<double> path;
+  final bool bezier, mask, texture;
+  final double padding, depth, crop, skew, curve, tilt, perspective;
+  final bool emboss, inner, cast;
   final bool hidden, locked;
   final LayerBlend blend;
   bool get editable => !hidden && !locked;
@@ -53,6 +71,19 @@ class CreativeLayer {
 
   Map<String, dynamic> toJson() => {
     if (photo.isNotEmpty) ...{'photo': photo, 'aspect': aspect},
+    if (path.isNotEmpty) ...{'path': path, 'bezier': bezier},
+    if (mask) 'mask': true,
+    if (texture) 'texture': true,
+    if (padding != .27) 'padding': padding,
+    if (depth != 0) 'depth': depth,
+    if (crop != 0) 'crop': crop,
+    if (curve != 0) 'curve': curve,
+    if (tilt != 0) 'tilt': tilt,
+    if (perspective != 0) 'perspective': perspective,
+    if (emboss) 'emboss': true,
+    if (inner) 'inner': true,
+    if (cast) 'cast': true,
+    if (skew != 0) 'skew': skew,
     if (group != 0) 'group': group,
     if (hidden) 'hidden': true,
     if (locked) 'locked': true,
@@ -94,6 +125,22 @@ class CreativeLayer {
     return CreativeLayer(
       photo: map['photo'] as String? ?? '',
       aspect: value('aspect', 1, .001, 1000),
+      path: List.unmodifiable(
+        (map['path'] as List? ?? []).whereType<num>().map((n) => n.toDouble()),
+      ),
+      bezier: map['bezier'] == true,
+      mask: map['mask'] == true,
+      texture: map['texture'] == true,
+      padding: value('padding', .27, 0, 1),
+      depth: value('depth', 0, 0, .4),
+      crop: value('crop', 0, 0, .45),
+      curve: value('curve', 0, -1, 1),
+      tilt: value('tilt', 0, -1, 1),
+      perspective: value('perspective', 0, -.5, .5),
+      emboss: map['emboss'] == true,
+      inner: map['inner'] == true,
+      cast: map['cast'] == true,
+      skew: value('skew', 0, -.7, .7),
       group: map['group'] as int? ?? 0,
       hidden: map['hidden'] == true,
       locked: map['locked'] == true,
@@ -102,7 +149,12 @@ class CreativeLayer {
       text: map['text'] as String? ?? '',
       x: value('x', .5, 0, 1),
       y: value('y', .5, 0, 1),
-      size: value('size', .09, .025, map['photo'] == null ? .75 : 4),
+      size: value(
+        'size',
+        .09,
+        .025,
+        map['photo'] == null && map['path'] == null ? .75 : 64,
+      ),
       angle: value('angle', 0, -180, 180),
       opacity: value('opacity', 1, 0, 1),
       color: map['color'] as int? ?? 0xffffffff,

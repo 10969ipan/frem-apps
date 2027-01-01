@@ -93,6 +93,9 @@ Validasi perangkat masih diperlukan untuk gestur dua jari dan kesesuaian font an
 
 - **Basic dan Studio** mendukung perataan objek dan garis bantu yang mengikuti pusat kanvas atau objek lain.
 - **Studio Canvas** dibuka dari ikon di Beranda Studio. Mulai dari rasio 1:1, 4:5, 9:16, 16:9 atau ukuran sendiri (64–4096 piksel per sisi, maksimum 12 MP). Pilih latar transparan, solid atau gradasi dua warna.
+- Kartu **Studio Canvas** berada di urutan pertama Fitur Studio. Pintasan di sebelah kamera tetap tersedia.
+- Navigasi dua baris menampilkan alat sesuai kategori Tambah, Objek, Bentuk, Kanvas, dan Layers. Seret pegangan putar pada objek untuk mengatur sudut secara bebas.
+- Tambah mendukung tanggal, stiker emoji, gambar bebas, dan kurva Bézier tiga titik. Objek teks dapat memakai tekstur garis, kurva, emboss, bayangan, kedalaman, dan perspektif. Foto mendukung pangkas dari tengah serta mask oval.
 - Tambahkan foto, teks, dan simbol. Seret pegangan di panel Layers untuk mengurutkan objek. Centang beberapa layer untuk membuat grup, lalu geser, putar atau ubah ukurannya bersama. Layer terkunci atau tersembunyi tidak ikut bergerak.
 - Proyek dan salinan foto tersimpan lokal. Buka kembali dari Studio Canvas. Ekspor PNG atau WebP untuk mempertahankan transparansi, atau JPEG untuk latar putih.
 - Validasi perangkat mencakup pemulihan proyek setelah aplikasi ditutup, impor beberapa foto beresolusi tinggi, penggunaan memori, dan penyimpanan ke galeri Android.

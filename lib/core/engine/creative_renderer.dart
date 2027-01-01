@@ -51,14 +51,28 @@ class CreativePainter extends CustomPainter {
       final bounds = _draw(canvas, size, layer);
       final photo = photos[layer.photo];
       if (photo != null) {
+        canvas.save();
+        if (layer.mask) canvas.clipPath(Path()..addOval(bounds));
+        final imageRect = Rect.fromLTWH(
+          0,
+          0,
+          photo.width.toDouble(),
+          photo.height.toDouble(),
+        );
+        final cropped = Rect.fromCenter(
+          center: imageRect.center,
+          width: imageRect.width * (1 - 2 * layer.crop),
+          height: imageRect.height * (1 - 2 * layer.crop),
+        );
         canvas.drawImageRect(
           photo,
-          Rect.fromLTWH(0, 0, photo.width.toDouble(), photo.height.toDouble()),
+          cropped,
           bounds,
           Paint()
             ..filterQuality = FilterQuality.medium
             ..color = Colors.white.withValues(alpha: layer.opacity),
         );
+        canvas.restore();
       }
       if (layer.blend != LayerBlend.normal) {
         canvas.restore();
@@ -147,6 +161,33 @@ class CreativePainter extends CustomPainter {
     }
     final color = Color(l.color).withValues(alpha: l.opacity);
     final bg = Color(l.background).withValues(alpha: l.opacity);
+    if (l.path.length >= 4) {
+      final points = l.path;
+      final path = Path()..moveTo(points[0] * unit, points[1] * unit);
+      if (l.bezier && points.length == 6) {
+        path.quadraticBezierTo(
+          points[2] * unit,
+          points[3] * unit,
+          points[4] * unit,
+          points[5] * unit,
+        );
+      } else {
+        for (int n = 2; n + 1 < points.length; n += 2) {
+          path.lineTo(points[n] * unit, points[n + 1] * unit);
+        }
+      }
+      final width = unit * math.max(.003, l.stroke);
+      canvas?.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+      return path.getBounds().inflate(width / 2);
+    }
     if (l.kind != LayerKind.text) {
       final h = unit / 2;
       final path = Path();
@@ -206,8 +247,22 @@ class CreativePainter extends CustomPainter {
       );
       return rect;
     }
-    TextPainter make(bool outline) {
-      final paint = Paint()..color = outline ? bg : color;
+    TextPainter make(bool outline, {bool edge = false}) {
+      final paint = Paint()
+        ..color = edge
+            ? Colors.black.withValues(alpha: l.opacity * .7)
+            : outline
+            ? bg
+            : color;
+      if (l.texture && !outline && !edge) {
+        paint.shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(unit * .16, unit * .16),
+          [color, color, bg, bg],
+          [0, .5, .5, 1],
+          TileMode.repeated,
+        );
+      }
       if (outline) {
         paint
           ..style = PaintingStyle.stroke
@@ -230,7 +285,7 @@ class CreativePainter extends CustomPainter {
               if (l.strike) TextDecoration.lineThrough,
             ]),
             decorationColor: color,
-            shadows: l.shadow && !outline
+            shadows: l.shadow && !outline && !edge
                 ? [
                     Shadow(
                       color: Colors.black.withValues(alpha: l.opacity * .8),
@@ -249,8 +304,8 @@ class CreativePainter extends CustomPainter {
     final text = make(false);
     final rect = Rect.fromCenter(
       center: Offset.zero,
-      width: text.width + unit * .54,
-      height: text.height + unit * .22,
+      width: text.width + unit * l.padding * 2 + l.skew.abs() * text.height,
+      height: text.height + unit * (l.padding * .815 + l.curve.abs()),
     );
     if (canvas != null) {
       if (l.badge != TextBadge.none) {
@@ -278,13 +333,112 @@ class CreativePainter extends CustomPainter {
           paint,
         );
       }
+      canvas.save();
+      canvas.skew(l.skew, 0);
+      if (l.tilt != 0 || l.perspective != 0) {
+        final matrix = Matrix4.identity()
+          ..setEntry(3, 0, l.perspective / math.max(1, rect.width))
+          ..setEntry(3, 2, -.45 / math.max(1, rect.width))
+          ..rotateY(l.tilt * 1.2);
+        canvas.transform(matrix.storage);
+      }
+      // Preserve grapheme clusters (including emoji) when bending short labels.
+      final glyphPictures = <TextPainter, ui.Picture>{};
+      void paintRun(TextPainter run, Offset offset) {
+        if (l.curve == 0 || run.width <= 0) {
+          run.paint(canvas, offset);
+          return;
+        }
+        // Reuse the same curved glyphs across all depth and shadow passes.
+        final picture = glyphPictures.putIfAbsent(run, () {
+          final recorder = ui.PictureRecorder();
+          final recording = Canvas(recorder);
+          int start = 0;
+          for (final cluster in l.text.characters) {
+            final boxes = run.getBoxesForSelection(
+              TextSelection(
+                baseOffset: start,
+                extentOffset: start + cluster.length,
+              ),
+            );
+            start += cluster.length;
+            if (boxes.isEmpty || cluster.trim().isEmpty) continue;
+            final center = boxes.first.toRect().center;
+            final x = center.dx / run.width * 2 - 1;
+            final glyph = TextPainter(
+              text: TextSpan(text: cluster, style: run.text!.style),
+              textDirection: TextDirection.ltr,
+            )..layout();
+            recording.save();
+            recording.translate(
+              center.dx,
+              center.dy + l.curve * unit * (x * x - .5),
+            );
+            recording.rotate(math.atan(4 * l.curve * unit * x / run.width));
+            glyph.paint(recording, Offset(-glyph.width / 2, -glyph.height / 2));
+            recording.restore();
+            glyph.dispose();
+          }
+          return recorder.endRecording();
+        });
+        canvas.save();
+        canvas.translate(offset.dx, offset.dy);
+        canvas.drawPicture(picture);
+        canvas.restore();
+      }
+
       final offset = Offset(-text.width / 2, -text.height / 2);
+      if (l.depth > 0 || l.cast || l.emboss) {
+        final edge = make(false, edge: true);
+        if (l.cast) {
+          canvas.save();
+          canvas.translate(0, text.height * .65);
+          canvas.skew(-.6, 0);
+          canvas.scale(1, .24);
+          paintRun(edge, offset);
+          canvas.restore();
+        }
+        if (l.emboss) {
+          paintRun(edge, offset + Offset(1, 1) * unit * .045);
+          canvas.saveLayer(
+            rect,
+            Paint()
+              ..colorFilter = const ColorFilter.mode(
+                Colors.white70,
+                BlendMode.srcIn,
+              ),
+          );
+          paintRun(edge, offset - Offset(1, 1) * unit * .045);
+          canvas.restore();
+        }
+        if (l.depth > 0) {
+          for (int i = 12; i > 0; i--) {
+            paintRun(edge, offset + Offset(1, 1) * unit * l.depth * (i / 12));
+          }
+        }
+        edge.dispose();
+      }
       if (l.stroke > 0) {
         final outline = make(true);
-        outline.paint(canvas, offset);
+        paintRun(outline, offset);
         outline.dispose();
       }
-      text.paint(canvas, offset);
+      paintRun(text, offset);
+      if (l.inner) {
+        final edge = make(false, edge: true);
+        canvas.saveLayer(rect, Paint());
+        paintRun(edge, offset);
+        canvas.saveLayer(rect, Paint()..blendMode = BlendMode.dstOut);
+        paintRun(edge, offset + Offset(1, 1) * unit * .055);
+        canvas.restore();
+        canvas.restore();
+        edge.dispose();
+      }
+
+      for (final picture in glyphPictures.values) {
+        picture.dispose();
+      }
+      canvas.restore();
     }
     text.dispose();
     return rect;

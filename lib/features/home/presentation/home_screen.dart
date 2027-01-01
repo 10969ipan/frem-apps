@@ -249,7 +249,7 @@ class HomeScreen extends ConsumerWidget {
 
           const SizedBox(height: FremSpacing.gutterLg),
 
-          // Section 2: Studio Quick Features (6 tools)
+          // Section 2: Studio Quick Features
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -258,7 +258,7 @@ class HomeScreen extends ConsumerWidget {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               Text(
-                basic ? '${studioFeatures.length}' : l10n.trSixTools,
+                basic ? '${studioFeatures.length}' : l10n.trSevenTools,
                 style: FremTypography.mono(
                   fontSize: 11,
                   color: scheme.onSurfaceVariant,
@@ -267,6 +267,19 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: FremSpacing.gutterSm),
+          if (!basic) ...[
+            Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.dashboard_customize_outlined),
+                title: const Text('Studio Canvas'),
+                subtitle: Text(l10n.trCanvasHint),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openCanvas(context),
+              ),
+            ),
+            const SizedBox(height: FremSpacing.gutterSm),
+          ],
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
