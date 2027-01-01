@@ -216,6 +216,28 @@ void main() {
     expect(find.text('Hapus Latar'), findsOneWidget);
     expect(find.text('Auto').hitTestable(), findsOneWidget);
     expect(find.text('Film'), findsOneWidget);
+    await tester.tap(find.text('Teks'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byIcon(Icons.add).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(find.byType(TextFormField), 'Hello Frem');
+    await tester.pump();
+    await tester.tap(find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(FilledButton),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(editHistoryProvider).current.layers.single.text, 'Hello Frem');
+    await tester.tap(find.byIcon(Icons.east));
+    await tester.pump();
+    expect(container.read(editHistoryProvider).current.layers.length, 2);
+    edits.undo();
+    edits.undo();
+    await tester.pump();
+    expect(container.read(editHistoryProvider).current.layers, isEmpty);
     await tester.tap(find.text('Poles'));
     await tester.pump();
     expect(find.text('Poles Wajah'), findsOneWidget);

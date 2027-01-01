@@ -565,7 +565,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
       presetId: presetId,
       name: name,
       shaderIndex: shaderIndex,
-      config: config,
+      config: config.copyWith(layers: const []),
       usedAt: DateTime.now(),
     );
     final deduped = [
@@ -580,6 +580,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
   /// into the global preset clipboard for multi-photo pasting in Gallery/Batch Edit.
   void copyPresetToClipboard(EditConfig source, {required String label}) {
     final portable = source.copyWith(
+      layers: const [],
       crop: const CropAdjustment(),
       showOriginal: false,
       backgroundRemoval: source.backgroundRemoval.copyWith(
@@ -601,6 +602,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
         'custom-${DateTime.now().microsecondsSinceEpoch}-${state.customPresets.length}';
     final resolvedShader = config.preset.resolvedShaderIndex;
     final normalizedConfig = config.copyWith(
+      layers: const [],
       preset: config.preset.copyWith(
         presetId: id,
         shaderIndex: resolvedShader,
@@ -788,6 +790,7 @@ class PhotoLibraryController extends Notifier<PhotoLibraryState> {
     for (final id in photoIds) {
       final photo = state.photoById(id);
       var applied = sourceConfig.copyWith(
+        layers: nextConfigs[id]?.layers ?? const [],
         crop: nextConfigs[id]?.crop ?? const CropAdjustment(),
       );
       if (adaptRawTone && photo != null && photo.isRaw) {

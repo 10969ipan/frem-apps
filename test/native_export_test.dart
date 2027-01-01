@@ -10,6 +10,7 @@ import 'package:frem/core/engine/curve_lut.dart';
 import 'package:frem/core/engine/export_pipeline.dart';
 import 'package:frem/core/engine/native_color_export.dart';
 import 'package:frem/core/models/edit_config.dart';
+import 'package:frem/core/models/creative_layer.dart';
 import 'package:frem/core/models/export_options.dart';
 import 'package:frem/core/models/photo_asset.dart';
 import 'package:image/image.dart' as img;
@@ -50,6 +51,56 @@ void main() {
     });
     return output;
   }
+
+  test(
+    'creative layers export across tile boundaries and survive JSON',
+    () async {
+      const config = EditConfig(
+        layers: [
+          CreativeLayer(
+            kind: LayerKind.box,
+            color: 0xffff0000,
+            x: .8,
+            size: .5,
+            filled: true,
+          ),
+          CreativeLayer(
+            text: 'Frem',
+            x: .2,
+            color: 0xffffffff,
+            size: .24,
+            badge: TextBadge.pill,
+            background: 0xff0000ff,
+          ),
+        ],
+      );
+      final restored = EditConfig.fromJson(config.toJson());
+      expect(restored.toJson(), config.toJson());
+      expect(EditConfig.fromJson({}).layers, isEmpty);
+      final source = img.Image(width: 1280, height: 160);
+      final result = await render(
+        source,
+        restored,
+        const ExportOptions(
+          format: ExportFormat.pngTransparent,
+          includeExif: false,
+        ),
+      );
+      final image = img.decodePng(await result.readAsBytes())!;
+      for (final x in [1022, 1023, 1024, 1025]) {
+        expect(image.getPixel(x, 80).r, 255);
+        expect(image.getPixel(x, 80).g, 0);
+      }
+      expect(
+        image.where((p) => p.x < 500 && p.b > 200 && p.r < 10),
+        isNotEmpty,
+      );
+      expect(
+        image.where((p) => p.x < 500 && p.r > 200 && p.g > 200),
+        isNotEmpty,
+      );
+    },
+  );
 
   test('mode switches preserve history and in-flight export pixels', () async {
     SharedPreferences.setMockInitialValues({});

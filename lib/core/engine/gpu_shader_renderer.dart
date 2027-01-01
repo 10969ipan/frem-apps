@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../models/edit_config.dart';
 import '../services/app_preferences_provider.dart';
+import 'creative_renderer.dart';
 import 'curve_lut.dart';
 import 'grading_tint.dart';
 
@@ -49,6 +50,7 @@ class FremGpuPhotoView extends StatefulWidget {
     this.borderRadius = 16,
     this.applyCrop = true,
     this.overlay,
+    this.editingLayers = false,
     this.gridMode = EditorGridMode.off,
     this.showHorizonGrid = false,
     this.splitCompareX,
@@ -71,6 +73,7 @@ class FremGpuPhotoView extends StatefulWidget {
 
   /// Optional widget stacked directly over the exact photo canvas bounds (e.g. CropOverlay).
   final Widget? overlay;
+  final bool editingLayers;
 
   /// Composition overlay guide (Rule of Thirds, Golden Ratio, Diagonal).
   final EditorGridMode gridMode;
@@ -184,6 +187,9 @@ class FremGpuPhotoView extends StatefulWidget {
     ui.Image? rendered;
     try {
       painter.paint(canvas, Size(outW.toDouble(), outH.toDouble()));
+      if (!histogramSample && config.layers.isNotEmpty) {
+        CreativePainter(config.layers).paint(canvas, Size(outW.toDouble(),outH.toDouble()));
+      }
       picture = recorder.endRecording();
       rendered = await picture.toImage(outW, outH);
       final data = await rendered.toByteData(format: histogramSample ? ui.ImageByteFormat.rawStraightRgba : ui.ImageByteFormat.png);
@@ -260,6 +266,8 @@ class _FremGpuPhotoViewState extends State<FremGpuPhotoView> {
                     )
                   else
                     RawImage(image: image, fit: BoxFit.contain),
+                  if (!widget.editingLayers && widget.applyCrop && !widget.config.showOriginal && widget.config.layers.isNotEmpty)
+                    IgnorePointer(child:CustomPaint(painter:CreativePainter(widget.config.layers,split:widget.splitCompareXListenable))),
                   if (widget.showHorizonGrid)
                     IgnorePointer(
                       child: CustomPaint(

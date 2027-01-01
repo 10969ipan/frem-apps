@@ -72,7 +72,7 @@ class SettingsScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(right: FremSpacing.pageMargin),
             child: Center(
               child: Text(
-                'v1.2.1-beta.1',
+                'v1.3.0-beta.1',
                 style: FremTypography.mono(
                   fontSize: 11,
                   color: scheme.onSurfaceVariant,
@@ -1376,51 +1376,17 @@ class _SegmentMenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return InkWell(
+    return ListTile(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: FremSpacing.gutterSm + 2,
-          vertical: 13,
+      leading: Icon(
+          icon,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? Colors.white
+              : Theme.of(context).colorScheme.onSurface,
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(FremRadius.base),
-                border: Border.all(color: scheme.outlineVariant),
-              ),
-              child: Icon(icon, size: 18, color: scheme.primary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(
-              Symbols.chevron_right_rounded,
-              size: 19,
-              color: scheme.onSurfaceVariant,
-            ),
-          ],
-        ),
-      ),
+      title: Text(title),
+      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: const Icon(Icons.chevron_right),
     );
   }
 }

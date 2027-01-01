@@ -7,8 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const installedBuild = 4;
-const installedVersion = '1.2.1-beta.1';
+const installedBuild = 5;
+const installedVersion = '1.3.0-beta.1';
 const newsAsset = 'docs/updates.json';
 const _feed =
     'https://raw.githubusercontent.com/10969ipan/frem-apps/main/$newsAsset';

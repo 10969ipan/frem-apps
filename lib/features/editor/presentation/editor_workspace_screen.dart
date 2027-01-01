@@ -33,6 +33,7 @@ import '../../../core/widgets/frem_photo_thumb.dart';
 import '../background_removal/presentation/background_removal_panel.dart';
 import '../color_hsl/presentation/color_hsl_panel.dart';
 import '../crop/presentation/crop_overlay.dart';
+import '../creative/creative_tools.dart';
 import '../crop/presentation/crop_panel.dart';
 import '../detail/presentation/detail_panel.dart';
 import '../effects/presentation/effects_panel.dart';
@@ -51,6 +52,7 @@ enum EditorToolTab {
   detail,
   lensBlur,
   crop,
+  creative,
   retouch,
   masking,
   lens,
@@ -125,8 +127,15 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     EditorToolTab.light,
     EditorToolTab.color,
     EditorToolTab.crop,
+    EditorToolTab.creative,
     EditorToolTab.retouch,
   };
+  int _layerIndex = -1;
+  void _selectLayer(int index) => setState(() => _layerIndex = index);
+  int _layerFor(EditConfig config) =>
+      _layerIndex >= 0 && _layerIndex < config.layers.length
+          ? _layerIndex : config.layers.length - 1;
+
   bool get _basic => ref.read(workspaceProvider) == WorkspaceMode.basic;
   bool _showHistogram = true;
   bool _draggingHorizon = false;
@@ -829,6 +838,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         final copied = library.copiedPresetConfig;
         if (copied == null) return;
         final merged = copied.copyWith(
+          layers: history.current.layers,
           crop: history.current.crop,
           showOriginal: false,
         );
@@ -972,7 +982,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       });
     }
 
-    if (_proxy != null && _showHistogram && _lastHistConfig != history.current) {
+    if (_proxy != null && _showHistogram && _activeTab != EditorToolTab.creative && _lastHistConfig != history.current) {
       _cachedHistogram = HistogramAnalyzer.computeFromRgbaProxy(
         _proxy!.histogramRgba,
         history.current,
@@ -987,10 +997,12 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     final splitOverlayVisible =
         _splitCompareActive && !history.current.showOriginal;
     final isZoomed = _zoomScale > 1.03;
-    final canZoomPan = _activeTab != EditorToolTab.crop &&
+    final editingLayers = _activeTab == EditorToolTab.creative &&
+        !history.current.showOriginal && !splitOverlayVisible;
+    final canZoomPan = !editingLayers && _activeTab != EditorToolTab.crop &&
         !brushPaintingActive &&
         !splitOverlayVisible;
-    final canSwipePhotos = _slots.length > 1 &&
+    final canSwipePhotos = !editingLayers && _slots.length > 1 &&
         _activeTab != EditorToolTab.crop &&
         !brushPaintingActive &&
         !_draggingHorizon &&
@@ -1171,7 +1183,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
           child: LayoutBuilder(builder: (context, bounds) {
             final deck = bounds.maxHeight * .4;
-            final precise = _activeTab == EditorToolTab.crop || brushPaintingActive || splitOverlayVisible;
+            final precise = editingLayers || _activeTab == EditorToolTab.crop || brushPaintingActive || splitOverlayVisible;
             final overlap = precise ? 0.0 : deck * .24;
             final topInset = precise ? 0.0 : kToolbarHeight;
             return Stack(
@@ -1209,7 +1221,13 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             brushActive: brushPaintingActive,
                             brushSizeNormalized: _brushSize,
                             onBrushStroke: _handleBrushStroke,
-                            overlay: _activeTab == EditorToolTab.crop
+                            editingLayers: editingLayers,
+                            overlay: editingLayers
+                                ? CreativeOverlay(
+                                    selected: _layerFor(history.current),
+                                    select: _selectLayer,
+                                  )
+                                : _activeTab == EditorToolTab.crop
                                 ? CropOverlay(
                                     crop: history.current.crop,
                                     imageAspect: (() {
@@ -1259,7 +1277,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           );
                           return Stack(fit: StackFit.expand, children: [
                             photoView,
-                            if (_showHistogram && photo != null)
+                            if (_showHistogram && !editingLayers && photo != null)
                               LiveHistogramOverlay(
                                 topInset: topInset + (isZoomed ? 38 : 0),
                                 edge: budget.histogramEdge,
@@ -1363,8 +1381,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                         ),
                       ),
 
-                    // Bottom-left: Composition Grid toggle
-                    Positioned(
+                    // Keep the full canvas available for object gestures.
+                    if (!editingLayers) Positioned(
                       bottom: overlap + 8,
                       left: 8,
                       child: GestureDetector(
@@ -1501,7 +1519,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                       ),
 
                     // Bottom-right: Cycle Hasil -> Split Before/After -> Asli (+ hold peek)
-                    Positioned(
+                    if (!editingLayers) Positioned(
                       bottom: overlap + 8,
                       right: 8,
                       child: GestureDetector(
@@ -1649,6 +1667,12 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                     onTap: () => _selectTab(EditorToolTab.crop),
                                   ),
                                   _ToolTabButton(
+                                    icon: Icons.text_fields,
+                                    label: l10n.trTextLabel,
+                                    selected: _activeTab == EditorToolTab.creative,
+                                    onTap: () => _selectTab(EditorToolTab.creative),
+                                  ),
+                                  _ToolTabButton(
                                     icon: Symbols.face_retouching_natural_rounded,
                                     label: l10n.trTabRetouch,
                                     selected: _activeTab == EditorToolTab.retouch,
@@ -1696,47 +1720,25 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       (EditorToolTab.light, Symbols.wb_sunny_rounded, l10n.tabLight),
       (EditorToolTab.color, Symbols.palette_rounded, l10n.tabColor),
       (EditorToolTab.crop, Symbols.crop_rounded, l10n.trTabCrop),
+      (EditorToolTab.creative, Icons.text_fields, l10n.trTextLabel),
       (EditorToolTab.retouch, Symbols.face_retouching_natural_rounded, l10n.trTabRetouch),
       (EditorToolTab.masking, Symbols.content_cut_rounded, l10n.trToolBgRemoval),
     ];
-    return Row(
-      children: [
-        for (final (tab, icon, label) in tools)
-          Expanded(
-            child: Semantics(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final (tab, icon, label) in tools)
+            _ToolTabButton(
+              icon: icon,
+              label: label,
               selected: _activeTab == tab,
-              button: true,
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-                  foregroundColor: _activeTab == tab
-                      ? Theme.of(context).colorScheme.onPrimaryContainer
-                      : null,
-                  backgroundColor: _activeTab == tab
-                      ? Theme.of(context).colorScheme.primaryContainer
-                      : null,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(FremRadius.md),
-                  ),
-                ),
-                onPressed: tab == EditorToolTab.masking
-                    ? _openBackgroundRemoval
-                    : () => _selectTab(tab),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 23),
-                    const SizedBox(height: 4),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(label, style: const TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                ),
-              ),
+              onTap: tab == EditorToolTab.masking
+                  ? _openBackgroundRemoval
+                  : () => _selectTab(tab),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1758,7 +1760,13 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
   }
 
   void _selectTab(EditorToolTab tab) {
-    if (tab == EditorToolTab.crop) {
+    if (tab == EditorToolTab.creative) {
+      final config = ref.read(editHistoryProvider).current;
+      if (config.showOriginal) {
+        ref.read(editHistoryProvider.notifier).preview(config.copyWith(showOriginal: false));
+      }
+    }
+    if (tab == EditorToolTab.crop || tab == EditorToolTab.creative) {
       _resetZoom();
       _splitCompareActive = false;
     }
@@ -1796,6 +1804,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       EditorToolTab.effects => const EffectsPanel(),
       EditorToolTab.detail => const DetailPanel(),
       EditorToolTab.lensBlur => LensBlurPanel(usedMlKitMask: _usedMlKitMask),
+      EditorToolTab.creative => CreativePanel(
+        selected: _layerFor(ref.read(editHistoryProvider).current),
+        select: _selectLayer,
+      ),
       EditorToolTab.crop => CropPanel(
           photo: photo,
           imageWidth: _proxy?.previewImage.width ?? photo.width,

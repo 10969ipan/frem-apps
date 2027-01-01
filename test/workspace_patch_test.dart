@@ -66,11 +66,11 @@ void main() {
     'update checks cache, retry manually, and show once per new build',
     () async {
       var count = 0;
-      var build = 5;
+      var build = installedBuild + 1;
       Future<String> fetch() async {
         count++;
         return jsonEncode({
-          'version': '1.2.2-beta.$build',
+          'version': '1.3.1-beta.$build',
           'build': build,
           'news': {'en': 'Hello', 'id': 'Halo'},
         });
@@ -94,7 +94,7 @@ void main() {
       );
       await offline.check(manual: true);
       expect(offline.failed, isTrue);
-      expect(offline.release!.build, 6);
+      expect(offline.release!.build, installedBuild + 2);
       expect(await offline.claimPrompt(offline.release!), isFalse);
     },
   );
@@ -123,8 +123,8 @@ void main() {
     (tester) async {
       final service = FremUpdates(
         fetch: () async => jsonEncode({
-          'version': '1.3.0-beta.1',
-          'build': 5,
+          'version': '1.3.1-beta.1',
+          'build': installedBuild + 1,
           'news': {'en': 'New tools'},
         }),
       );

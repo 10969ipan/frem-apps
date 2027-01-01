@@ -144,6 +144,7 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
                         final EditConfig nextCfg;
                         if (preset.customConfig != null) {
                           nextCfg = preset.customConfig!.copyWith(
+                            layers: config.layers,
                             crop: config.crop,
                           );
                         } else {

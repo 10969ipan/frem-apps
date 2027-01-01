@@ -5,7 +5,7 @@
 | Status | Tahap 6 berlangsung. Uji regresi dan kamera emulator lulus. Uji perangkat fisik dan pengguna masih terbuka. |
 | Dasar | [Android v1.1.0-beta.1](https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1) |
 | Rilis beta | v1.2.0-beta.1 · Workspace Update |
-| Kandidat lokal | v1.2.1-beta.1 · Riwayat dan pembaruan |
+| Kandidat lokal | v1.3.0-beta.1 · Creative Tools |
 | Terakhir diperbarui | 1 Januari 2027 |
 
 ## 1. Tujuan
@@ -36,7 +36,7 @@ P0 wajib lolos sebelum beta. P1 perlu diuji melalui prototipe. Pembagian alat be
 | --- | --- | --- | --- |
 | Beranda | Pilih foto, kamera, lanjutkan edit | Akses lengkap alat studio dan pekerjaan terakhir | P1 |
 | Kamera | Otomatis, fokus sentuh | Kontrol manual, RAW + JPEG, alat bantu fokus sesuai perangkat | P1 |
-| Editor | Preset lengkap, cahaya, warna, crop, poles, hapus latar | Seluruh alat Basic, kurva RGB, HSL, masking, detail | P0 |
+| Editor | Preset lengkap, cahaya, warna, crop, poles, teks dan simbol, hapus latar | Seluruh alat Basic, kurva RGB, HSL, masking, detail | P0 |
 | Histogram editor | Tersembunyi secara default | Grafik transparan yang bisa disembunyikan | P0 |
 | Galeri | Pilih dan buka foto | Pilihan jamak dan edit batch | P1 |
 | Ekspor | Pilihan cepat termasuk resolusi asli | Kontrol format, kompresi, metadata, dan profil warna | P0 |
@@ -81,14 +81,23 @@ Kualitas maksimal ekspor dan performa adaptif berlaku di kedua mode. Kemampuan p
 | 5 · Integrasi | Kamera, galeri, ekspor, dan pengaturan | Tugas utama selesai pada kedua mode |
 | 6 · Validasi beta | Hasil pengujian perangkat, aksesibilitas, dan regresi | Semua P0 lulus dan tidak ada kehilangan edit |
 
-### Kandidat setelah evaluasi Workspace
+### v1.3.0-beta.1 · Creative Tools
+
+Di Basic dan Studio, buka **Teks** untuk menambahkan tulisan, badge, panah, atau bentuk ke foto. Atur font, ukuran, dan warna, lalu geser, putar, atau perbesar objek. Objek tersimpan bersama edit foto dan tidak ikut tersalin saat membagikan preset.
+
+Ikon daftar Pengaturan mengikuti gaya Pembaruan Aplikasi tanpa kotak. Ikon putih pada tema gelap dan mengikuti warna teks pada tema terang.
+
+Validasi perangkat masih diperlukan untuk gestur dua jari dan kesesuaian font antara pratinjau dan hasil ekspor.
+
+### Kandidat berikutnya
 
 Urutan dan versi berikut bersifat tentatif. Audit fitur yang sudah ada sebelum menetapkan pekerjaan baru.
 
 | Kandidat | Fokus riset | Bukti yang diperlukan |
 | --- | --- | --- |
-| v1.3 · Warna | Color wheels, Point Color, impor LUT .cube | Bandingkan warna pratinjau dan ekspor pada foto acuan |
-| v1.4 · Presisi | Mask bertingkat, gradien, riwayat, snapshot, salinan virtual | Uji pemulihan sesi, undo, dan konsumsi memori |
+| v1.4 · Kanvas Studio | Mulai dari kanvas kosong dengan teks, bentuk, dan foto | Uji penataan objek dan pemulihan proyek di ponsel |
+| Riset warna | Color wheels, Point Color, impor LUT .cube | Bandingkan warna pratinjau dan ekspor pada foto acuan |
+| Riset presisi | Mask bertingkat, gradien, riwayat, snapshot, salinan virtual | Uji pemulihan sesi, undo, dan konsumsi memori |
 | v1.5 · Kamera | Bantuan fokus, bracketing, pemrosesan RAW | Pastikan jalur data sensor DNG dan dukungan perangkat fisik |
 | v1.6 · Ekspor | Preset ekspor, ukuran target, privasi GPS | Periksa dimensi, ukuran, profil warna, dan metadata hasil |
 | v2.0 · Stabilitas | Evaluasi kesiapan rilis stabil | Tinjau regresi, kompatibilitas, dan laporan pengguna beta |
@@ -131,7 +140,7 @@ Seluruh 49 tes lulus dan analisis Flutter bersih. Tes mencakup migrasi, pembukaa
 
 ## Verifikasi tahap 4
 
-Basic menampilkan Preset, Cahaya, Warna, Crop, Poles, dan Hapus Latar. Kedua mode berbagi panel Preset lengkap dengan kategori, detail dan penyimpanan preset kustom. Crop menampilkan rasio dalam kisi 2 × 2 yang dapat digeser ke samping. Studio mempertahankan kurva RGB, HSL, grading, dan toolbar lengkap. Pemilihan Basic menyembunyikan histogram secara default. Pengguna tetap dapat mengaktifkannya melalui menu editor.
+Basic menampilkan Preset, Cahaya, Warna, Crop, Poles, Teks, dan Hapus Latar. Kedua mode berbagi panel Preset lengkap dengan kategori, detail dan penyimpanan preset kustom. Crop menampilkan rasio dalam kisi 2 × 2 yang dapat digeser ke samping. Studio mempertahankan kurva RGB, HSL, grading, dan toolbar lengkap. Pemilihan Basic menyembunyikan histogram secara default. Pengguna tetap dapat mengaktifkannya melalui menu editor.
 
 Reset Cahaya dan Warna di Basic hanya mengatur ulang slider umum. Tes memastikan nilai kurva dan HSL tetap tersimpan. Saat berganti foto dari Hapus Latar di Basic, editor kembali ke Preset agar efek tidak diterapkan otomatis pada foto berikutnya.
 

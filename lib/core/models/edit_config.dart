@@ -1,9 +1,12 @@
+import 'creative_layer.dart';
+
 /// Non-destructive editing state serialized as lightweight JSON.
 ///
 /// Undo/Redo stores immutable [EditConfig] snapshots instead of full bitmaps
 /// to keep RAM usage minimal on entry-level devices.
 class EditConfig {
   const EditConfig({
+    this.layers = const <CreativeLayer>[],
     this.light = const LightAdjustment(),
     this.color = const ColorAdjustment(),
     this.colorGrading = const ColorGradingAdjustment(),
@@ -34,6 +37,7 @@ class EditConfig {
     this.showOriginal = false,
   });
 
+  final List<CreativeLayer> layers;
   final LightAdjustment light;
   final ColorAdjustment color;
   final ColorGradingAdjustment colorGrading;
@@ -49,6 +53,7 @@ class EditConfig {
   final bool showOriginal;
 
   EditConfig copyWith({
+    List<CreativeLayer>? layers,
     LightAdjustment? light,
     ColorAdjustment? color,
     ColorGradingAdjustment? colorGrading,
@@ -64,6 +69,7 @@ class EditConfig {
     bool? showOriginal,
   }) {
     return EditConfig(
+      layers: layers ?? this.layers,
       light: light ?? this.light,
       color: color ?? this.color,
       colorGrading: colorGrading ?? this.colorGrading,
@@ -81,6 +87,7 @@ class EditConfig {
   }
 
   Map<String, dynamic> toJson() => {
+        if (layers.isNotEmpty) 'layers': layers.map((l)=>l.toJson()).toList(),
         'light': light.toJson(),
         'color': color.toJson(),
         'colorGrading': colorGrading.toJson(),
@@ -98,6 +105,8 @@ class EditConfig {
   factory EditConfig.fromJson(Map<String, dynamic> json) {
     final masksRaw = json['masks'] as List<dynamic>?;
     return EditConfig(
+      layers: (json['layers'] as List? ?? const []).whereType<Map<String,dynamic>>()
+          .map(CreativeLayer.fromJson).toList(growable:false),
       light: json['light'] is Map<String, dynamic>
           ? LightAdjustment.fromJson(json['light'] as Map<String, dynamic>)
           : const LightAdjustment(),

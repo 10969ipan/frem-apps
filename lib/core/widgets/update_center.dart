@@ -131,7 +131,12 @@ class UpdateRow extends ConsumerWidget {
       leading: Badge(
         isLabelVisible: newer,
         backgroundColor: Theme.of(context).colorScheme.primary,
-        child: const Icon(Icons.system_update_rounded),
+        child: Icon(
+          Icons.system_update_rounded,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? Colors.white
+              : Theme.of(context).colorScheme.onSurface,
+        ),
       ),
       title: Text(_Text.title(context)),
       subtitle: Text(

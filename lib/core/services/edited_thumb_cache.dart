@@ -50,6 +50,7 @@ abstract final class FremEditedThumbCache {
     if (config.backgroundRemoval.mode != BackgroundReplacementMode.none) {
       return true;
     }
+    if (config.layers.isNotEmpty) return true;
     if (config.lensBlur.isActive) return true;
     if (config.crop.isModified) return true;
     if (config.lens.horizonDegrees.abs() > 0.05 ||

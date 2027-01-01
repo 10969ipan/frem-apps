@@ -15,6 +15,7 @@ import '../models/photo_asset.dart';
 import '../services/app_preferences_provider.dart';
 import '../services/background_export.dart';
 import '../services/gallery_saver_service.dart';
+import 'creative_renderer.dart';
 import 'curve_lut.dart';
 import 'grading_tint.dart';
 import 'detail_blur.dart';
@@ -377,7 +378,24 @@ class FremExportPipeline {
       }
     });
 
-    final sub = receivePort.listen((msg) {
+    final layers = EditConfig.fromJson(payload.configJson).layers;
+    final sub = receivePort.listen((msg) async {
+      if (msg is _TileRequest) {
+        try {
+          final tile = await creativeTile(layers, ui.Size(msg.width.toDouble(),msg.height.toDouble()),
+            msg.x,msg.y,msg.w,msg.h);
+          try {
+            final data = await tile.toByteData(format:ui.ImageByteFormat.rawStraightRgba);
+            if(data==null) throw StateError('Empty layer tile');
+            msg.reply.send(TransferableTypedData.fromList([data.buffer.asUint8List()]));
+          } finally {
+            tile.dispose();
+          }
+        } catch(error) {
+          msg.reply.send(error.toString());
+        }
+        return;
+      }
       if (msg == null && !completer.isCompleted) {
         completer.completeError(StateError(
           _cancelled ? 'Export cancelled' : 'Export worker stopped',
@@ -515,15 +533,47 @@ class _ExportWorkerOutput {
   final int height;
 }
 
-void _exportIsolateEntry(_IsolateEnvelope env) {
-  final out = _runExportWorker(env.payload, env.sendPort);
+class _TileRequest {
+  const _TileRequest(this.reply,this.width,this.height,this.x,this.y,this.w,this.h);
+  final SendPort reply;
+  final int width,height,x,y,w,h;
+}
+
+Future<void> _compositeLayers(img.Image frame,SendPort port) async {
+  const edge=1024;
+  for(int y=0;y<frame.height;y+=edge){
+    for(int x=0;x<frame.width;x+=edge){
+      final w=math.min(edge,frame.width-x), h=math.min(edge,frame.height-y);
+      final reply=ReceivePort();
+      port.send(_TileRequest(reply.sendPort,frame.width,frame.height,x,y,w,h));
+      final data=await reply.first;
+      if(data is! TransferableTypedData) throw StateError('Layer render failed: $data');
+      final rgba=data.materialize().asUint8List();
+      for(int i=0;i<rgba.length;i+=4){
+        if(rgba[i+3]==0) continue;
+        final pixel=i~/4;
+        final dst=frame.getPixel(x+pixel%w,y+pixel~/w);
+        final srcA=rgba[i+3]/255;
+        final remain=(1-srcA)*dst.aNormalized;
+        final alpha=srcA+remain;
+        dst.rNormalized=(rgba[i]/255*srcA+dst.rNormalized*remain)/alpha;
+        dst.gNormalized=(rgba[i+1]/255*srcA+dst.gNormalized*remain)/alpha;
+        dst.bNormalized=(rgba[i+2]/255*srcA+dst.bNormalized*remain)/alpha;
+        if(frame.numChannels>=4) dst.aNormalized=alpha;
+      }
+    }
+  }
+}
+
+Future<void> _exportIsolateEntry(_IsolateEnvelope env) async {
+  final out = await _runExportWorker(env.payload, env.sendPort);
   env.sendPort.send(out);
 }
 
-_ExportWorkerOutput _runExportWorker(
+Future<_ExportWorkerOutput> _runExportWorker(
   _ExportWorkerPayload payload,
   SendPort sendPort,
-) {
+) async {
   final decoded = img.decodeImage(payload.bytes);
   if (decoded == null) {
     throw const FormatException('Unsupported or corrupt image');
@@ -1186,6 +1236,8 @@ _ExportWorkerOutput _runExportWorker(
       }
     }
   }
+
+  if (config.layers.isNotEmpty) await _compositeLayers(working, sendPort);
 
   if (payload.watermarkRgba != null &&
       payload.watermarkWidth > 0 &&
