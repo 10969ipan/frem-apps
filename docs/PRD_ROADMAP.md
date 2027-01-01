@@ -63,7 +63,7 @@ Kualitas maksimal ekspor dan performa adaptif berlaku di kedua mode. Kemampuan p
 
 **Kondisi awal** — [Painter histogram](../lib/features/editor/widgets/live_histogram_overlay.dart) menggambar label 0 dan 255, persentase piksel, serta informasi kamera.
 
-- [x] Tampilkan kurva RGB dan luminans pada latar transparan di kanan atas foto. Area kosong di bawah grafik ikut dihapus.
+- [x] Tampilkan tiga kurva RGB di kiri atas foto, di bawah navigasi. Gunakan latar gelap semitransparan tanpa kisi atau kurva luminans.
 - [x] Tidak ada angka sumbu, persentase, ISO, aperture, legenda teks, atau peringatan clipping pada overlay. Metadata foto tetap utuh.
 - [ ] Grafik mengikuti perubahan edit dan tetap berada di dalam batas foto saat zoom, geser, crop, atau rotasi. Sentuhan diteruskan ke foto.
 - [ ] Periksa foto terang, gelap, potret, dan lanskap pada tema terang dan gelap. Bandingkan keterbacaan pada batas preview 540, 720, dan 1080 px.

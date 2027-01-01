@@ -43,6 +43,10 @@ internal class CameraSettings(private val info: C) {
     }
     private var manualExposure = false
     private var manualFocus = false
+    val autofocusEnabled get() = !manualFocus && !focusLock
+    val canTriggerFocus = R.CONTROL_AF_MODE_AUTO in af
+    val needsFocusTrigger = canTriggerFocus && R.CONTROL_AF_MODE_CONTINUOUS_PICTURE !in af
+
     private var iso = 100
     private var shutter = 10_000_000L
     private var focus = 0f
@@ -150,6 +154,10 @@ internal class CameraSettings(private val info: C) {
             set(R.LENS_FOCUS_DISTANCE, focus)
         } else if (R.CONTROL_AF_MODE_CONTINUOUS_PICTURE in af) {
             set(R.CONTROL_AF_MODE, R.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+        } else if (canTriggerFocus) {
+            set(R.CONTROL_AF_MODE, R.CONTROL_AF_MODE_AUTO)
+        } else if (R.CONTROL_AF_MODE_CONTINUOUS_VIDEO in af) {
+            set(R.CONTROL_AF_MODE, R.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
         }
     }
 }

@@ -65,7 +65,7 @@ void main() {
               final graph = tester.getRect(
                 find.byKey(const ValueKey('photo-histogram')),
               );
-              expect(graph.topRight, photo.topRight + const Offset(-7, 7));
+              expect(graph.topLeft, photo.topLeft + const Offset(7, 7));
               expect(photo.contains(graph.bottomLeft), isTrue);
             }
             await tester.pumpWidget(const SizedBox.shrink());
@@ -117,20 +117,21 @@ void main() {
     await show(const EditConfig());
     final graph = find.byKey(const ValueKey('photo-histogram'));
     final view = tester.getRect(find.byType(LiveHistogramOverlay));
-    expect(tester.getTopRight(graph), view.topRight + const Offset(-107, 7));
+    expect(tester.getTopLeft(graph), view.topLeft + const Offset(107, 7));
     await tester.tapAt(tester.getCenter(graph));
     expect(taps, 1);
     zoom.value = Matrix4.diagonal3Values(2, 2, 1);
     await tester.pump();
-    expect(tester.getTopRight(graph), view.topRight + const Offset(-7, 7));
+    // The image starts 100 px from the left and scales about the origin.
+    expect(tester.getTopLeft(graph), view.topLeft + const Offset(207, 7));
     zoom.value = Matrix4.translationValues(-450, 0, 0)
       ..scaleByDouble(2, 2, 1, 1);
     await tester.pump();
-    expect(tester.getTopRight(graph), view.topRight + const Offset(-257, 7));
+    expect(tester.getTopLeft(graph), view.topLeft + const Offset(7, 7));
     expect(tester.getRect(graph).left, greaterThan(view.left));
     zoom.value = Matrix4.identity();
     await show(const EditConfig(crop: CropAdjustment(quarterTurns: 1)));
-    expect(tester.getTopRight(graph), view.topRight + const Offset(-7, 107));
+    expect(tester.getTopLeft(graph), view.topLeft + const Offset(7, 107));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

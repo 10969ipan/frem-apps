@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/theme/frem_tokens.dart';
 import '../../../../core/engine/edit_history_controller.dart';
@@ -11,14 +10,9 @@ import 'tone_curve_editor.dart';
 
 /// Light & RGB Tone Curve panel (`editor_cahaya_kurva`).
 class LightCurvePanel extends ConsumerStatefulWidget {
-  const LightCurvePanel({
-    this.basic = false,
-    required this.onAutoLight,
-    super.key,
-  });
+  const LightCurvePanel({this.basic = false, super.key});
 
   final bool basic;
-  final VoidCallback onAutoLight;
 
   @override
   ConsumerState<LightCurvePanel> createState() => _LightCurvePanelState();
@@ -82,39 +76,6 @@ class _LightCurvePanelState extends ConsumerState<LightCurvePanel> {
                 ),
               ),
             const Spacer(),
-            InkWell(
-              borderRadius: BorderRadius.circular(FremRadius.full),
-              onTap: widget.onAutoLight,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(FremRadius.full),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Symbols.auto_fix_high_rounded,
-                      size: 13,
-                      color: scheme.primary,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      l10n.autoLabel,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelSmall?.copyWith(color: scheme.onSurface),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
             GestureDetector(
               onTap: () => ctrl.update(
                 config.copyWith(

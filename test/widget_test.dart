@@ -182,6 +182,9 @@ void main() {
 
     // Photo counter badge shows 1 / 2, no "Kontrol Pro" badge, and ALL 6 Effects sliders stacked vertically
     expect(find.text('1 / 2'), findsOneWidget);
+    expect(find.byType(FremLogo), findsNothing);
+    expect(tester.widget<AppBar>(find.byType(AppBar)).backgroundColor, Colors.transparent);
+    expect(find.text('Auto').hitTestable(), findsOneWidget);
     expect(find.text('Kontrol Pro'), findsNothing);
     expect(find.text('Frame'), findsNothing);
     expect(find.text('Tekstur'), findsOneWidget);
@@ -211,6 +214,7 @@ void main() {
     expect(container.read(editHistoryProvider), same(before));
     expect(find.byIcon(Symbols.details_rounded), findsNothing);
     expect(find.text('Hapus Latar'), findsOneWidget);
+    expect(find.text('Auto').hitTestable(), findsOneWidget);
     expect(find.text('Film'), findsOneWidget);
     await tester.tap(find.text('Poles'));
     await tester.pump();
@@ -226,6 +230,7 @@ void main() {
     await tester.tap(find.text('Cahaya'));
     await tester.pump();
     expect(find.text('Kurva RGB'), findsNothing);
+    expect(find.text('Auto'), findsOneWidget);
     await tester.tap(find.text('Reset'));
     await tester.pump();
     final light = container.read(editHistoryProvider).current.light;

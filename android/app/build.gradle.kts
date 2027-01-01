@@ -38,6 +38,9 @@ android {
         }
     }
 
+    // Compress native libraries in universal APKs. Android extracts them on install.
+    packaging.jniLibs.useLegacyPackaging = true
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")

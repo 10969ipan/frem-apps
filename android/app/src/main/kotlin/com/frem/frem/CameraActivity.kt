@@ -29,9 +29,11 @@ import kotlin.math.min
 @Suppress("DEPRECATION")
 class CameraActivity : Activity(), SurfaceHolder.Callback {
     private val basic by lazy { intent.getBooleanExtra("basic", false) }
+    private lateinit var focusMarker: View
     private var focusRegion: MeteringRectangle? = null
     private val restoreFocus = Runnable {
         focusRegion = null
+        focusMarker.visibility = View.GONE
         if (!shooting && session != null) repeatPreview()
     }
     private val main = Handler(Looper.getMainLooper())
@@ -104,6 +106,14 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         frame.addView(preview)
         guides = CameraGuides(this, preview)
         frame.addView(guides)
+        focusMarker = View(this).apply {
+            visibility = View.GONE
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setStroke(dp(2), accent)
+            }
+        }
+        frame.addView(focusMarker, FrameLayout.LayoutParams(dp(52), dp(52)))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
         frame.setBackgroundColor(Color.BLACK)
         zoomBar = row().apply {
@@ -184,6 +194,7 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         generation++
         main.removeCallbacks(restoreFocus)
         focusRegion = null
+        focusMarker.visibility = View.GONE
         preview.setOnTouchListener(null)
         guides.refresh(false)
         raw?.close()
@@ -228,9 +239,11 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
         if (!basic) {
             top("AUTO") {
                 settings.reset()
+                focusRegion = null
+                focusMarker.visibility = View.GONE
                 mode = ""
                 slider.visibility = View.GONE
-                repeatPreview()
+                repeatPreview(triggerFocus = settings.needsFocusTrigger)
             }
         }
         val format = top(if (rawEnabled) "RAW+J" else "JPEG") {
@@ -371,7 +384,8 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
                 it.second[C.LENS_FACING] in listOf(C.LENS_FACING_FRONT, C.LENS_FACING_BACK) })
                 View.VISIBLE else View.INVISIBLE
             settings = CameraSettings(info)
-            if (basic) enableTapFocus(info) else configureControls()
+            enableTapFocus(info)
+            if (!basic) configureControls()
             val map = info[C.SCALER_STREAM_CONFIGURATION_MAP]!!
             val rawSize = if (Build.VERSION.SDK_INT >= 29 &&
                 info[C.REQUEST_AVAILABLE_CAPABILITIES]?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_RAW) == true)
@@ -419,7 +433,7 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
                                     guides.refresh(true)
                                     shutter.alpha = 1f
                                     shutter.isEnabled = true
-                                    repeatPreview()
+                                    repeatPreview(triggerFocus = settings.needsFocusTrigger)
                                 }
                                 override fun onConfigureFailed(s: CameraCaptureSession) {
                                     if (generation == token) recoverSession()
@@ -459,10 +473,10 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
 
     private fun enableTapFocus(info: C) {
         val sensor = info[C.SENSOR_INFO_ACTIVE_ARRAY_SIZE] ?: return
-        if ((info[C.CONTROL_MAX_REGIONS_AF] ?: 0) < 1 ||
-            info[C.CONTROL_AF_AVAILABLE_MODES]?.contains(CaptureRequest.CONTROL_AF_MODE_AUTO) != true) return
+        if (!settings.canTriggerFocus) return
+        val supportsRegion = (info[C.CONTROL_MAX_REGIONS_AF] ?: 0) > 0
         preview.setOnTouchListener { view, event ->
-            if (event.action == MotionEvent.ACTION_UP && !shooting && session != null) {
+            if (event.action == MotionEvent.ACTION_UP && !shooting && settings.autofocusEnabled && session != null) {
                 view.performClick()
                 val u = event.x / view.width
                 val x = if (facing == C.LENS_FACING_FRONT) 1f - u else u
@@ -478,7 +492,10 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
                     .coerceIn(sensor.left, sensor.right - size)
                 val top = (sensor.top + sy * sensor.height() - size / 2).toInt()
                     .coerceIn(sensor.top, sensor.bottom - size)
-                focusRegion = MeteringRectangle(left, top, size, size, 1000)
+                focusRegion = if (supportsRegion) MeteringRectangle(left, top, size, size, 1000) else null
+                focusMarker.x = view.x + (if (supportsRegion) event.x else view.width / 2f) - dp(26)
+                focusMarker.y = view.y + (if (supportsRegion) event.y else view.height / 2f) - dp(26)
+                focusMarker.visibility = View.VISIBLE
                 main.removeCallbacks(restoreFocus)
                 repeatPreview(triggerFocus = true)
                 main.postDelayed(restoreFocus, 3000)
@@ -488,6 +505,7 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun applyFocus(request: CaptureRequest.Builder) {
+        if (!settings.autofocusEnabled) return
         focusRegion?.let {
             request.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
             request.set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(it))
@@ -502,7 +520,9 @@ class CameraActivity : Activity(), SurfaceHolder.Callback {
             settings.applyTo(request)
             applyFocus(request)
             session?.setRepeatingRequest(request.build(), metering, main)
-            if (triggerFocus) {
+            if (triggerFocus && settings.autofocusEnabled) {
+                request.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL)
+                session?.capture(request.build(), null, main)
                 request.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
                 session?.capture(request.build(), null, main)
             }

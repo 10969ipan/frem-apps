@@ -955,7 +955,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
     if (photo == null && !_loadingPhoto && currentSlot.deviceEntity == null) {
       return Scaffold(
-        appBar: AppBar(title: const FremLogo(height: 18)),
+        appBar: AppBar(backgroundColor: Colors.transparent),
         body: Center(
           child: FilledButton(
             onPressed: () => context.go('/home'),
@@ -1004,7 +1004,25 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     return PopScope(
       onPopInvokedWithResult: (_, _) => _syncToLibrary(onlyIfModified: true),
       child: Scaffold(
+        extendBodyBehindAppBar: true,
+        backgroundColor: Colors.black,
         appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          flexibleSpace: const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.black54, Colors.transparent],
+                ),
+              ),
+            ),
+          ),
           leading: IconButton(
             visualDensity: VisualDensity.compact,
             icon: const Icon(Symbols.arrow_back_rounded, size: 21),
@@ -1017,7 +1035,6 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const FremLogo(height: 17),
               if (photo?.isRaw == true) ...[
                 const SizedBox(width: 6),
                 Container(
@@ -1150,14 +1167,20 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
             const SizedBox(width: 2),
           ],
         ),
-        body: Column(
-          children: [
-            // Top 60%: Edge-to-Edge Photo Canvas with Pinch-to-Zoom & Split Before/After
-            Expanded(
-              flex: 60,
-              child: Container(
-                color: scheme.surfaceContainerLowest,
-                padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+        body: Padding(
+          padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
+          child: LayoutBuilder(builder: (context, bounds) {
+            final deck = bounds.maxHeight * .4;
+            final precise = _activeTab == EditorToolTab.crop || brushPaintingActive || splitOverlayVisible;
+            final overlap = precise ? 0.0 : deck * .24;
+            final topInset = precise ? 0.0 : kToolbarHeight;
+            return Stack(
+              children: [
+            Positioned.fill(
+              top: precise ? kToolbarHeight : 0,
+              bottom: deck - overlap,
+              child: ColoredBox(
+                color: Colors.black,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -1238,6 +1261,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             photoView,
                             if (_showHistogram && photo != null)
                               LiveHistogramOverlay(
+                                topInset: topInset + (isZoomed ? 38 : 0),
                                 edge: budget.histogramEdge,
                                 delayMs: budget.delayMs,
                                 image: _proxy!.previewImage,
@@ -1260,7 +1284,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
                     if (brushPaintingActive)
                       Positioned(
-                        top: 8,
+                        top: topInset + 8,
                         left: 8,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -1301,7 +1325,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
                     if (isZoomed)
                       Positioned(
-                        top: 8,
+                        top: topInset + 8,
                         left: 8,
                         child: GestureDetector(
                           onTap: _resetZoom,
@@ -1341,7 +1365,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
                     // Bottom-left: Composition Grid toggle
                     Positioned(
-                      bottom: 8,
+                      bottom: overlap + 8,
                       left: 8,
                       child: GestureDetector(
                         onTap: () {
@@ -1404,7 +1428,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                     // Bottom-center: Swipe photo switcher pill
                     if (canSwipePhotos)
                       Positioned(
-                        bottom: 8,
+                        bottom: overlap + 8,
                         left: 0,
                         right: 0,
                         child: Center(
@@ -1478,7 +1502,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
                     // Bottom-right: Cycle Hasil -> Split Before/After -> Asli (+ hold peek)
                     Positioned(
-                      bottom: 8,
+                      bottom: overlap + 8,
                       right: 8,
                       child: GestureDetector(
                         onTap: () =>
@@ -1535,17 +1559,10 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
               ),
             ),
 
-            // Bottom 40%: Elevated Full-Width Vertical Precision Control Deck
-            Expanded(
-              flex: 40,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(FremRadius.lg),
-                  ),
-                  border: Border(top: BorderSide(color: scheme.outlineVariant)),
-                ),
+            Positioned(
+              left: 0, right: 0, bottom: 0, height: deck,
+              child: ColoredBox(
+                color: scheme.surfaceContainerLow.withValues(alpha: .91),
                 child: SafeArea(
                   top: false,
                   child: Column(
@@ -1573,7 +1590,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                       Container(
                         padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
                         decoration: BoxDecoration(
-                          color: scheme.surfaceContainerLow,
+                          color: Colors.transparent,
                           border: Border(
                             top: BorderSide(
                               color:
@@ -1581,7 +1598,15 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             ),
                           ),
                         ),
-                        child: _basic
+                        child: Row(children: [
+                          _ToolTabButton(
+                            icon: Symbols.auto_fix_high_rounded,
+                            label: l10n.autoLabel,
+                            selected: false,
+                            onTap: _runAutoLight,
+                          ),
+                          SizedBox(height: 32, child: VerticalDivider(width: 5, color: scheme.outlineVariant)),
+                          Expanded(child: _basic
                             ? _basicToolbar(l10n)
                             : SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
@@ -1649,7 +1674,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                   ),
                                 ],
                               ),
-                            ),
+                            )),
+                        ]),
                       ),
                     ],
                   ),
@@ -1657,6 +1683,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
               ),
             ),
           ],
+        );
+          }),
         ),
       ),
     );
@@ -1763,7 +1791,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     }
 
     return switch (_activeTab) {
-      EditorToolTab.light => LightCurvePanel(basic: _basic, onAutoLight: _runAutoLight),
+      EditorToolTab.light => LightCurvePanel(basic: _basic),
       EditorToolTab.color => ColorHslPanel(basic: _basic),
       EditorToolTab.effects => const EffectsPanel(),
       EditorToolTab.detail => const DetailPanel(),

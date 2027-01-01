@@ -10,6 +10,7 @@ import '../../../core/models/edit_config.dart';
 
 class LiveHistogramOverlay extends StatefulWidget {
   const LiveHistogramOverlay({
+    this.topInset = 0,
     this.edge = 192,
     this.delayMs = 120,
     required this.image,
@@ -20,6 +21,7 @@ class LiveHistogramOverlay extends StatefulWidget {
     required this.histogram,
     super.key,
   });
+  final double topInset;
   final int edge, delayMs;
   final ui.Image image;
   final ui.Image? mask;
@@ -129,24 +131,24 @@ class _LiveHistogramOverlayState extends State<LiveHistogramOverlay> {
           return AnimatedBuilder(
             animation: widget.zoom,
             builder: (_, child) {
-              final visible = MatrixUtils.transformRect(
-                widget.zoom.value,
-                photo,
-              ).intersect(bounds);
+              final visible =
+                  MatrixUtils.transformRect(widget.zoom.value, photo).intersect(
+                    Rect.fromLTRB(0, widget.topInset, size.width, size.height),
+                  );
               if (visible.width < 48 || visible.height < 32) {
                 return const SizedBox.shrink();
               }
               final width = math.min(
-                172.0,
-                math.min(visible.width * 0.52, visible.height * 0.86),
+                280.0,
+                math.min(visible.width * .8, visible.height * 1.1),
               );
               return Stack(
                 children: [
                   Positioned(
                     top: visible.top + 7,
-                    right: size.width - visible.right + 7,
+                    left: visible.left + 7,
                     width: width,
-                    height: width * 0.56 * .62,
+                    height: width * .31,
                     child: RepaintBoundary(
                       child: CustomPaint(
                         key: const ValueKey('photo-histogram'),
@@ -171,56 +173,48 @@ class _HistogramPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    final grid = Paint()
-      ..color = Colors.white54
-      ..strokeWidth = .6;
-    final shadow = Paint()
-      ..color = Colors.black54
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-    for (var i = 0; i <= 4; i++) {
-      final x = w * i / 4;
-      canvas.drawLine(Offset(x, 0), Offset(x, h), grid);
-      canvas.drawLine(Offset(0, h * i / 4), Offset(w, h * i / 4), grid);
-    }
-    final channels = [data.red, data.green, data.blue, data.luma];
-    const colors = [
-      Color(0xffff6368),
-      Color(0xff58ed98),
-      Color(0xff66afff),
-      Colors.white,
-    ];
-    final peak = channels.fold(
-      1,
-      (int m, c) => math.max(m, c.reduce(math.max)),
+    final panel = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(4),
     );
-    for (var k = 0; k < 4; k++) {
+    canvas.drawRRect(panel, Paint()..color = const Color(0x97000000));
+    canvas.save();
+    canvas.clipRRect(panel);
+    const colors = [Color(0xffff6065), Color(0xff51e18a), Color(0xff579fff)];
+    // Smooth sampling noise while keeping a shared vertical scale for RGB.
+    final curves = [
+      for (final bins in [data.red, data.green, data.blue])
+        List<double>.generate(
+          256,
+          (i) =>
+              (bins[math.max(0, i - 1)] +
+                  2 * bins[i] +
+                  bins[math.min(255, i + 1)]) /
+              4,
+        ),
+    ];
+    final peak = curves.expand((c) => c).fold<double>(1, math.max);
+    for (var k = 0; k < curves.length; k++) {
       final line = Path();
       for (var i = 0; i < 256; i++) {
-        final x = w * i / 255, y = h * (1 - math.sqrt(channels[k][i] / peak));
+        final x = w * i / 255;
+        final y = h - 2 - (h - 4) * math.sqrt(curves[k][i] / peak);
         if (i == 0) {
           line.moveTo(x, y);
         } else {
           line.lineTo(x, y);
         }
       }
-      canvas.drawPath(line, shadow);
       canvas.drawPath(
         line,
         Paint()
           ..color = colors[k]
           ..style = PaintingStyle.stroke
-          ..strokeWidth = k == 3 ? 1.2 : .85,
-      );
-      line
-        ..lineTo(w, h)
-        ..lineTo(0, h)
-        ..close();
-      canvas.drawPath(
-        line,
-        Paint()..color = colors[k].withValues(alpha: k == 3 ? 0.07 : 0.16),
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 1.25,
       );
     }
+    canvas.restore();
   }
 
   @override
