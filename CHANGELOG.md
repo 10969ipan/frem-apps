@@ -1,3 +1,28 @@
+# Frem v1.3.0-beta.1 · Creative Tools
+
+## ✍️ Teks dan simbol di Basic dan Studio
+
+Buka **Teks** untuk menambahkan tulisan, panah, garis, kotak, lingkaran, segitiga, bintang, atau hati. Sesuaikan font, ukuran, warna, dan latar tulisan langsung di editor.
+
+- Ketuk objek di foto untuk menyalin, memutar 90°, atau menghapusnya. Pilih ikon pensil untuk mengubah tulisan.
+- Geser objek untuk memindahkannya. Cubit untuk mengubah ukuran atau putar dengan dua jari untuk mengatur sudut bebas.
+- Ketuk berulang kali di posisi yang sama untuk memilih objek yang bertumpuk.
+
+## ✨ Pembaruan lainnya
+
+- **Editor** punya kontrol monokrom yang mengikuti tema, akses langsung ke Auto, dan histogram RGB yang lebih ringkas.
+- **Riwayat** memungkinkan kamu melanjutkan kolase dan mengakses preset terakhir.
+- **Kamera Studio** mendukung ketuk untuk fokus pada perangkat yang kompatibel.
+- **Pusat Pembaruan** menampilkan kabar singkat dan rekomendasi versi baru. Setelah ditutup, rekomendasi versi yang sama tidak muncul lagi saat aplikasi dibuka.
+
+## 📥 Instalasi Android
+
+Unduh **frem-apps.apk** (59,09 MB) dari **Assets**. Ini adalah versi beta untuk pengujian. [Laporkan kendala](https://github.com/10969ipan/frem-apps/issues/new) dengan model perangkat dan versi Android.
+
+[Galeri aplikasi](https://github.com/10969ipan/frem-apps/blob/v1.3.0-beta.1/README.md#galeri-aplikasi) · [Perubahan lengkap](https://github.com/10969ipan/frem-apps/compare/v1.2.0-beta.1...v1.3.0-beta.1)
+
+---
+
 # Frem v1.2.0-beta.1 · Workspace Update
 
 ## 🌓 Dua ruang kerja, satu riwayat edit

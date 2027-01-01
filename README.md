@@ -18,12 +18,12 @@
   <p><a href="#galeri-aplikasi">Galeri Aplikasi</a> &bull; <a href="#fitur-utama">Fitur utama</a> &bull; <a href="#unduh-frem">Unduh Frem</a> &bull; <a href="CHANGELOG.md">Pembaruan</a> &bull; <a href="#masukan">Masukan</a></p>
 
   <p>
-    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.2.0-beta.1"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Rilis" /></a>
+    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Rilis" /></a>
     <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Total unduhan" /></a>
     <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
   </p>
 
-  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.2.0-beta.1"><img src="https://img.shields.io/badge/Unduh_APK-v1.2.0--beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Unduh Frem v1.2.0-beta.1" /></a></p>
+  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1"><img src="https://img.shields.io/badge/Unduh_APK-v1.3.0--beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Unduh Frem v1.3.0-beta.1" /></a></p>
 
 </div>
 
@@ -35,6 +35,7 @@
   <a href="docs/assets/previews/home.jpg"><img src="docs/assets/previews/home.jpg" alt="Beranda Studio" width="30%" /></a>
   <a href="docs/assets/previews/edits.jpg"><img src="docs/assets/previews/edits.jpg" alt="Riwayat edit foto" width="30%" /></a>
   <a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" alt="Editor cahaya dan histogram" width="30%" /></a>
+  <a href="docs/assets/previews/creative.jpg"><img src="docs/assets/previews/creative.jpg" alt="Editor teks dan pilihan simbol" width="30%" /></a>
   <a href="docs/assets/previews/camera.jpg"><img src="docs/assets/previews/camera.jpg" alt="Kamera Studio" width="30%" /></a>
   <a href="docs/assets/previews/background.jpg"><img src="docs/assets/previews/background.jpg" alt="Hapus latar foto" width="30%" /></a>
   <a href="docs/assets/previews/watermark.jpg"><img src="docs/assets/previews/watermark.jpg" alt="Posisi dan ukuran watermark" width="30%" /></a>
@@ -46,9 +47,17 @@
 
 ## ✨ Fitur utama
 
-**Basic** menyediakan preset, cahaya, warna, Crop, Poles dan Hapus Latar. **Studio** menambahkan kurva RGB, HSL, masking, histogram dan edit batch.
+**Basic** menyediakan preset, cahaya, warna, Crop, Poles, Teks, Simbol, dan Hapus Latar. **Studio** menambahkan kurva RGB, HSL, masking, histogram dan edit batch.
 
 Kedua mode gratis. Beralih melalui **Pengaturan → Mode Ruang Kerja** tanpa kehilangan hasil edit. Kamu bisa menyimpan preset sendiri di kedua mode.
+
+### ✍️ Teks dan simbol
+
+Di **Basic** dan **Studio**, buka **Teks** untuk menulis keterangan, menandai detail dengan panah, atau membingkai bagian foto. Pilih font, warna, dan latar tulisan. Ketuk objek di foto untuk mengedit, menyalin, memutar, atau menghapusnya. Cubit dengan dua jari untuk mengubah ukuran.
+
+### 🕓 Lanjutkan edit terakhir
+
+Buka kembali kolase dari riwayat edit atau gunakan lagi preset terakhir. Buka **Pengaturan → Pembaruan Aplikasi** untuk memeriksa versi baru dan membaca kabar singkat dari tim Frem.
 
 <table>
   <tr>
@@ -65,7 +74,7 @@ Kedua mode gratis. Beralih melalui **Pengaturan → Mode Ruang Kerja** tanpa keh
 
 ## 📥 Unduh Frem
 
-Buka [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.2.0-beta.1), unduh `frem-apps.apk` dari bagian **Assets**, lalu buka berkas tersebut di perangkat Android untuk memasang Frem.
+Buka [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1), unduh `frem-apps.apk` dari bagian **Assets**, lalu buka berkas tersebut di perangkat Android untuk memasang Frem.
 
 <a name="masukan"></a>
 

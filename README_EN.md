@@ -18,12 +18,12 @@
   <p><a href="#app-gallery">App Gallery</a> &bull; <a href="#features">Features</a> &bull; <a href="#get-frem">Get Frem</a> &bull; <a href="CHANGELOG.md">Changelog</a> &bull; <a href="#feedback">Feedback</a></p>
 
   <p>
-    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.2.0-beta.1"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
+    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
     <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Downloads" /></a>
     <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
   </p>
 
-  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.2.0-beta.1"><img src="https://img.shields.io/badge/Download_APK-v1.2.0--beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.2.0-beta.1" /></a></p>
+  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1"><img src="https://img.shields.io/badge/Download_APK-v1.3.0--beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.3.0-beta.1" /></a></p>
 
 </div>
 
@@ -35,6 +35,7 @@
   <a href="docs/assets/previews/home.jpg"><img src="docs/assets/previews/home.jpg" alt="Studio home" width="30%" /></a>
   <a href="docs/assets/previews/edits.jpg"><img src="docs/assets/previews/edits.jpg" alt="Recent edits" width="30%" /></a>
   <a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" alt="Light controls and histogram" width="30%" /></a>
+  <a href="docs/assets/previews/creative.jpg"><img src="docs/assets/previews/creative.jpg" alt="Text editing and symbol picker" width="30%" /></a>
   <a href="docs/assets/previews/camera.jpg"><img src="docs/assets/previews/camera.jpg" alt="Studio camera" width="30%" /></a>
   <a href="docs/assets/previews/background.jpg"><img src="docs/assets/previews/background.jpg" alt="Background removal" width="30%" /></a>
   <a href="docs/assets/previews/watermark.jpg"><img src="docs/assets/previews/watermark.jpg" alt="Watermark position and size" width="30%" /></a>
@@ -46,9 +47,17 @@
 
 ## ✨ Features
 
-**Basic** includes presets, light, color, cropping, retouching and background removal. **Studio** adds RGB curves, HSL, masking, a histogram and batch editing.
+**Basic** includes presets, light, color, cropping, retouching, text, symbols, and background removal. **Studio** adds RGB curves, HSL, masking, a histogram and batch editing.
 
 Both workspaces are free. Switch in **Settings → Workspace mode** without losing your edits. You can save custom presets in either mode.
+
+### ✍️ Text and symbols
+
+In **Basic** and **Studio**, open **Text** to add a caption, highlight a detail with an arrow, or frame it with a shape. Choose a font, color, and background. Tap an object on the photo to edit, copy, rotate, or delete it. Pinch to resize.
+
+### 🕓 Pick up where you left off
+
+Reopen a collage from recent edits or reuse your latest preset. Check **Settings → App Updates** for new releases and short notes from the Frem team.
 
 <table>
   <tr>
@@ -65,7 +74,7 @@ Both workspaces are free. Switch in **Settings → Workspace mode** without losi
 
 ## 📥 Get Frem
 
-Open [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.2.0-beta.1), download `frem-apps.apk` under **Assets**, and open the file on your Android device to install Frem.
+Open [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1), download `frem-apps.apk` under **Assets**, and open the file on your Android device to install Frem.
 
 <a name="feedback"></a>
 
