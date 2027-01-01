@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:io';
+import 'package:go_router/go_router.dart';
+import '../../../core/services/collage_projects.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -20,27 +23,13 @@ import '../../../core/services/share_service.dart';
 import '../../../core/widgets/device_asset_thumb.dart';
 import '../../../core/widgets/frem_slider.dart';
 
-enum _CollageLayout { splitVertical, splitHorizontal, threeGrid, fourGrid }
-
-enum _CollageRatio {
-  square('1:1', 1.0, 1600, 1600),
-  portrait45('4:5', 4 / 5, 1440, 1800),
-  portrait34('3:4', 3 / 4, 1440, 1920),
-  landscape169('16:9', 16 / 9, 1920, 1080);
-
-  const _CollageRatio(this.label, this.aspect, this.outW, this.outH);
-  final String label;
-  final double aspect;
-  final int outW;
-  final int outH;
-}
-
 /// Studio Collage Maker (`/tools/collage`) — reliable 2–4 slot grid with full-size
 /// proportional cells, in-app Album photo picker per slot (plus system picker),
 /// aspect ratio choices, and distortion-free center-crop cover export.
 class CollageScreen extends ConsumerStatefulWidget {
-  const CollageScreen({this.initialPaths, super.key});
+  const CollageScreen({this.project, this.initialPaths, super.key});
 
+  final CollageProject? project;
   final List<String>? initialPaths;
 
   @override
@@ -50,8 +39,8 @@ class CollageScreen extends ConsumerStatefulWidget {
 class _CollageScreenState extends ConsumerState<CollageScreen> {
   final ImagePicker _picker = ImagePicker();
   final List<String?> _slots = List<String?>.filled(4, null);
-  _CollageLayout _layout = _CollageLayout.splitVertical;
-  _CollageRatio _ratio = _CollageRatio.square;
+  CollageLayout _layout = CollageLayout.splitVertical;
+  CollageRatio _ratio = CollageRatio.square;
   double _spacing = 8;
   double _radius = 8;
   int _bgColor = 0xFF0A0A0A;
@@ -61,19 +50,77 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
   @override
   void initState() {
     super.initState();
+    _store = ref.read(collageProjectsProvider.notifier);
+    final project = widget.project;
+    _id = project?.id ?? DateTime.now().microsecondsSinceEpoch.toString();
+    _lifecycle = AppLifecycleListener(onInactive: _flush);
+    if (project != null) {
+      _slots.setAll(0, project.slots);
+      _layout = project.layout;
+      _ratio = project.ratio;
+      _spacing = project.spacing;
+      _radius = project.radius;
+      _bgColor = project.color;
+      return;
+    }
     final initial = widget.initialPaths;
     if (initial != null && initial.isNotEmpty) {
+      _pending = Timer(const Duration(milliseconds: 350), _flush);
       for (var i = 0; i < 4 && i < initial.length; i++) {
         _slots[i] = initial[i];
       }
       if (initial.length >= 4) {
-        _layout = _CollageLayout.fourGrid;
+        _layout = CollageLayout.fourGrid;
       } else if (initial.length == 3) {
-        _layout = _CollageLayout.threeGrid;
+        _layout = CollageLayout.threeGrid;
       } else {
-        _layout = _CollageLayout.splitVertical;
+        _layout = CollageLayout.splitVertical;
       }
     }
+  }
+
+  late final CollageProjects _store;
+  late final String _id;
+  late final AppLifecycleListener _lifecycle;
+  Timer? _pending;
+
+  void _change(VoidCallback change) {
+    setState(change);
+    _pending?.cancel();
+    _pending = Timer(const Duration(milliseconds: 350), _flush);
+  }
+
+  void _flush() {
+    if (_pending == null) return;
+    _pending?.cancel();
+    _pending = null;
+    final project = CollageProject(
+      id: _id,
+      updatedAt: DateTime.now(),
+      slots: _slots,
+      layout: _layout,
+      ratio: _ratio,
+      spacing: _spacing,
+      radius: _radius,
+      color: _bgColor,
+    );
+    final save = _slots.every((p) => p == null)
+        ? _store.remove(_id)
+        : _store.save(project);
+    save.catchError((Object e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).trCollageFailed)),
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _flush();
+    super.dispose();
   }
 
   static const _bgOptions = [
@@ -85,10 +132,10 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
   ];
 
   int get _slotCount => switch (_layout) {
-        _CollageLayout.splitVertical || _CollageLayout.splitHorizontal => 2,
-        _CollageLayout.threeGrid => 3,
-        _CollageLayout.fourGrid => 4,
-      };
+    CollageLayout.splitVertical || CollageLayout.splitHorizontal => 2,
+    CollageLayout.threeGrid => 3,
+    CollageLayout.fourGrid => 4,
+  };
 
   Future<void> _pickMultiFromSystem() async {
     if (_picking) return;
@@ -96,14 +143,14 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
     try {
       final picked = await _picker.pickMultiImage(limit: 4);
       if (picked.isEmpty || !mounted) return;
-      setState(() {
+      _change(() {
         for (var i = 0; i < 4; i++) {
           _slots[i] = i < picked.length ? picked[i].path : _slots[i];
         }
         if (picked.length >= 4) {
-          _layout = _CollageLayout.fourGrid;
+          _layout = CollageLayout.fourGrid;
         } else if (picked.length == 3) {
-          _layout = _CollageLayout.threeGrid;
+          _layout = CollageLayout.threeGrid;
         }
       });
     } catch (_) {
@@ -118,7 +165,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
     try {
       final picked = await _picker.pickImage(source: ImageSource.gallery);
       if (picked == null || !mounted) return;
-      setState(() => _slots[index] = picked.path);
+      _change(() => _slots[index] = picked.path);
     } catch (_) {
     } finally {
       _picking = false;
@@ -140,7 +187,9 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(FremRadius.lg)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(FremRadius.lg),
+        ),
       ),
       builder: (ctx) => _SlotGalleryPickerSheet(
         slotNumber: slotIndex + 1,
@@ -154,7 +203,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
     if (selectedPath == '__system__') {
       await _pickSystemSingleSlot(slotIndex);
     } else {
-      setState(() => _slots[slotIndex] = selectedPath);
+      _change(() => _slots[slotIndex] = selectedPath);
     }
   }
 
@@ -175,10 +224,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
             ? _slots[i]!
             : validPaths[i % validPaths.length];
         final bytes = await File(path).readAsBytes();
-        final codec = await ui.instantiateImageCodec(
-          bytes,
-          targetWidth: 1080,
-        );
+        final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1080);
         final frame = await codec.getNextFrame();
         decodedImages.add(frame.image);
         codec.dispose();
@@ -230,21 +276,21 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
       final innerW = outW - gap * 2;
       final innerH = outH - gap * 2;
       switch (_layout) {
-        case _CollageLayout.splitVertical:
+        case CollageLayout.splitVertical:
           final halfW = (innerW - gap) * 0.5;
           drawSlot(decodedImages[0], Rect.fromLTWH(gap, gap, halfW, innerH));
           drawSlot(
             decodedImages[1 % decodedImages.length],
             Rect.fromLTWH(gap * 2 + halfW, gap, halfW, innerH),
           );
-        case _CollageLayout.splitHorizontal:
+        case CollageLayout.splitHorizontal:
           final halfH = (innerH - gap) * 0.5;
           drawSlot(decodedImages[0], Rect.fromLTWH(gap, gap, innerW, halfH));
           drawSlot(
             decodedImages[1 % decodedImages.length],
             Rect.fromLTWH(gap, gap * 2 + halfH, innerW, halfH),
           );
-        case _CollageLayout.threeGrid:
+        case CollageLayout.threeGrid:
           final halfW = (innerW - gap) * 0.5;
           final halfH = (innerH - gap) * 0.5;
           drawSlot(decodedImages[0], Rect.fromLTWH(gap, gap, halfW, innerH));
@@ -256,7 +302,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
             decodedImages[2 % decodedImages.length],
             Rect.fromLTWH(gap * 2 + halfW, gap * 2 + halfH, halfW, halfH),
           );
-        case _CollageLayout.fourGrid:
+        case CollageLayout.fourGrid:
           final halfW = (innerW - gap) * 0.5;
           final halfH = (innerH - gap) * 0.5;
           drawSlot(decodedImages[0], Rect.fromLTWH(gap, gap, halfW, halfH));
@@ -281,18 +327,24 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
             prefs.hasWatermarkImage) {
           try {
             final wmBytes = await File(prefs.watermarkImagePath!).readAsBytes();
-            final wmCodec =
-                await ui.instantiateImageCodec(wmBytes, targetWidth: 640);
+            final wmCodec = await ui.instantiateImageCodec(
+              wmBytes,
+              targetWidth: 640,
+            );
             final wmFrame = await wmCodec.getNextFrame();
             final wmImg = wmFrame.image;
             wmCodec.dispose();
 
             final wmW = (outW * prefs.watermarkScale).clamp(32.0, outW * 0.75);
             final wmH = wmW * (wmImg.height / math.max(1, wmImg.width));
-            final left =
-                (outW * prefs.watermarkX - wmW * 0.5).clamp(0.0, outW - wmW);
-            final top =
-                (outH * prefs.watermarkY - wmH * 0.5).clamp(0.0, outH - wmH);
+            final left = (outW * prefs.watermarkX - wmW * 0.5).clamp(
+              0.0,
+              outW - wmW,
+            );
+            final top = (outH * prefs.watermarkY - wmH * 0.5).clamp(
+              0.0,
+              outH - wmH,
+            );
 
             canvas.drawImageRect(
               wmImg,
@@ -315,7 +367,10 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
             wmImg.dispose();
           } catch (_) {}
         } else if (prefs.watermarkText.trim().isNotEmpty) {
-          final fontSize = (outW * prefs.watermarkScale * 0.14).clamp(16.0, 96.0);
+          final fontSize = (outW * prefs.watermarkScale * 0.14).clamp(
+            16.0,
+            96.0,
+          );
           final tp = TextPainter(
             text: TextSpan(
               text: prefs.watermarkText.trim(),
@@ -326,8 +381,9 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
                 letterSpacing: 0.5,
                 shadows: [
                   Shadow(
-                    color: Colors.black
-                        .withValues(alpha: prefs.watermarkOpacity * 0.6),
+                    color: Colors.black.withValues(
+                      alpha: prefs.watermarkOpacity * 0.6,
+                    ),
                     blurRadius: 6,
                     offset: const Offset(1.5, 1.5),
                   ),
@@ -349,8 +405,9 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
       final picture = recorder.endRecording();
       final rendered = await picture.toImage(_ratio.outW, _ratio.outH);
       picture.dispose();
-      final byteData =
-          await rendered.toByteData(format: ui.ImageByteFormat.png);
+      final byteData = await rendered.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
       rendered.dispose();
       return byteData?.buffer.asUint8List();
     } finally {
@@ -361,6 +418,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
   }
 
   Future<void> _exportCollage() async {
+    _flush();
     setState(() => _exporting = true);
     try {
       final pngBytes = await _renderCollagePngBytes();
@@ -397,9 +455,9 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengekspor kolase: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal mengekspor kolase: $e')));
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -407,6 +465,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
   }
 
   Future<void> _shareCollage() async {
+    _flush();
     setState(() => _exporting = true);
     try {
       final pngBytes = await _renderCollagePngBytes();
@@ -426,13 +485,14 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
       await File(outPath).writeAsBytes(pngBytes, flush: true);
       await FremShareService.shareImageFile(
         outPath,
-        caption: 'Kolase foto dibuat dengan Frem Studio · ${FremShareService.appShareUrl}',
+        caption:
+            'Kolase foto dibuat dengan Frem Studio · ${FremShareService.appShareUrl}',
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal membagikan kolase: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal membagikan kolase: $e')));
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -523,30 +583,32 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
                     children: [
                       _LayoutChip(
                         label: '2 Vertikal',
-                        selected: _layout == _CollageLayout.splitVertical,
-                        onTap: () => setState(
-                            () => _layout = _CollageLayout.splitVertical),
+                        selected: _layout == CollageLayout.splitVertical,
+                        onTap: () => _change(
+                          () => _layout = CollageLayout.splitVertical,
+                        ),
                       ),
                       const SizedBox(width: 6),
                       _LayoutChip(
                         label: '2 Horiz',
-                        selected: _layout == _CollageLayout.splitHorizontal,
-                        onTap: () => setState(
-                            () => _layout = _CollageLayout.splitHorizontal),
+                        selected: _layout == CollageLayout.splitHorizontal,
+                        onTap: () => _change(
+                          () => _layout = CollageLayout.splitHorizontal,
+                        ),
                       ),
                       const SizedBox(width: 6),
                       _LayoutChip(
                         label: '3 Grid',
-                        selected: _layout == _CollageLayout.threeGrid,
+                        selected: _layout == CollageLayout.threeGrid,
                         onTap: () =>
-                            setState(() => _layout = _CollageLayout.threeGrid),
+                            _change(() => _layout = CollageLayout.threeGrid),
                       ),
                       const SizedBox(width: 6),
                       _LayoutChip(
                         label: '2×2',
-                        selected: _layout == _CollageLayout.fourGrid,
+                        selected: _layout == CollageLayout.fourGrid,
                         onTap: () =>
-                            setState(() => _layout = _CollageLayout.fourGrid),
+                            _change(() => _layout = CollageLayout.fourGrid),
                       ),
                     ],
                   ),
@@ -558,26 +620,28 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
                       Text(
                         'Rasio',
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                       const SizedBox(width: 8),
-                      for (final r in _CollageRatio.values) ...[
+                      for (final r in CollageRatio.values) ...[
                         Expanded(
                           child: Padding(
                             padding: const EdgeInsets.only(left: 4),
                             child: GestureDetector(
-                              onTap: () => setState(() => _ratio = r),
+                              onTap: () => _change(() => _ratio = r),
                               child: Container(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 5),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 5,
+                                ),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
                                   color: _ratio == r
                                       ? scheme.primaryContainer
                                       : scheme.surfaceContainer,
-                                  borderRadius:
-                                      BorderRadius.circular(FremRadius.full),
+                                  borderRadius: BorderRadius.circular(
+                                    FremRadius.full,
+                                  ),
                                   border: Border.all(
                                     color: _ratio == r
                                         ? scheme.primaryContainer
@@ -612,7 +676,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
                           value: _spacing,
                           min: 0,
                           max: 24,
-                          onChanged: (v) => setState(() => _spacing = v),
+                          onChanged: (v) => _change(() => _spacing = v),
                         ),
                       ),
                       const SizedBox(width: FremSpacing.gutterSm),
@@ -624,7 +688,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
                           value: _radius,
                           min: 0,
                           max: 24,
-                          onChanged: (v) => setState(() => _radius = v),
+                          onChanged: (v) => _change(() => _radius = v),
                         ),
                       ),
                     ],
@@ -640,7 +704,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
                       for (final c in _bgOptions) ...[
                         const SizedBox(width: 8),
                         GestureDetector(
-                          onTap: () => setState(() => _bgColor = c),
+                          onTap: () => _change(() => _bgColor = c),
                           child: Container(
                             width: 24,
                             height: 24,
@@ -668,73 +732,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
     );
   }
 
-  Widget _buildCollagePreview() {
-    switch (_layout) {
-      case _CollageLayout.splitVertical:
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: _slotWidget(0)),
-            SizedBox(width: _spacing),
-            Expanded(child: _slotWidget(1)),
-          ],
-        );
-      case _CollageLayout.splitHorizontal:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: _slotWidget(0)),
-            SizedBox(height: _spacing),
-            Expanded(child: _slotWidget(1)),
-          ],
-        );
-      case _CollageLayout.threeGrid:
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: _slotWidget(0)),
-            SizedBox(width: _spacing),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: _slotWidget(1)),
-                  SizedBox(height: _spacing),
-                  Expanded(child: _slotWidget(2)),
-                ],
-              ),
-            ),
-          ],
-        );
-      case _CollageLayout.fourGrid:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: _slotWidget(0)),
-                  SizedBox(width: _spacing),
-                  Expanded(child: _slotWidget(1)),
-                ],
-              ),
-            ),
-            SizedBox(height: _spacing),
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: _slotWidget(2)),
-                  SizedBox(width: _spacing),
-                  Expanded(child: _slotWidget(3)),
-                ],
-              ),
-            ),
-          ],
-        );
-    }
-  }
+  Widget _buildCollagePreview() => _layoutView(_layout, _spacing, _slotWidget);
 
   Widget _slotWidget(int index) {
     final scheme = Theme.of(context).colorScheme;
@@ -800,7 +798,7 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
                   right: 6,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _slots[index] = null),
+                    onTap: () => _change(() => _slots[index] = null),
                     child: Container(
                       width: 24,
                       height: 24,
@@ -849,7 +847,9 @@ class _SlotGalleryPickerSheet extends ConsumerWidget {
       isScrollControlled: true,
       backgroundColor: scheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(FremRadius.lg)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(FremRadius.lg),
+        ),
       ),
       builder: (ctx) => DraggableScrollableSheet(
         initialChildSize: 0.84,
@@ -906,11 +906,11 @@ class _SlotGalleryPickerSheet extends ConsumerWidget {
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 0.72,
-                        ),
+                              crossAxisCount: 3,
+                              mainAxisSpacing: 14,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 0.72,
+                            ),
                         itemCount: gallery.albums.length,
                         itemBuilder: (ctx, i) {
                           final album = gallery.albums[i];
@@ -960,9 +960,7 @@ class _SlotGalleryPickerSheet extends ConsumerWidget {
                                   album.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(ctx)
-                                      .textTheme
-                                      .labelMedium
+                                  style: Theme.of(ctx).textTheme.labelMedium
                                       ?.copyWith(
                                         color: selected
                                             ? scheme.primary
@@ -1135,11 +1133,181 @@ class _LayoutChip extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: selected
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSurfaceVariant,
-                ),
+              color: selected
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+Widget _layoutView(
+  CollageLayout layout,
+  double gap,
+  Widget Function(int) cell,
+) {
+  switch (layout) {
+    case CollageLayout.splitVertical:
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: cell(0)),
+          SizedBox(width: gap),
+          Expanded(child: cell(1)),
+        ],
+      );
+    case CollageLayout.splitHorizontal:
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: cell(0)),
+          SizedBox(height: gap),
+          Expanded(child: cell(1)),
+        ],
+      );
+    case CollageLayout.threeGrid:
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: cell(0)),
+          SizedBox(width: gap),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: cell(1)),
+                SizedBox(height: gap),
+                Expanded(child: cell(2)),
+              ],
+            ),
+          ),
+        ],
+      );
+    case CollageLayout.fourGrid:
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: cell(0)),
+                SizedBox(width: gap),
+                Expanded(child: cell(1)),
+              ],
+            ),
+          ),
+          SizedBox(height: gap),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: cell(2)),
+                SizedBox(width: gap),
+                Expanded(child: cell(3)),
+              ],
+            ),
+          ),
+        ],
+      );
+  }
+}
+
+class CollageCard extends ConsumerWidget {
+  const CollageCard(this.project, {super.key, this.hero = false});
+  final CollageProject project;
+  final bool hero;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final scale = hero ? .55 : .26;
+    final gap = project.spacing * scale;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/tools/collage', extra: project),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: hero ? 182 : 98,
+              width: double.infinity,
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: project.ratio.aspect,
+                  child: Container(
+                    padding: EdgeInsets.all(gap),
+                    color: Color(project.color),
+                    child: _layoutView(project.layout, gap, (index) {
+                      final path = project.slots[index];
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          project.radius * scale,
+                        ),
+                        child: path == null
+                            ? const Icon(Icons.add_photo_alternate_outlined)
+                            : Image.file(
+                                File(path),
+                                cacheWidth: 320,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    const Icon(Icons.broken_image_outlined),
+                              ),
+                      );
+                    }),
+                  ),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '${l.trToolCollage} · ${project.ratio.label}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (hero)
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(l.navEdit),
+                  )
+                else
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    tooltip: l.trDelete,
+                    onPressed: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: Text(l.trDeleteFromEditsTitle),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: Text(l.trCancel),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: Text(l.trDelete),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok == true && context.mounted) {
+                        await ref
+                            .read(collageProjectsProvider.notifier)
+                            .remove(project.id);
+                      }
+                    },
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
     );

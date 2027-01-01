@@ -1,3 +1,5 @@
+import '../../../core/services/collage_projects.dart';
+import '../../tools/presentation/collage_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -46,8 +48,18 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
 
   String _formatDate(DateTime dt) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
     ];
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
@@ -98,16 +110,16 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
   }
 
   void _copyPresetOnly(EditConfig config, String presetName) {
-    ref.read(photoLibraryProvider.notifier).copyPresetToClipboard(
-          config,
-          label: presetName,
-        );
+    ref
+        .read(photoLibraryProvider.notifier)
+        .copyPresetToClipboard(config, label: presetName);
   }
 
   Future<void> _shareSelected(List<PhotoAsset> recentEdits) async {
     final library = ref.read(photoLibraryProvider);
-    final targets =
-        recentEdits.where((p) => _selectedIds.contains(p.id)).toList();
+    final targets = recentEdits
+        .where((p) => _selectedIds.contains(p.id))
+        .toList();
     if (targets.isEmpty) return;
 
     if (targets.length == 1) {
@@ -157,8 +169,9 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
   Future<void> _saveSelectedToGallery(List<PhotoAsset> recentEdits) async {
     final library = ref.read(photoLibraryProvider);
     final prefs = ref.read(appPreferencesProvider);
-    final targets =
-        recentEdits.where((p) => _selectedIds.contains(p.id)).toList();
+    final targets = recentEdits
+        .where((p) => _selectedIds.contains(p.id))
+        .toList();
     if (targets.isEmpty) return;
 
     setState(() => _busyBatch = true);
@@ -227,7 +240,9 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
     }
     final ids = _selectedIds.toSet();
     if (ids.isEmpty) return;
-    ref.read(photoLibraryProvider.notifier).batchApplyConfig(
+    ref
+        .read(photoLibraryProvider.notifier)
+        .batchApplyConfig(
           ids,
           library.copiedPresetConfig!,
           presetLabel: library.copiedPresetName,
@@ -286,8 +301,9 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
     );
     if (confirmed != true || !mounted) return;
 
-    final deleted =
-        await ref.read(photoLibraryProvider.notifier).deleteStudioPhotos(ids);
+    final deleted = await ref
+        .read(photoLibraryProvider.notifier)
+        .deleteStudioPhotos(ids);
     if (!mounted) return;
     _exitSelection();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -305,7 +321,8 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
     final recentEdits = library.photos.take(10).toList();
     final hasMoreThan10 = library.photos.length > 10;
     final latest = recentEdits.firstOrNull;
-    final recentPresets = library.recentPresets;
+    final recent = library.recentPresets.firstOrNull;
+    final projects = ref.watch(collageProjectsProvider);
 
     if (basic) {
       _selectedIds.clear();
@@ -328,10 +345,9 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
               ),
               title: Text(
                 '${_selectedIds.length} ${l10n.trSelectedCountSuffix}',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(color: Colors.white),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(color: Colors.white),
               ),
               actions: [
                 TextButton(
@@ -366,7 +382,10 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                 const CameraButton(),
                 IconButton(
                   tooltip: l10n.trImport,
-                  icon: const Icon(Symbols.add_photo_alternate_rounded, size: 22),
+                  icon: const Icon(
+                    Symbols.add_photo_alternate_rounded,
+                    size: 22,
+                  ),
                   onPressed: () async {
                     final imported = await ref
                         .read(photoLibraryProvider.notifier)
@@ -390,581 +409,436 @@ class _EditHubScreenState extends ConsumerState<EditHubScreen> {
                     bottom: _selecting ? 96 : FremSpacing.gutterLg,
                   ),
                   children: [
-                const CopiedPresetBanner(),
+                    const CopiedPresetBanner(),
 
-                // Section 1: Recent Edits (up to 10 in Justified Grid + Hold-to-Select)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    FremSpacing.pageMargin,
-                    FremSpacing.gutterSm,
-                    FremSpacing.pageMargin,
-                    FremSpacing.gutterXs,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        l10n.recentEdits,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      if (hasMoreThan10)
-                        GestureDetector(
-                          onTap: () => context.go('/gallery?tab=saved'),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${l10n.trSeeMore} (${library.photos.length})',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelMedium
-                                    ?.copyWith(color: scheme.primary),
-                              ),
-                              const SizedBox(width: 2),
-                              Icon(
-                                Symbols.chevron_right_rounded,
-                                size: 16,
-                                color: scheme.primary,
-                              ),
-                            ],
-                          ),
-                        )
-                      else if (latest != null)
-                        Text(
-                          '${recentEdits.length} ${l10n.trPhotos}',
-                          style: FremTypography.mono(
-                            fontSize: 11,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-
-                if (recentEdits.isNotEmpty) ...[
-                  FremJustifiedPhotoGrid<PhotoAsset>(
-                    items: recentEdits,
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    targetRowHeight: 152,
-                    spacing: 3,
-                    aspectRatioOf: (p) =>
-                        p.width > 0 && p.height > 0 ? p.width / p.height : 0.8,
-                    itemBuilder: (context, item, _) {
-                      final selIndex = _selectedIds.indexOf(item.id);
-                      final selected = selIndex >= 0;
-                      return GestureDetector(
-                        onLongPress: basic ? null : () => _toggleSelection(item.id),
-                        onTap: () {
-                          if (_selecting) {
-                            _toggleSelection(item.id);
-                          } else {
-                            context.push('/editor/${item.id}');
-                          }
-                        },
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            FremPhotoThumb(
-                              asset: item,
-                              cacheWidth: 420,
-                              config: library.configFor(item.id),
-                            ),
-                            if (selected)
-                              Container(
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: _selectionBlue,
-                                    width: 2.5,
-                                  ),
-                                ),
-                              ),
-                            if (_selecting)
-                              Positioned(
-                                top: 6,
-                                left: 6,
-                                child: Container(
-                                  width: 22,
-                                  height: 22,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? _selectionBlue
-                                        : Colors.black.withValues(alpha: 0.42),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                  child: selected
-                                      ? Text(
-                                          '${selIndex + 1}',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                              ),
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.bottomCenter,
-                                    end: Alignment.topCenter,
-                                    colors: [
-                                      Colors.black.withValues(alpha: 0.74),
-                                      Colors.transparent,
-                                    ],
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        DeviceAssetThumb.formatShortDate(
-                                          item.updatedAt,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: FremTypography.mono(
-                                          fontSize: 9.5,
-                                          color: Colors.white
-                                              .withValues(alpha: 0.92),
-                                        ),
-                                      ),
-                                    ),
-                                    if (item.presetLabel.toLowerCase() !=
-                                        'natural')
-                                      Text(
-                                        item.presetLabel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelSmall
-                                            ?.copyWith(
-                                              fontSize: 9.5,
-                                              color: Colors.white70,
-                                            ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                  if (hasMoreThan10)
+                    // Section 1: Recent Edits (up to 10 in Justified Grid + Hold-to-Select)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
                         FremSpacing.pageMargin,
-                        6,
+                        FremSpacing.gutterSm,
                         FremSpacing.pageMargin,
-                        0,
+                        FremSpacing.gutterXs,
                       ),
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () => context.go('/gallery?tab=saved'),
-                          icon: const Icon(Symbols.collections_rounded, size: 16),
-                          label: Text(
-                            '${l10n.trSeeMore} (${library.photos.length})',
-                          ),
-                        ),
-                      ),
-                    ),
-                ] else
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: FremSpacing.pageMargin,
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.all(FremSpacing.gutterLg),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(FremRadius.lg),
-                        border: Border.all(color: scheme.outlineVariant),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Symbols.tune_rounded,
-                            size: 32,
-                            color: scheme.primary,
-                          ),
-                          const SizedBox(height: FremSpacing.gutterSm),
-                          Text(
-                            l10n.trStudioReady,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            l10n.trStudioReadyDesc,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: FremSpacing.gutterMd),
-                          FilledButton.icon(
-                            onPressed: () async {
-                              final imported = await ref
-                                  .read(photoLibraryProvider.notifier)
-                                  .importFromGallery();
-                              if (imported != null && context.mounted) {
-                                context.push('/editor/${imported.id}');
-                              }
-                            },
-                            icon: const Icon(
-                              Symbols.add_photo_alternate_rounded,
-                              size: 17,
-                            ),
-                            label: Text(l10n.trChooseDevicePhoto),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                const SizedBox(height: FremSpacing.gutterLg),
-
-                // Section 2: Recently Used Presets + Silent Copy + Details Inspector
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: FremSpacing.pageMargin,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            l10n.trRecentPresetsUsed,
+                            l10n.recentEdits,
                             style: Theme.of(context).textTheme.titleSmall,
                           ),
-                          Text(
-                            '${recentPresets.length} ${l10n.trUsedCount}',
-                            style: FremTypography.mono(
-                              fontSize: 11,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: FremSpacing.gutterSm),
-                      if (recentPresets.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(FremSpacing.gutterMd),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(FremRadius.lg),
-                            border: Border.all(color: scheme.outlineVariant),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Symbols.history_rounded,
-                                size: 20,
+                          if (hasMoreThan10)
+                            GestureDetector(
+                              onTap: () => context.go('/gallery?tab=saved'),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '${l10n.trSeeMore} (${library.photos.length})',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(color: scheme.primary),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    Symbols.chevron_right_rounded,
+                                    size: 16,
+                                    color: scheme.primary,
+                                  ),
+                                ],
+                              ),
+                            )
+                          else if (latest != null)
+                            Text(
+                              '${recentEdits.length} ${l10n.trPhotos}',
+                              style: FremTypography.mono(
+                                fontSize: 11,
                                 color: scheme.onSurfaceVariant,
                               ),
-                              const SizedBox(width: FremSpacing.gutterSm),
-                              Expanded(
-                                child: Text(
-                                  l10n.trNoRecentPresets,
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ),
-                            ],
+                            ),
+                        ],
+                      ),
+                    ),
+
+                    if (projects.isNotEmpty && !_selecting)
+                      SizedBox(
+                        height: 162,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          itemCount: projects.length,
+                          itemBuilder: (_, i) => SizedBox(
+                            width: 184,
+                            child: CollageCard(projects[i]),
                           ),
-                        )
-                      else
-                        SizedBox(
-                          height: 152,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: recentPresets.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: FremSpacing.gutterXs),
-                            itemBuilder: (context, i) {
-                              final recent = recentPresets[i];
-                              final isCopied =
-                                  library.copiedPresetName == recent.name;
-                              return Container(
-                                width: 120,
-                                decoration: BoxDecoration(
-                                  color: scheme.surfaceContainerLow,
-                                  borderRadius:
-                                      BorderRadius.circular(FremRadius.md),
-                                  border: Border.all(
-                                    color: isCopied
-                                        ? scheme.primary
-                                        : scheme.outlineVariant,
-                                    width: isCopied ? 1.5 : 1.0,
-                                  ),
+                        ),
+                      ),
+                    if (recentEdits.isNotEmpty) ...[
+                      FremJustifiedPhotoGrid<PhotoAsset>(
+                        items: recentEdits,
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        targetRowHeight: 152,
+                        spacing: 3,
+                        aspectRatioOf: (p) => p.width > 0 && p.height > 0
+                            ? p.width / p.height
+                            : 0.8,
+                        itemBuilder: (context, item, _) {
+                          final selIndex = _selectedIds.indexOf(item.id);
+                          final selected = selIndex >= 0;
+                          return GestureDetector(
+                            onLongPress: basic
+                                ? null
+                                : () => _toggleSelection(item.id),
+                            onTap: () {
+                              if (_selecting) {
+                                _toggleSelection(item.id);
+                              } else {
+                                context.push('/editor/${item.id}');
+                              }
+                            },
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                FremPhotoThumb(
+                                  asset: item,
+                                  cacheWidth: 420,
+                                  config: library.configFor(item.id),
                                 ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Expanded(
-                                      child: Stack(
-                                        fit: StackFit.expand,
-                                        children: [
-                                          GestureDetector(
-                                            onTap: () {
-                                              if (latest != null) {
-                                                ref
-                                                    .read(photoLibraryProvider
-                                                        .notifier)
-                                                    .savePhotoConfig(
-                                                      latest.id,
-                                                      recent.config.copyWith(
-                                                        crop: library
-                                                            .configFor(
-                                                                latest.id)
-                                                            .crop,
-                                                      ),
-                                                    );
-                                                context.push(
-                                                    '/editor/${latest.id}');
-                                              } else {
-                                                _copyPresetOnly(
-                                                  recent.config,
-                                                  recent.name,
-                                                );
-                                              }
-                                            },
-                                            child: latest != null
-                                                ? FremPhotoThumb(
-                                                    asset: latest,
-                                                    cacheWidth: 220,
-                                                    config: recent.config,
-                                                  )
-                                                : Container(
-                                                    color:
-                                                        scheme.surfaceContainer,
-                                                    alignment: Alignment.center,
-                                                    child: Icon(
-                                                      Symbols.style_rounded,
-                                                      color: scheme.primary,
-                                                    ),
-                                                  ),
-                                          ),
-                                          Positioned(
-                                            top: 4,
-                                            right: 4,
-                                            child: GestureDetector(
-                                              behavior: HitTestBehavior.opaque,
-                                              onTap: () {
-                                                final matchedPreset = library
-                                                    .allPresets
-                                                    .where((p) =>
-                                                        p.id == recent.presetId)
-                                                    .firstOrNull;
-                                                final changes = matchedPreset !=
-                                                            null &&
-                                                        matchedPreset
-                                                                .customConfig ==
-                                                            null
-                                                    ? [
-                                                        ...PresetChangeSummary
-                                                            .builtInChangesFor(
-                                                          matchedPreset.id,
-                                                        ),
-                                                        ...PresetChangeSummary
-                                                            .fromConfig(
-                                                          recent.config,
-                                                        ).where((c) =>
-                                                            c.category !=
-                                                                'Filter' &&
-                                                            c.category !=
-                                                                'Umum'),
-                                                      ]
-                                                    : PresetChangeSummary
-                                                        .fromConfig(
-                                                        recent.config,
-                                                      );
-                                                showPresetDetailsSheet(
-                                                  context: context,
-                                                  title:
-                                                      '${l10n.trDetail} · ${recent.name}',
-                                                  subtitle: _formatDate(
-                                                      recent.usedAt),
-                                                  changes: changes,
-                                                );
-                                              },
-                                              child: Container(
-                                                width: 22,
-                                                height: 22,
-                                                decoration: BoxDecoration(
-                                                  color: Colors.black
-                                                      .withValues(alpha: 0.65),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: const Icon(
-                                                  Symbols.info_rounded,
-                                                  size: 13,
-                                                  color: Colors.white,
-                                                ),
+                                if (selected)
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: _selectionBlue,
+                                        width: 2.5,
+                                      ),
+                                    ),
+                                  ),
+                                if (_selecting)
+                                  Positioned(
+                                    top: 6,
+                                    left: 6,
+                                    child: Container(
+                                      width: 22,
+                                      height: 22,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: selected
+                                            ? _selectionBlue
+                                            : Colors.black.withValues(
+                                                alpha: 0.42,
                                               ),
-                                            ),
-                                          ),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: selected
+                                          ? Text(
+                                              '${selIndex + 1}',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.bottomCenter,
+                                        end: Alignment.topCenter,
+                                        colors: [
+                                          Colors.black.withValues(alpha: 0.74),
+                                          Colors.transparent,
                                         ],
                                       ),
                                     ),
-                                    Padding(
-                                      padding:
-                                          const EdgeInsets.fromLTRB(7, 5, 7, 6),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            DeviceAssetThumb.formatShortDate(
+                                              item.updatedAt,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: FremTypography.mono(
+                                              fontSize: 9.5,
+                                              color: Colors.white.withValues(
+                                                alpha: 0.92,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        if (item.presetLabel.toLowerCase() !=
+                                            'natural')
                                           Text(
-                                            recent.name,
+                                            item.presetLabel,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .labelSmall
-                                                ?.copyWith(fontSize: 11),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            _formatDate(recent.usedAt),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: FremTypography.mono(
-                                              fontSize: 9,
-                                              color: scheme.onSurfaceVariant,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 5),
-                                          InkWell(
-                                            borderRadius: BorderRadius.circular(
-                                                FremRadius.full),
-                                            onTap: () => _copyPresetOnly(
-                                              recent.config,
-                                              recent.name,
-                                            ),
-                                            child: Container(
-                                              width: double.infinity,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                vertical: 4,
-                                              ),
-                                              alignment: Alignment.center,
-                                              decoration: BoxDecoration(
-                                                color: isCopied
-                                                    ? scheme.primaryContainer
-                                                    : scheme.surfaceContainer,
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                        FremRadius.full),
-                                                border: Border.all(
-                                                  color: isCopied
-                                                      ? scheme.primary
-                                                      : scheme.outlineVariant,
+                                                ?.copyWith(
+                                                  fontSize: 9.5,
+                                                  color: Colors.white70,
                                                 ),
-                                              ),
-                                              child: Row(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(
-                                                    isCopied
-                                                        ? Symbols.check_rounded
-                                                        : Symbols.content_copy_rounded,
-                                                    size: 11,
-                                                    color: isCopied
-                                                        ? scheme
-                                                            .onPrimaryContainer
-                                                        : scheme.primary,
-                                                  ),
-                                                  const SizedBox(width: 4),
-                                                  Text(
-                                                    isCopied
-                                                        ? l10n.trCopied
-                                                        : l10n.trCopy,
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .labelSmall
-                                                        ?.copyWith(
-                                                          fontSize: 10,
-                                                          color: isCopied
-                                                              ? scheme
-                                                                  .onPrimaryContainer
-                                                              : scheme.primary,
-                                                        ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
                                           ),
-                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      if (hasMoreThan10)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            FremSpacing.pageMargin,
+                            6,
+                            FremSpacing.pageMargin,
+                            0,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: () => context.go('/gallery?tab=saved'),
+                              icon: const Icon(
+                                Symbols.collections_rounded,
+                                size: 16,
+                              ),
+                              label: Text(
+                                '${l10n.trSeeMore} (${library.photos.length})',
+                              ),
+                            ),
+                          ),
+                        ),
+                    ] else if (projects.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: FremSpacing.pageMargin,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.all(FremSpacing.gutterLg),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(FremRadius.lg),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(
+                                Symbols.tune_rounded,
+                                size: 32,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(height: FremSpacing.gutterSm),
+                              Text(
+                                l10n.trStudioReady,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                l10n.trStudioReadyDesc,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: FremSpacing.gutterMd),
+                              FilledButton.icon(
+                                onPressed: () async {
+                                  final imported = await ref
+                                      .read(photoLibraryProvider.notifier)
+                                      .importFromGallery();
+                                  if (imported != null && context.mounted) {
+                                    context.push('/editor/${imported.id}');
+                                  }
+                                },
+                                icon: const Icon(
+                                  Symbols.add_photo_alternate_rounded,
+                                  size: 17,
+                                ),
+                                label: Text(l10n.trChooseDevicePhoto),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                    const SizedBox(height: FremSpacing.gutterLg),
+
+                    // Section 2: Recently Used Presets + Silent Copy + Details Inspector
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: FremSpacing.pageMargin,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            l10n.trRecentPresetsUsed,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: FremSpacing.gutterSm),
+                          if (recent == null)
+                            Container(
+                              padding: const EdgeInsets.all(
+                                FremSpacing.gutterMd,
+                              ),
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(
+                                  FremRadius.lg,
+                                ),
+                                border: Border.all(
+                                  color: scheme.outlineVariant,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Symbols.history_rounded,
+                                    size: 20,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: FremSpacing.gutterSm),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.trNoRecentPresets,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodySmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            Card(
+                              child: ListTile(
+                                leading: latest == null
+                                    ? const Icon(Symbols.style_rounded)
+                                    : SizedBox.square(
+                                        dimension: 48,
+                                        child: FremPhotoThumb(
+                                          asset: latest,
+                                          cacheWidth: 144,
+                                          config: recent.config,
+                                        ),
                                       ),
+                                title: Text(
+                                  recent.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(_formatDate(recent.usedAt)),
+                                onTap: () => showPresetDetailsSheet(
+                                  context: context,
+                                  title: recent.name,
+                                  subtitle: _formatDate(recent.usedAt),
+                                  changes: PresetChangeSummary.fromConfig(
+                                    recent.config,
+                                  ),
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: l10n.trCopy,
+                                      icon: const Icon(
+                                        Symbols.content_copy_rounded,
+                                      ),
+                                      onPressed: () => _copyPresetOnly(
+                                        recent.config,
+                                        recent.name,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: l10n.trChooseDevicePhoto,
+                                      icon: const Icon(
+                                        Symbols.add_photo_alternate_rounded,
+                                      ),
+                                      onPressed: () async {
+                                        final ctrl = ref.read(
+                                          photoLibraryProvider.notifier,
+                                        );
+                                        final photo = await ctrl
+                                            .importFromGallery();
+                                        if (photo == null || !context.mounted) {
+                                          return;
+                                        }
+                                        ctrl.savePhotoConfig(
+                                          photo.id,
+                                          recent.config.copyWith(
+                                            crop: library
+                                                .configFor(photo.id)
+                                                .crop,
+                                          ),
+                                        );
+                                        context.push('/editor/${photo.id}');
+                                      },
                                     ),
                                   ],
                                 ),
-                              );
-                            },
-                          ),
-                        ),
-
-                      if (latest == null &&
-                          deviceGallery.assets.isNotEmpty) ...[
-                        const SizedBox(height: FremSpacing.gutterLg),
-                        Text(
-                          l10n.trLatestDevicePhotos,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: FremSpacing.gutterSm),
-                        GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3,
-                            mainAxisSpacing: FremSpacing.gutterXs,
-                            crossAxisSpacing: FremSpacing.gutterXs,
-                          ),
-                          itemCount: deviceGallery.assets.take(9).length,
-                          itemBuilder: (context, index) {
-                            final entity = deviceGallery.assets[index];
-                            return GestureDetector(
-                              onTap: () => _openDeviceAsset(context, entity),
-                              child: ClipRRect(
-                                borderRadius:
-                                    BorderRadius.circular(FremRadius.md),
-                                child: DeviceAssetThumb(
-                                  entity: entity,
-                                  thumbSize: 220,
-                                  showDateLabel: true,
-                                ),
                               ),
-                            );
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
+                            ),
+
+                          if (latest == null &&
+                              deviceGallery.assets.isNotEmpty) ...[
+                            const SizedBox(height: FremSpacing.gutterLg),
+                            Text(
+                              l10n.trLatestDevicePhotos,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: FremSpacing.gutterSm),
+                            GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 3,
+                                    mainAxisSpacing: FremSpacing.gutterXs,
+                                    crossAxisSpacing: FremSpacing.gutterXs,
+                                  ),
+                              itemCount: deviceGallery.assets.take(9).length,
+                              itemBuilder: (context, index) {
+                                final entity = deviceGallery.assets[index];
+                                return GestureDetector(
+                                  onTap: () =>
+                                      _openDeviceAsset(context, entity),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(
+                                      FremRadius.md,
+                                    ),
+                                    child: DeviceAssetThumb(
+                                      entity: entity,
+                                      thumbSize: 220,
+                                      showDateLabel: true,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
             ],
           ),
 

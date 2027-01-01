@@ -37,6 +37,21 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, "com.frem.frem/updates").setMethodCallHandler { call, result ->
+            val version = call.arguments as? String
+            if (call.method != "download" || version == null ||
+                !Regex("[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?").matches(version)) {
+                result.notImplemented()
+            } else {
+                val uri = android.net.Uri.parse("https://github.com/10969ipan/frem-apps/releases/download/v$version/frem-apps.apk")
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    result.success(true)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    result.success(false)
+                }
+            }
+        }
         camera = MethodChannel(messenger, "com.frem.frem/camera").apply {
             setMethodCallHandler { call, result ->
                 when {

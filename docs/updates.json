@@ -1,0 +1,11 @@
+{
+  "version": "1.2.1-beta.1",
+  "build": 4,
+  "news": {
+    "id": "Kolase kini tersimpan otomatis. Buka Hasil Edit Terakhir untuk melanjutkan proyekmu. Tombol Auto juga tersedia langsung di bilah editor.",
+    "en": "Collages now save automatically. Resume them from Recent Edits and find Auto on the editor toolbar.",
+    "ja": "コラージュが自動保存されます。最近の編集から再開でき、編集ツールバーから自動補正も使えます。",
+    "zh": "拼图现在会自动保存。你可以从最近编辑中继续创作，也可以直接在编辑工具栏使用自动调整。",
+    "ko": "콜라주가 자동 저장됩니다. 최근 편집에서 작업을 이어가고 편집 도구 모음에서 자동 보정을 사용해 보세요."
+  }
+}

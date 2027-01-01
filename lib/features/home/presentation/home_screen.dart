@@ -1,3 +1,5 @@
+import '../../../core/services/collage_projects.dart';
+import '../../tools/presentation/collage_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,8 +26,18 @@ class HomeScreen extends ConsumerWidget {
 
   String _formatDate(DateTime dt) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
     ];
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
@@ -84,6 +96,10 @@ class HomeScreen extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final library = ref.watch(photoLibraryProvider);
     final featured = library.photos.firstOrNull;
+    final project = ref.watch(collageProjectsProvider).firstOrNull;
+    final showProject =
+        project != null &&
+        (featured == null || project.updatedAt.isAfter(featured.updatedAt));
 
     final basic = ref.watch(workspaceProvider) == WorkspaceMode.basic;
     final studioFeatures = [
@@ -99,12 +115,8 @@ class HomeScreen extends ConsumerWidget {
         title: l10n.trToolAutoLight,
         subtitle: l10n.trToolAutoLightSub,
         icon: Symbols.auto_fix_high_rounded,
-        onTap: () => _openToolOnPhoto(
-          context,
-          ref,
-          tab: 'light',
-          autoLight: true,
-        ),
+        onTap: () =>
+            _openToolOnPhoto(context, ref, tab: 'light', autoLight: true),
       ),
       (
         kind: StudioFeatureSampleKind.colorGrade,
@@ -120,13 +132,14 @@ class HomeScreen extends ConsumerWidget {
         icon: Symbols.face_retouching_natural_rounded,
         onTap: () => _openToolOnPhoto(context, ref, tab: 'retouch'),
       ),
-      if (!basic) (
-        kind: StudioFeatureSampleKind.presets,
-        title: l10n.trToolPresets,
-        subtitle: '${library.allPresets.length} ${l10n.trToolPresetsSub}',
-        icon: Symbols.style_rounded,
-        onTap: () => context.push('/tools/presets'),
-      ),
+      if (!basic)
+        (
+          kind: StudioFeatureSampleKind.presets,
+          title: l10n.trToolPresets,
+          subtitle: '${library.allPresets.length} ${l10n.trToolPresetsSub}',
+          icon: Symbols.style_rounded,
+          onTap: () => context.push('/tools/presets'),
+        ),
       (
         kind: StudioFeatureSampleKind.backgroundRemoval,
         title: l10n.trToolBgRemoval,
@@ -139,13 +152,19 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: FremSpacing.pageMargin,
-        title: Row(children: [
-          const FremLogo(height: 22),
-          const SizedBox(width: 10),
-          Flexible(child: Text(ref.watch(workspaceProvider).label,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium)),
-        ]),
+        title: Row(
+          children: [
+            const FremLogo(height: 22),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                ref.watch(workspaceProvider).label,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ),
+          ],
+        ),
         actions: [
           const CameraButton(),
           IconButton(
@@ -181,9 +200,11 @@ class HomeScreen extends ConsumerWidget {
                 l10n.recentEdits,
                 style: Theme.of(context).textTheme.titleSmall,
               ),
-              if (featured != null)
+              if (showProject || featured != null)
                 Text(
-                  _formatDate(featured.updatedAt),
+                  _formatDate(
+                    showProject ? project.updatedAt : featured!.updatedAt,
+                  ),
                   style: FremTypography.mono(
                     fontSize: 11,
                     color: scheme.onSurfaceVariant,
@@ -192,7 +213,9 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: FremSpacing.gutterSm),
-          if (featured != null)
+          if (showProject)
+            CollageCard(project, hero: true)
+          else if (featured != null)
             _HeroRecentCard(
               photo: featured,
               config: library.configFor(featured.id),
@@ -203,7 +226,9 @@ class HomeScreen extends ConsumerWidget {
           else
             _EmptyHeroCard(
               title: l10n.trNoRecentEdits,
-              subtitle: basic ? l10n.trChooseDevicePhoto : l10n.trNoRecentEditsDesc,
+              subtitle: basic
+                  ? l10n.trChooseDevicePhoto
+                  : l10n.trNoRecentEditsDesc,
               buttonLabel: l10n.trChoosePhoto,
               onPickPhoto: () async {
                 final imported = await ref

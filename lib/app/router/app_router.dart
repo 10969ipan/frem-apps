@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/services/app_startup.dart';
+import '../../core/services/collage_projects.dart';
 import '../../core/widgets/frem_scaffold_shell.dart';
+import '../../core/widgets/update_center.dart';
 import '../../features/editor/presentation/edit_hub_screen.dart';
 import '../../features/editor/presentation/editor_workspace_screen.dart';
 import '../../features/export/presentation/export_done_screen.dart';
@@ -24,7 +26,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: done ? '/home' : '/splash',
-    redirect: (_, state) => done && const {'/language', '/splash'}.contains(state.uri.path) ? '/home' : null,
+    redirect: (_, state) =>
+        done && const {'/language', '/splash'}.contains(state.uri.path)
+        ? '/home'
+        : null,
     routes: [
       GoRoute(
         path: '/splash',
@@ -35,8 +40,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const LanguageSelectionScreen(),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            FremScaffoldShell(navigationShell: navigationShell),
+        builder: (context, state, navigationShell) => UpdateGate(
+          child: FremScaffoldShell(navigationShell: navigationShell),
+        ),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -58,9 +64,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/gallery',
-                builder: (context, state) => GalleryScreen(
-                  initialTab: state.uri.queryParameters['tab'],
-                ),
+                builder: (context, state) =>
+                    GalleryScreen(initialTab: state.uri.queryParameters['tab']),
                 routes: [
                   GoRoute(
                     path: 'batch',
@@ -96,8 +101,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         path: '/tools/collage',
         builder: (context, state) => CollageScreen(
-          initialPaths:
-              state.extra is List<String> ? state.extra as List<String> : null,
+          project: state.extra is CollageProject
+              ? state.extra as CollageProject
+              : null,
+          initialPaths: state.extra is List<String>
+              ? state.extra as List<String>
+              : null,
         ),
       ),
       GoRoute(

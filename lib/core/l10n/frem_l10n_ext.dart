@@ -88,6 +88,7 @@ extension FremL10nExt on AppLocalizations {
   String get trChoosePhoto => _t(id: 'Pilih Foto', en: 'Choose Photo', ja: '写真を選ぶ', zh: '选择照片', ko: '사진 선택');
   String get trUseLatestPhoto => _t(id: 'Gunakan Foto Terakhir', en: 'Use Latest Photo', ja: '最新の写真を使う', zh: '使用最近照片', ko: '최근 사진 사용');
   String get trPickNewPhoto => _t(id: 'Pilih Foto Baru dari Perangkat', en: 'Pick New Photo from Device', ja: '端末から新しい写真を選ぶ', zh: '从设备选择新照片', ko: '기기에서 새 사진 선택');
+  String get trCollageFailed => _t(id: 'Kolase gagal disimpan. Periksa ruang penyimpanan dan foto sumber.', en: 'Could not save collage. Check storage and source photos.', ja: 'コラージュを保存できません。空き容量と元の写真を確認してください。', zh: '拼图保存失败，请检查存储空间和原始照片。', ko: '콜라주를 저장하지 못했습니다. 저장 공간과 원본 사진을 확인하세요.');
   String get trToolCollage => _t(id: 'Kolase', en: 'Collage', ja: 'コラージュ', zh: '拼图', ko: '콜라주');
   String get trToolCollageSub => _t(id: 'Gabung 2–4 foto', en: 'Combine 2–4 photos', ja: '2〜4枚を結合', zh: '拼接2–4张照片', ko: '사진 2~4장 합치기');
   String get trToolAutoLight => _t(id: 'Cahaya Otomatis', en: 'Auto Light', ja: '自動補正', zh: '自动光效', ko: '자동 조명');
@@ -121,7 +122,7 @@ extension FremL10nExt on AppLocalizations {
         ko: '기기에서 사진을 선택해 조명, RGB 커브, HSL, 자르기, 렌즈 및 RAW를 편집하세요.',
       );
   String get trChooseDevicePhoto => _t(id: 'Pilih Foto dari Perangkat', en: 'Pick Photo from Device', ja: '端末から写真を選ぶ', zh: '从设备选择照片', ko: '기기에서 사진 선택');
-  String get trRecentPresetsUsed => _t(id: 'Preset Terakhir Digunakan', en: 'Recently Used Presets', ja: '最近使ったプリセット', zh: '最近使用的预设', ko: '최근 사용한 프리셋');
+  String get trRecentPresetsUsed => _t(id: 'Preset Terakhir', en: 'Last Used Preset', ja: '最近使ったプリセット', zh: '最近使用的预设', ko: '최근 사용한 프리셋');
   String get trUsedCount => _t(id: 'Digunakan', en: 'Used', ja: '件使用', zh: '已使用', ko: '사용됨');
   String get trNoRecentPresets => _t(
         id: 'Belum ada preset yang baru digunakan. Terapkan preset di Editor agar muncul di sini dan siap disalin.',
@@ -270,7 +271,7 @@ extension FremL10nExt on AppLocalizations {
   String get trAutoClean30Days => _t(id: 'Auto-Hapus Riwayat Lama (> 30 Hari)', en: 'Auto-Clean Old History (> 30 Days)', ja: '30日以上前の履歴を自動削除', zh: '自动清理旧历史（> 30天）', ko: '오래된 기록 자동 삭제 (30일 이상)');
   String get trShareAppTitle => _t(id: 'Bagikan Aplikasi Frem', en: 'Share Frem App', ja: 'Fremアプリを共有', zh: '分享 Frem 应用', ko: 'Frem 앱 공유');
   String get trResetSettingsTitle => _t(id: 'Reset Pengaturan ke Default', en: 'Reset Settings to Default', ja: '設定を初期化', zh: '恢复默认设置', ko: '설정 초기화');
-  String get trVersion10 => _t(id: 'Versi 1.2.0-beta.1', en: 'Version 1.2.0-beta.1', ja: 'バージョン 1.2.0-beta.1', zh: '版本 1.2.0-beta.1', ko: '버전 1.2.0-beta.1');
+  String get trVersion10 => _t(id: 'Versi 1.2.1-beta.1', en: 'Version 1.2.1-beta.1', ja: 'バージョン 1.2.1-beta.1', zh: '版本 1.2.1-beta.1', ko: '버전 1.2.1-beta.1');
   String get trAboutDescription => _t(
         id: 'Frem adalah studio foto untuk menyunting dan membagikan momen favoritmu. Atur cahaya dan warna, poles wajah, ganti latar, atau susun kolase. Simpan gaya editmu sebagai preset untuk foto berikutnya tanpa mengubah foto asli.',
         en: 'Frem is a photo studio for editing and sharing your favorite moments. Adjust light and color, retouch portraits, change backgrounds, or make collages. Save your edits as presets for future photos while keeping the originals intact.',

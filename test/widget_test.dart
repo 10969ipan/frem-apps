@@ -353,6 +353,17 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 250));
 
+    final library = container.read(photoLibraryProvider.notifier);
+    for (final name in ['Older style', 'Newest style']) {
+      library.recordPresetUsage(
+        presetId: name, name: name, shaderIndex: 0, config: const EditConfig(),
+      );
+    }
+    await tester.pump();
+    expect(find.text('Newest style'), findsOneWidget);
+    expect(find.text('Older style'), findsNothing);
+    expect(container.read(photoLibraryProvider).recentPresets.length, 2);
+
     // Long-press photo in Hasil Edit Terakhir -> enters selection mode with floating dock
     await tester.longPress(find.byType(FremPhotoThumb).first);
     await tester.pump(const Duration(milliseconds: 250));

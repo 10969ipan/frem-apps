@@ -5,7 +5,8 @@
 | Status | Tahap 6 berlangsung. Uji regresi dan kamera emulator lulus. Uji perangkat fisik dan pengguna masih terbuka. |
 | Dasar | [Android v1.1.0-beta.1](https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1) |
 | Rilis beta | v1.2.0-beta.1 · Workspace Update |
-| Terakhir diperbarui | 31 Desember 2026 |
+| Kandidat lokal | v1.2.1-beta.1 · Riwayat dan pembaruan |
+| Terakhir diperbarui | 1 Januari 2027 |
 
 ## 1. Tujuan
 
@@ -167,3 +168,17 @@ Kamera Basic dan Studio menggunakan bilah atas ringkas, grid opsional, pilihan z
 Studio sudah memiliki roda warna untuk bayangan, nada tengah dan sorotan. Sebelumnya shader mengaktifkan efek saat jumlah saturasi melebihi 0,4%, sementara ekspor memerlukan setidaknya satu roda di atas 0,5%. Pratinjau kini mengikuti ambang ekspor dan keduanya memakai [perhitungan warna yang sama](../lib/core/engine/grading_tint.dart).
 
 Seluruh 54 tes lulus, termasuk batas saturasi dan sudut pecahan. Perbandingan visual berikutnya perlu memakai foto acuan dengan bayangan, nada tengah dan sorotan pada perangkat yang sama. Point Color dan impor LUT `.cube` masih berupa kandidat.
+
+### v1.2.1-beta.1 · Riwayat dan pembaruan
+
+- Kolase tersimpan otomatis di perangkat. Beranda menampilkan proyek terbaru dan tab Edit menyediakan akses ke kolase tersimpan. Hapus proyek untuk membuang salinan lokal fotonya. Gambar yang diekspor sebelumnya tidak memiliki data susunan sehingga tidak bisa dipulihkan sebagai proyek.
+- Tab Edit menampilkan satu preset terakhir. Ketuk nama untuk melihat rincian, salin preset atau pilih foto baru untuk menerapkannya. Riwayat internal dipertahankan.
+- Pengaturan → Pembaruan Aplikasi menampilkan versi, kabar singkat dan pemeriksaan manual. Logo lengkap Frem digunakan di halaman ini dan di pengingat. Ikon launcher dipertahankan.
+- Setelah pemeriksaan berhasil, hasil disimpan 24 jam. Kegagalan jaringan tidak menghalangi penggunaan aplikasi. Pengingat hanya muncul sekali per nomor build baru, saat Beranda aktif pada pembukaan aplikasi setelah onboarding. Tombol unduh membuka APK GitHub melalui browser. Pengguna menyetujui instalasi di Android.
+- Pengguna versi sebelum 1.2.1-beta.1 perlu memasang versi dengan Pusat Pembaruan secara manual satu kali.
+
+#### Menyiapkan kabar rilis
+
+Perbarui [updates.json](updates.json) pada cabang `main`. Samakan `version` dan `build` dengan versi aplikasi di `pubspec.yaml` dan `frem_updates.dart`. Nomor build harus meningkat setiap rilis. Gunakan maksimal 200 karakter per bahasa. Perubahan isi berita untuk build yang sama tidak memicu pengingat baru.
+
+Frem memeriksa keberadaan `frem-apps.apk` pada tag GitHub `v{version}` sebelum menawarkan versi yang lebih baru. Uji tautan unduhan, pembaruan di atas instalasi sebelumnya dan penutupan pengingat di perangkat fisik sebelum distribusi luas.

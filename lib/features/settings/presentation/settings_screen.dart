@@ -1,3 +1,4 @@
+import '../../../core/widgets/update_center.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -71,7 +72,7 @@ class SettingsScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(right: FremSpacing.pageMargin),
             child: Center(
               child: Text(
-                'v1.2.0-beta.1',
+                'v1.2.1-beta.1',
                 style: FremTypography.mono(
                   fontSize: 11,
                   color: scheme.onSurfaceVariant,
@@ -146,6 +147,8 @@ class SettingsScreen extends ConsumerWidget {
                     '${l10n.previewCache} ${prefs.formattedCacheSize} · ${library.photos.length} ${l10n.trPhotos}',
                 onTap: () => openSegment(_SettingsSegment.storageAndPrivacy),
               ),
+              const Divider(),
+              const UpdateRow(),
               const Divider(),
               _SegmentMenuRow(
                 icon: Symbols.info_rounded,
