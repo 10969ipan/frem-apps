@@ -586,15 +586,11 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
     _loadSlotAt(nextIndex);
   }
 
-  void _animateToPage(int target) {
+  void _jumpToPage(int target) {
     if (target < 0 || target >= _slots.length || target == _currentIndex) {
       return;
     }
-    _pageController.animateToPage(
-      target,
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOutCubic,
-    );
+    _pageController.jumpToPage(target);
   }
 
   void _runAutoLight() {
@@ -1264,17 +1260,19 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
                           // Keep InteractiveViewer mounted stably (never unmount mid-drag!)
                           // and cleanly gate pan/scale via flags so Split & Crop never glitch.
-                          photoView = GestureDetector(
-                            onDoubleTap: canZoomPan ? _toggleDoubleTapZoom : null,
-                            child: InteractiveViewer(
-                              transformationController: _zoomController,
-                              minScale: 1.0,
-                              maxScale: 5.0,
-                              panEnabled: canZoomPan && isZoomed,
-                              scaleEnabled: canZoomPan,
-                              child: photoView,
-                            ),
-                          );
+                          if (!editingLayers) {
+                            photoView = GestureDetector(
+                              onDoubleTap: canZoomPan ? _toggleDoubleTapZoom : null,
+                              child: InteractiveViewer(
+                                transformationController: _zoomController,
+                                minScale: 1.0,
+                                maxScale: 5.0,
+                                panEnabled: canZoomPan && isZoomed,
+                                scaleEnabled: canZoomPan,
+                                child: photoView,
+                              ),
+                            );
+                          }
                           return Stack(fit: StackFit.expand, children: [
                             photoView,
                             if (_showHistogram && !editingLayers && photo != null)
@@ -1314,7 +1312,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                 .withValues(alpha: 0.82),
                             borderRadius:
                                 BorderRadius.circular(FremRadius.full),
-                            border: Border.all(color: scheme.primary),
+                            border: Border.all(color: Colors.white),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1324,7 +1322,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                     ? Symbols.brush_rounded
                                     : Symbols.ink_eraser_rounded,
                                 size: 13,
-                                color: scheme.primary,
+                                color: Colors.white,
                               ),
                               const SizedBox(width: 6),
                               Text(
@@ -1357,7 +1355,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                   .withValues(alpha: 0.84),
                               borderRadius:
                                   BorderRadius.circular(FremRadius.full),
-                              border: Border.all(color: scheme.primary),
+                              border: Border.all(color: Colors.white),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -1365,7 +1363,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                 Icon(
                                   Symbols.zoom_in_rounded,
                                   size: 13,
-                                  color: scheme.primary,
+                                  color: Colors.white,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -1406,7 +1404,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                             border: Border.all(
                               color: _gridMode == EditorGridMode.off
                                   ? Colors.white.withValues(alpha: 0.16)
-                                  : scheme.primary,
+                                  : Colors.white,
                             ),
                           ),
                           child: Row(
@@ -1419,7 +1417,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                 size: 13,
                                 color: _gridMode == EditorGridMode.off
                                     ? Colors.white70
-                                    : scheme.primary,
+                                    : Colors.white,
                               ),
                               const SizedBox(width: 4),
                               Text(
@@ -1471,7 +1469,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                   borderRadius:
                                       BorderRadius.circular(FremRadius.full),
                                   onTap: _currentIndex > 0
-                                      ? () => _animateToPage(_currentIndex - 1)
+                                      ? () => _jumpToPage(_currentIndex - 1)
                                       : null,
                                   child: Padding(
                                     padding: const EdgeInsets.all(4),
@@ -1499,7 +1497,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                   borderRadius:
                                       BorderRadius.circular(FremRadius.full),
                                   onTap: _currentIndex < _slots.length - 1
-                                      ? () => _animateToPage(_currentIndex + 1)
+                                      ? () => _jumpToPage(_currentIndex + 1)
                                       : null,
                                   child: Padding(
                                     padding: const EdgeInsets.all(4),
@@ -1543,7 +1541,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                 BorderRadius.circular(FremRadius.full),
                             border: Border.all(
                               color: _splitCompareActive
-                                  ? scheme.primary
+                                  ? Colors.white
                                   : Colors.white.withValues(alpha: 0.16),
                             ),
                           ),
@@ -1556,7 +1554,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                     : Symbols.compare_rounded,
                                 size: 14,
                                 color: _splitCompareActive
-                                    ? scheme.primary
+                                    ? Colors.white
                                     : Colors.white,
                               ),
                               const SizedBox(width: 5),
@@ -1579,129 +1577,132 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
 
             Positioned(
               left: 0, right: 0, bottom: 0, height: deck,
-              child: ColoredBox(
-                color: scheme.surfaceContainerLow.withValues(alpha: .91),
-                child: SafeArea(
-                  top: false,
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(
-                            FremSpacing.pageMargin,
-                            12,
-                            FremSpacing.pageMargin,
-                            8,
-                          ),
-                          child: photo != null
-                              ? _buildActivePanel(photo)
-                              : const SizedBox(
-                                  height: 110,
-                                  child: Center(
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+              child: Theme(
+                data: _controlsTheme(context),
+                child: ColoredBox(
+                  color: scheme.surfaceContainerLow.withValues(alpha: .91),
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(
+                              FremSpacing.pageMargin,
+                              12,
+                              FremSpacing.pageMargin,
+                              8,
+                            ),
+                            child: photo != null
+                                ? _buildActivePanel(photo)
+                                : const SizedBox(
+                                    height: 110,
+                                    child: Center(
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
                                     ),
                                   ),
-                                ),
+                          ),
                         ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-                        decoration: BoxDecoration(
-                          color: Colors.transparent,
-                          border: Border(
-                            top: BorderSide(
-                              color:
-                                  scheme.outlineVariant.withValues(alpha: 0.6),
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                          decoration: BoxDecoration(
+                            color: Colors.transparent,
+                            border: Border(
+                              top: BorderSide(
+                                color:
+                                    scheme.outlineVariant.withValues(alpha: 0.6),
+                              ),
                             ),
                           ),
+                          child: Row(children: [
+                            _ToolTabButton(
+                              icon: Symbols.auto_fix_high_rounded,
+                              label: l10n.autoLabel,
+                              selected: false,
+                              onTap: _runAutoLight,
+                            ),
+                            SizedBox(height: 32, child: VerticalDivider(width: 5, color: scheme.outlineVariant)),
+                            Expanded(child: _basic
+                              ? _basicToolbar(l10n)
+                              : SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    _ToolTabButton(
+                                      icon: Symbols.wb_sunny_rounded,
+                                      label: l10n.tabLight,
+                                      selected: _activeTab == EditorToolTab.light,
+                                      onTap: () => _selectTab(EditorToolTab.light),
+                                    ),
+                                    _ToolTabButton(
+                                      icon: Symbols.palette_rounded,
+                                      label: l10n.tabColor,
+                                      selected: _activeTab == EditorToolTab.color,
+                                      onTap: () => _selectTab(EditorToolTab.color),
+                                    ),
+                                    _ToolTabButton(
+                                      icon: Symbols.blur_on_rounded,
+                                      label: l10n.trTabEffects,
+                                      selected: _activeTab == EditorToolTab.effects,
+                                      onTap: () => _selectTab(EditorToolTab.effects),
+                                    ),
+                                    _ToolTabButton(
+                                      icon: Symbols.details_rounded,
+                                      label: l10n.trTabDetail,
+                                      selected: _activeTab == EditorToolTab.detail,
+                                      onTap: () => _selectTab(EditorToolTab.detail),
+                                    ),
+                                    _ToolTabButton(
+                                      icon: Symbols.lens_blur_rounded,
+                                      label: l10n.trTabBokeh,
+                                      selected: _activeTab == EditorToolTab.lensBlur,
+                                      onTap: () => _selectTab(EditorToolTab.lensBlur),
+                                    ),
+                                    _ToolTabButton(
+                                      icon: Symbols.crop_rounded,
+                                      label: l10n.trTabCrop,
+                                      selected: _activeTab == EditorToolTab.crop,
+                                      onTap: () => _selectTab(EditorToolTab.crop),
+                                    ),
+                                    _ToolTabButton(
+                                      icon: Icons.text_fields,
+                                      label: l10n.trTextLabel,
+                                      selected: _activeTab == EditorToolTab.creative,
+                                      onTap: () => _selectTab(EditorToolTab.creative),
+                                    ),
+                                    _ToolTabButton(
+                                      icon: Symbols.face_retouching_natural_rounded,
+                                      label: l10n.trTabRetouch,
+                                      selected: _activeTab == EditorToolTab.retouch,
+                                      onTap: () => _selectTab(EditorToolTab.retouch),
+                                    ),
+                                    _ToolTabButton(
+                                      icon: Symbols.layers_rounded,
+                                      label: l10n.tabMasking,
+                                      selected: _activeTab == EditorToolTab.masking,
+                                      onTap: () => _selectTab(EditorToolTab.masking),
+                                    ),
+                                    _ToolTabButton(
+                                      icon: Symbols.camera_rounded,
+                                      label: l10n.tabLens,
+                                      selected: _activeTab == EditorToolTab.lens,
+                                      onTap: () => _selectTab(EditorToolTab.lens),
+                                    ),
+                                    _ToolTabButton(
+                                      icon: Symbols.style_rounded,
+                                      label: l10n.tabPreset,
+                                      selected: _activeTab == EditorToolTab.presets,
+                                      onTap: () => _selectTab(EditorToolTab.presets),
+                                    ),
+                                  ],
+                                ),
+                              )),
+                          ]),
                         ),
-                        child: Row(children: [
-                          _ToolTabButton(
-                            icon: Symbols.auto_fix_high_rounded,
-                            label: l10n.autoLabel,
-                            selected: false,
-                            onTap: _runAutoLight,
-                          ),
-                          SizedBox(height: 32, child: VerticalDivider(width: 5, color: scheme.outlineVariant)),
-                          Expanded(child: _basic
-                            ? _basicToolbar(l10n)
-                            : SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  _ToolTabButton(
-                                    icon: Symbols.wb_sunny_rounded,
-                                    label: l10n.tabLight,
-                                    selected: _activeTab == EditorToolTab.light,
-                                    onTap: () => _selectTab(EditorToolTab.light),
-                                  ),
-                                  _ToolTabButton(
-                                    icon: Symbols.palette_rounded,
-                                    label: l10n.tabColor,
-                                    selected: _activeTab == EditorToolTab.color,
-                                    onTap: () => _selectTab(EditorToolTab.color),
-                                  ),
-                                  _ToolTabButton(
-                                    icon: Symbols.blur_on_rounded,
-                                    label: l10n.trTabEffects,
-                                    selected: _activeTab == EditorToolTab.effects,
-                                    onTap: () => _selectTab(EditorToolTab.effects),
-                                  ),
-                                  _ToolTabButton(
-                                    icon: Symbols.details_rounded,
-                                    label: l10n.trTabDetail,
-                                    selected: _activeTab == EditorToolTab.detail,
-                                    onTap: () => _selectTab(EditorToolTab.detail),
-                                  ),
-                                  _ToolTabButton(
-                                    icon: Symbols.lens_blur_rounded,
-                                    label: l10n.trTabBokeh,
-                                    selected: _activeTab == EditorToolTab.lensBlur,
-                                    onTap: () => _selectTab(EditorToolTab.lensBlur),
-                                  ),
-                                  _ToolTabButton(
-                                    icon: Symbols.crop_rounded,
-                                    label: l10n.trTabCrop,
-                                    selected: _activeTab == EditorToolTab.crop,
-                                    onTap: () => _selectTab(EditorToolTab.crop),
-                                  ),
-                                  _ToolTabButton(
-                                    icon: Icons.text_fields,
-                                    label: l10n.trTextLabel,
-                                    selected: _activeTab == EditorToolTab.creative,
-                                    onTap: () => _selectTab(EditorToolTab.creative),
-                                  ),
-                                  _ToolTabButton(
-                                    icon: Symbols.face_retouching_natural_rounded,
-                                    label: l10n.trTabRetouch,
-                                    selected: _activeTab == EditorToolTab.retouch,
-                                    onTap: () => _selectTab(EditorToolTab.retouch),
-                                  ),
-                                  _ToolTabButton(
-                                    icon: Symbols.layers_rounded,
-                                    label: l10n.tabMasking,
-                                    selected: _activeTab == EditorToolTab.masking,
-                                    onTap: () => _selectTab(EditorToolTab.masking),
-                                  ),
-                                  _ToolTabButton(
-                                    icon: Symbols.camera_rounded,
-                                    label: l10n.tabLens,
-                                    selected: _activeTab == EditorToolTab.lens,
-                                    onTap: () => _selectTab(EditorToolTab.lens),
-                                  ),
-                                  _ToolTabButton(
-                                    icon: Symbols.style_rounded,
-                                    label: l10n.tabPreset,
-                                    selected: _activeTab == EditorToolTab.presets,
-                                    onTap: () => _selectTab(EditorToolTab.presets),
-                                  ),
-                                ],
-                              ),
-                            )),
-                        ]),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1738,6 +1739,30 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                   : () => _selectTab(tab),
             ),
         ],
+      ),
+    );
+  }
+
+  ThemeData _controlsTheme(BuildContext context) {
+    final base = Theme.of(context);
+    final scheme = base.colorScheme;
+    final ink = scheme.brightness == Brightness.dark ? Colors.white : Colors.black;
+    return base.copyWith(
+      colorScheme: scheme.copyWith(
+        primary: ink,
+        onPrimary: scheme.surface,
+        primaryContainer: ink,
+        onPrimaryContainer: scheme.surface,
+        secondary: ink,
+        onSecondary: scheme.surface,
+        secondaryContainer: scheme.surfaceContainerHighest,
+        onSecondaryContainer: ink,
+        surfaceTint: Colors.transparent,
+      ),
+      sliderTheme: base.sliderTheme.copyWith(activeTrackColor: ink, thumbColor: ink),
+      switchTheme: base.switchTheme.copyWith(
+        trackColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected) ? scheme.primary : null),
       ),
     );
   }

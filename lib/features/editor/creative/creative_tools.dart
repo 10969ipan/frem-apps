@@ -9,6 +9,9 @@ import '../../../core/models/creative_layer.dart';
 import '../../../core/models/edit_config.dart';
 
 enum _Label {
+  style('Gaya', 'Style', 'スタイル', '样式', '스타일'),
+  layout('Tata letak', 'Layout', '配置', '布局', '배치'),
+  symbols('Simbol', 'Symbols', '記号', '符号', '기호'),
   none('Tanpa latar', 'None', 'なし', '无', '없음'),
   solid('Solid', 'Solid', '塗りつぶし', '纯色', '단색'),
   pill('Kapsul', 'Pill', 'カプセル', '胶囊', '캡슐'),
@@ -106,7 +109,12 @@ class CreativeOverlay extends ConsumerStatefulWidget {
 class _OverlayState extends ConsumerState<CreativeOverlay> {
   EditConfig? start;
   int index = -1;
-  Offset origin = Offset.zero;
+  final touches = <int, Offset>{};
+  EditConfig? baseline;
+  Offset origin = Offset.zero, vector = Offset.zero;
+  bool corner = false;
+  bool transformed = false;
+  Offset doubleTapPoint = Offset.zero;
   bool snapX = false, snapY = false;
   @override
   Widget build(BuildContext context) {
@@ -117,41 +125,87 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
         final size = bounds.biggest;
         int pick(Offset point) =>
             CreativePainter.hit(config.layers, size, point);
-        return GestureDetector(
+        Offset center(CreativeLayer layer) =>
+            Offset(layer.x * size.width, layer.y * size.height);
+        void anchor() {
+          baseline = ref.read(editHistoryProvider).current;
+          final first = touches.values.first;
+          final last = touches.values.last;
+          origin = (first + last) / 2;
+          vector = touches.length == 2
+              ? last - first
+              : first - center(baseline!.layers[index]);
+        }
+
+        void finish(PointerEvent event) {
+          if (touches.remove(event.pointer) == null) return;
+          if (touches.isNotEmpty) {
+            if (index >= 0) anchor();
+            return;
+          }
+          if (transformed && start != null) ctrl.pushUndoSnapshot(start!);
+          start = baseline = null;
+          index = -1;
+          if (snapX || snapY) {
+            setState(() {
+              snapX = snapY = false;
+            });
+          }
+        }
+
+        return Listener(
           behavior: HitTestBehavior.opaque,
-          onTapUp: (d) {
-            final i = pick(d.localPosition);
-            if (i >= 0) widget.select(i);
-          },
-          onDoubleTapDown: (d) async {
-            final i = pick(d.localPosition);
-            if (i < 0 || config.layers[i].kind != LayerKind.text) return;
-            widget.select(i);
-            final value = await _input(context, config.layers[i].text);
-            if (mounted && value != null) {
-              ctrl.update(
-                _replace(config, i, config.layers[i].change({'text': value})),
-              );
+          onPointerDown: (event) {
+            if (touches.length >= 2) return;
+            touches[event.pointer] = event.localPosition;
+            if (touches.length == 1) {
+              transformed = false;
+              start = config;
+              final selected = widget.selected;
+              corner =
+                  selected >= 0 &&
+                  selected < config.layers.length &&
+                  CreativePainter.nearCorner(
+                    config.layers[selected],
+                    size,
+                    event.localPosition,
+                  );
+              index = corner ? selected : pick(event.localPosition);
+            } else {
+              corner = false;
+              if (index < 0) index = widget.selected;
             }
+            if (index < 0 || index >= config.layers.length) return;
+            anchor();
+            if (index != widget.selected) widget.select(index);
           },
-          onDoubleTap: () {},
-          onScaleStart: (d) {
-            index = pick(d.localFocalPoint);
-            if (index < 0 && d.pointerCount > 1) index = widget.selected;
-            if (index < 0) return;
-            start = config;
-            origin = d.localFocalPoint;
-            widget.select(index);
-          },
-          onScaleUpdate: (d) {
-            final initial = start;
+          onPointerMove: (event) {
+            if (!touches.containsKey(event.pointer)) return;
+            touches[event.pointer] = event.localPosition;
+            final initial = baseline;
             if (initial == null || index < 0) return;
             final layer = initial.layers[index];
-            final delta = d.localFocalPoint - origin;
-            final x = layer.x + delta.dx / size.width,
-                y = layer.y + delta.dy / size.height;
-            snapX = (x - .5).abs() < .015;
-            snapY = (y - .5).abs() < .015;
+            final first = touches.values.first;
+            final last = touches.values.last;
+            final pinch = touches.length == 2;
+            final delta = (first + last) / 2 - origin;
+            final current = pinch ? last - first : first - center(layer);
+            if (!transformed &&
+                delta.distance < 2 &&
+                (!pinch || (current - vector).distance < 3)) {
+              return;
+            }
+            transformed = true;
+            final scale = (pinch || corner) && vector.distance > 1
+                ? current.distance / vector.distance
+                : 1.0;
+            final rotation = pinch
+                ? (current.direction - vector.direction) * 180 / math.pi
+                : 0.0;
+            final x = layer.x + (corner ? 0 : delta.dx / size.width);
+            final y = layer.y + (corner ? 0 : delta.dy / size.height);
+            snapX = !corner && !pinch && (x - .5).abs() < .015;
+            snapY = !corner && !pinch && (y - .5).abs() < .015;
             ctrl.preview(
               _replace(
                 initial,
@@ -159,40 +213,45 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                 layer.change({
                   'x': snapX ? .5 : x,
                   'y': snapY ? .5 : y,
-                  'size': layer.size * d.scale,
-                  'angle':
-                      (layer.angle + d.rotation * 180 / math.pi + 180) % 360 -
-                      180,
+                  'size': layer.size * scale,
+                  'angle': (layer.angle + rotation + 180) % 360 - 180,
                 }),
               ),
             );
           },
-          onScaleEnd: (_) {
-            final previous = start;
-            if (previous != null &&
-                !identical(previous, ref.read(editHistoryProvider).current)) {
-              ctrl.pushUndoSnapshot(previous);
-            }
-            setState(() {
-              start = null;
-              snapX = false;
-              snapY = false;
-            });
-          },
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              CustomPaint(
-                painter: CreativePainter(
-                  config.layers,
-                  selected: widget.selected,
+          onPointerUp: finish,
+          onPointerCancel: finish,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onDoubleTapDown: (d) => doubleTapPoint = d.localPosition,
+            onDoubleTap: () async {
+              if (transformed) return;
+              final i = pick(doubleTapPoint);
+              if (i < 0 || config.layers[i].kind != LayerKind.text) return;
+              widget.select(i);
+              final value = await _input(context, config.layers[i].text);
+              if (mounted && value != null) {
+                ctrl.update(
+                  _replace(config, i, config.layers[i].change({'text': value})),
+                );
+              }
+            },
+
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CustomPaint(
+                  painter: CreativePainter(
+                    config.layers,
+                    selected: widget.selected,
+                  ),
                 ),
-              ),
-              if (snapX)
-                Center(child: Container(width: 1, color: Colors.cyanAccent)),
-              if (snapY)
-                Center(child: Container(height: 1, color: Colors.cyanAccent)),
-            ],
+                if (snapX)
+                  Center(child: Container(width: 1, color: Colors.white)),
+                if (snapY)
+                  Center(child: Container(height: 1, color: Colors.white)),
+              ],
+            ),
           ),
         );
       },
@@ -213,6 +272,7 @@ class CreativePanel extends ConsumerStatefulWidget {
 }
 
 class _PanelState extends ConsumerState<CreativePanel> {
+  int section = 0;
   EditConfig? drag;
   static const symbols = [
     Icons.text_fields,
@@ -239,7 +299,7 @@ class _PanelState extends ConsumerState<CreativePanel> {
   ];
   Widget strip(List<Widget> children) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
-    child: Row(children: children),
+    child: Row(spacing: 4, children: children),
   );
   @override
   Widget build(BuildContext context) {
@@ -250,7 +310,9 @@ class _PanelState extends ConsumerState<CreativePanel> {
     final i = widget.selected;
     final layer = i < 0 ? null : layers[i];
     final text = layer?.kind == LayerKind.text;
+    final active = !text && section == 1 ? 0 : section;
     void add(CreativeLayer next) {
+      section = 0;
       ctrl.update(
         config.copyWith(layers: List.unmodifiable([...layers, next])),
       );
@@ -353,7 +415,7 @@ class _PanelState extends ConsumerState<CreativePanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         strip([
-          FilledButton.tonalIcon(
+          OutlinedButton.icon(
             onPressed: () async {
               final v = await _input(context, '');
               if (mounted && v != null) {
@@ -363,13 +425,47 @@ class _PanelState extends ConsumerState<CreativePanel> {
             icon: const Icon(Icons.add),
             label: Text(l.trTextLabel),
           ),
-          for (final shape in LayerKind.values.skip(1))
-            IconButton(
-              tooltip: shape.name,
-              onPressed: () =>
-                  add(CreativeLayer(kind: shape, size: .32, stroke: .05)),
-              icon: Icon(symbols[shape.index]),
-            ),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.category_outlined),
+            label: Text(_Label.symbols(context)),
+            onPressed: () async {
+              final shape = await showModalBottomSheet<LayerKind>(
+                context: context,
+                sheetAnimationStyle: AnimationStyle.noAnimation,
+                builder: (ctx) => SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _Label.symbols(ctx),
+                          style: Theme.of(ctx).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            for (final kind in LayerKind.values.skip(1))
+                              IconButton.outlined(
+                                tooltip: kind.name,
+                                onPressed: () => Navigator.pop(ctx, kind),
+                                icon: Icon(symbols[kind.index]),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+              if (mounted && shape != null) {
+                add(CreativeLayer(kind: shape, size: .32, stroke: .05));
+              }
+            },
+          ),
         ]),
         if (layer == null)
           Padding(
@@ -409,79 +505,97 @@ class _PanelState extends ConsumerState<CreativePanel> {
               },
               icon: const Icon(Icons.delete_outline),
             ),
-            for (int n = 0; n < layers.length; n++)
-              ChoiceChip(
-                label: Text(
-                  layers[n].kind == LayerKind.text
-                      ? String.fromCharCodes(layers[n].text.runes.take(12))
-                      : '${layers[n].kind.name} ${n + 1}',
-                ),
-                selected: i == n,
-                onSelected: (_) => widget.select(n),
-              ),
-          ]),
-          if (text) ...[
-            strip([
-              for (final f in LayerFont.values)
+            if (layers.length > 1)
+              for (int n = 0; n < layers.length; n++)
                 ChoiceChip(
-                  selected: layer.font == f,
-                  onSelected: (_) => change('font', f.name),
                   label: Text(
-                    const [
-                      'Sans',
-                      'Serif',
-                      'Mono',
-                      'Cursive',
-                      'Condensed',
-                    ][f.index],
-                    style: TextStyle(fontFamily: layerFamilies[f.index]),
+                    layers[n].kind == LayerKind.text
+                        ? String.fromCharCodes(layers[n].text.runes.take(12))
+                        : '${layers[n].kind.name} ${n + 1}',
                   ),
+                  selected: i == n,
+                  onSelected: (_) => widget.select(n),
                 ),
-            ]),
-            strip([
-              toggle(Icons.format_bold, 'bold', layer.bold, 'Bold'),
-              toggle(Icons.format_italic, 'italic', layer.italic, 'Italic'),
-              toggle(
-                Icons.format_underline,
-                'underline',
-                layer.underline,
-                'Underline',
-              ),
-              toggle(
-                Icons.format_strikethrough,
-                'strike',
-                layer.strike,
-                'Strike',
-              ),
-              toggle(
-                Icons.blur_on,
-                'shadow',
-                layer.shadow,
-                _Label.shadow(context),
-              ),
-              for (int a = 0; a < 3; a++)
-                IconButton(
-                  isSelected: a == layer.align,
-                  onPressed: () => change('align', a),
-                  icon: Icon(
-                    [
-                      Icons.format_align_left,
-                      Icons.format_align_center,
-                      Icons.format_align_right,
-                    ][a],
+          ]),
+          strip([
+            for (final entry in [
+              _Label.style,
+              _Label.badge,
+              _Label.layout,
+            ].indexed)
+              if (text || entry.$1 != 1)
+                ChoiceChip(
+                  showCheckmark: false,
+                  label: Text(entry.$2(context)),
+                  selected: active == entry.$1,
+                  onSelected: (_) => setState(() => section = entry.$1),
+                ),
+          ]),
+          const Divider(height: 14),
+          if (active == 0) ...[
+            if (text) ...[
+              strip([
+                for (final f in LayerFont.values)
+                  ChoiceChip(
+                    selected: layer.font == f,
+                    onSelected: (_) => change('font', f.name),
+                    label: Text(
+                      const [
+                        'Sans',
+                        'Serif',
+                        'Mono',
+                        'Cursive',
+                        'Condensed',
+                      ][f.index],
+                      style: TextStyle(fontFamily: layerFamilies[f.index]),
+                    ),
                   ),
+              ]),
+              strip([
+                toggle(Icons.format_bold, 'bold', layer.bold, 'Bold'),
+                toggle(Icons.format_italic, 'italic', layer.italic, 'Italic'),
+                toggle(
+                  Icons.format_underline,
+                  'underline',
+                  layer.underline,
+                  'Underline',
                 ),
-            ]),
-          ] else if (layer.kind != LayerKind.line &&
-              layer.kind != LayerKind.arrow)
-            FilterChip(
-              label: Text(_Label.fill(context)),
-              selected: layer.filled,
-              onSelected: (v) => change('filled', v),
-            ),
-          palette(_Label.color, 'color', layer.color),
-          slider(_Label.size, 'size', layer.size, .025, .75, factor: 100),
-          if (text) ...[
+                toggle(
+                  Icons.format_strikethrough,
+                  'strike',
+                  layer.strike,
+                  'Strike',
+                ),
+                toggle(
+                  Icons.blur_on,
+                  'shadow',
+                  layer.shadow,
+                  _Label.shadow(context),
+                ),
+                for (int a = 0; a < 3; a++)
+                  IconButton(
+                    isSelected: a == layer.align,
+                    onPressed: () => change('align', a),
+                    icon: Icon(
+                      [
+                        Icons.format_align_left,
+                        Icons.format_align_center,
+                        Icons.format_align_right,
+                      ][a],
+                    ),
+                  ),
+              ]),
+            ] else if (layer.kind != LayerKind.line &&
+                layer.kind != LayerKind.arrow)
+              FilterChip(
+                label: Text(_Label.fill(context)),
+                selected: layer.filled,
+                onSelected: (v) => change('filled', v),
+              ),
+            palette(_Label.color, 'color', layer.color),
+            slider(_Label.size, 'size', layer.size, .025, .75, factor: 100),
+          ],
+          if (text && active == 1) ...[
             strip([
               for (final badge in TextBadge.values)
                 ChoiceChip(
@@ -498,22 +612,25 @@ class _PanelState extends ConsumerState<CreativePanel> {
                   onSelected: (_) => change('badge', badge.name),
                 ),
             ]),
-            palette(_Label.badge, 'background', layer.background),
+            if (layer.badge != TextBadge.none)
+              palette(_Label.badge, 'background', layer.background),
           ],
-          slider(_Label.angle, 'angle', layer.angle, -180, 180),
-          slider(_Label.opacity, 'opacity', layer.opacity, 0, 1, factor: 100),
-          if (!layer.filled)
-            slider(_Label.stroke, 'stroke', layer.stroke, 0, .2, factor: 100),
-          if (text) ...[
-            slider(
-              _Label.spacing,
-              'spacing',
-              layer.spacing,
-              -.05,
-              .3,
-              factor: 100,
-            ),
-            slider(_Label.height, 'height', layer.height, .9, 2, factor: 100),
+          if (active == 2) ...[
+            slider(_Label.angle, 'angle', layer.angle, -180, 180),
+            slider(_Label.opacity, 'opacity', layer.opacity, 0, 1, factor: 100),
+            if (!layer.filled)
+              slider(_Label.stroke, 'stroke', layer.stroke, 0, .2, factor: 100),
+            if (text) ...[
+              slider(
+                _Label.spacing,
+                'spacing',
+                layer.spacing,
+                -.05,
+                .3,
+                factor: 100,
+              ),
+              slider(_Label.height, 'height', layer.height, .9, 2, factor: 100),
+            ],
           ],
         ],
       ],

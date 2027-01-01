@@ -69,36 +69,15 @@ class _PresetsPanelState extends ConsumerState<PresetsPanel> {
               style: Theme.of(context).textTheme.labelLarge,
             ),
             const Spacer(),
-            InkWell(
-              borderRadius: BorderRadius.circular(FremRadius.full),
-              onTap: () => _promptSavePreset(context, config, ctrl),
-              child: Container(
-                height: 30,
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 11),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(FremRadius.full),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Symbols.add_rounded,
-                      size: 14,
-                      color: scheme.primary,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      l10n.savePreset,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelSmall?.copyWith(fontSize: 11),
-                    ),
-                  ],
-                ),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: const StadiumBorder(),
               ),
+              onPressed: () => _promptSavePreset(context, config, ctrl),
+              icon: const Icon(Symbols.add_rounded, size: 14),
+              label: Text(l10n.savePreset),
             ),
           ],
         ),

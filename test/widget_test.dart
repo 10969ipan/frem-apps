@@ -188,6 +188,9 @@ void main() {
     expect(find.text('Kontrol Pro'), findsNothing);
     expect(find.text('Frame'), findsNothing);
     expect(find.text('Tekstur'), findsOneWidget);
+    final controls = Theme.of(tester.element(find.text('Tekstur')));
+    expect(controls.colorScheme.primary, Colors.black);
+    expect(controls.sliderTheme.thumbColor, Colors.black);
     expect(find.text('Kejernihan'), findsOneWidget);
     expect(find.text('Efek Kabut'), findsOneWidget);
     expect(find.text('Vignette'), findsOneWidget);
@@ -231,6 +234,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(container.read(editHistoryProvider).current.layers.single.text, 'Hello Frem');
+    expect(find.byIcon(Icons.east), findsNothing);
+    await tester.tap(find.byIcon(Icons.category_outlined));
+    await tester.pump();
     await tester.tap(find.byIcon(Icons.east));
     await tester.pump();
     expect(container.read(editHistoryProvider).current.layers.length, 2);

@@ -28,7 +28,7 @@ class FremApp extends ConsumerWidget {
       theme: FremTheme.lightTheme,
       darkTheme: FremTheme.darkTheme,
       themeMode: themeMode,
-      themeAnimationDuration: const Duration(milliseconds: 120),
+      themeAnimationDuration: Duration.zero,
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [

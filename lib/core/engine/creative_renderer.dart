@@ -59,12 +59,27 @@ class CreativePainter extends CustomPainter {
           rect.bottomRight,
           rect.bottomLeft,
         ]) {
-          canvas.drawCircle(point, 3, Paint()..color = Colors.white);
+          canvas.drawCircle(point, 6, Paint()..color = Colors.black54);
+          canvas.drawCircle(point, 4.5, Paint()..color = Colors.white);
         }
       }
       canvas.restore();
     }
     canvas.restore();
+  }
+
+  static bool nearCorner(CreativeLayer layer, Size size, Offset point) {
+    final delta = point - Offset(layer.x * size.width, layer.y * size.height);
+    final angle = layer.angle * math.pi / 180;
+    final local = Offset(
+      delta.dx * math.cos(angle) + delta.dy * math.sin(angle),
+      delta.dy * math.cos(angle) - delta.dx * math.sin(angle),
+    );
+    final rect = _draw(null, size, layer).inflate(3);
+    return [rect.topLeft, rect.topRight, rect.bottomLeft, rect.bottomRight].any(
+      (corner) =>
+          (local - corner).distance < math.min(18, corner.distance * .55),
+    );
   }
 
   static int hit(List<CreativeLayer> layers, Size size, Offset point) {
@@ -76,7 +91,7 @@ class CreativePainter extends CustomPainter {
         delta.dx * math.cos(angle) + delta.dy * math.sin(angle),
         delta.dy * math.cos(angle) - delta.dx * math.sin(angle),
       );
-      if (_draw(null, size, layer).inflate(10).contains(local)) return i;
+      if (_draw(null, size, layer).inflate(20).contains(local)) return i;
     }
     return -1;
   }

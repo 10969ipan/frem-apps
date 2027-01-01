@@ -53,7 +53,7 @@ class FremSlider extends StatelessWidget {
               valueText,
               style: FremTypography.mono(
                 fontSize: compact ? 11 : 12,
-                color: value == 0 ? scheme.onSurfaceVariant : scheme.primary,
+                color: scheme.primary,
               ),
             ),
           ],

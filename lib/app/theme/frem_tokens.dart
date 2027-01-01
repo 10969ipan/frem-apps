@@ -21,7 +21,7 @@ abstract final class FremRadius {
 }
 
 abstract final class FremMotion {
-  static const Duration stateChange = Duration(milliseconds: 100);
+  static const Duration stateChange = Duration.zero;
   static const Duration surfaceEnter = Duration(milliseconds: 220);
   static const Duration surfaceExit = Duration(milliseconds: 150);
 

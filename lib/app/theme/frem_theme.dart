@@ -82,8 +82,28 @@ abstract final class FremTheme {
   }
 
   static ThemeData _buildTheme(ColorScheme scheme) {
+    final instant = ButtonStyle(
+      animationDuration: Duration.zero,
+      overlayColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.pressed) ? Colors.transparent : null,
+      ),
+    );
     return ThemeData(
+      textButtonTheme: TextButtonThemeData(style: instant),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: instant),
+      iconButtonTheme: IconButtonThemeData(style: instant),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: instant),
       useMaterial3: true,
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final platform in TargetPlatform.values)
+            platform: const _InstantPage(),
+        },
+      ),
       colorScheme: scheme,
       scaffoldBackgroundColor: scheme.surface,
       iconTheme: IconThemeData(
@@ -126,15 +146,36 @@ abstract final class FremTheme {
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: scheme.primaryContainer,
-          foregroundColor: scheme.onPrimaryContainer,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(FremRadius.base),
+        style: instant.merge(
+          FilledButton.styleFrom(
+            backgroundColor: scheme.primaryContainer,
+            foregroundColor: scheme.onPrimaryContainer,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(FremRadius.base),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class _InstantPage extends PageTransitionsBuilder {
+  const _InstantPage();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
 }
