@@ -13,9 +13,14 @@ const layerFamilies = [
 ];
 
 class CreativePainter extends CustomPainter {
-  CreativePainter(this.layers, {this.selected = -1, this.split})
-    : super(repaint: split);
+  CreativePainter(
+    this.layers, {
+    this.photos = const {},
+    this.selected = -1,
+    this.split,
+  }) : super(repaint: split);
   final List<CreativeLayer> layers;
+  final Map<String, ui.Image> photos;
   final int selected;
   final ValueListenable<double>? split;
 
@@ -33,10 +38,33 @@ class CreativePainter extends CustomPainter {
     );
     for (var i = 0; i < layers.length; i++) {
       final layer = layers[i];
+      if (layer.hidden) continue;
       canvas.save();
+      if (layer.blend != LayerBlend.normal) {
+        canvas.saveLayer(
+          Offset.zero & size,
+          Paint()..blendMode = BlendMode.values.byName(layer.blend.name),
+        );
+      }
       canvas.translate(layer.x * size.width, layer.y * size.height);
       canvas.rotate(layer.angle * math.pi / 180);
       final bounds = _draw(canvas, size, layer);
+      final photo = photos[layer.photo];
+      if (photo != null) {
+        canvas.drawImageRect(
+          photo,
+          Rect.fromLTWH(0, 0, photo.width.toDouble(), photo.height.toDouble()),
+          bounds,
+          Paint()
+            ..filterQuality = FilterQuality.medium
+            ..color = Colors.white.withValues(alpha: layer.opacity),
+        );
+      }
+      if (layer.blend != LayerBlend.normal) {
+        canvas.restore();
+        canvas.translate(layer.x * size.width, layer.y * size.height);
+        canvas.rotate(layer.angle * math.pi / 180);
+      }
       if (i == selected) {
         final rect = bounds.inflate(3);
         canvas.drawRect(
@@ -97,6 +125,7 @@ class CreativePainter extends CustomPainter {
   ) sync* {
     for (var i = layers.length - 1; i >= 0; i--) {
       final layer = layers[i];
+      if (!layer.editable) continue;
       final delta = point - Offset(layer.x * size.width, layer.y * size.height);
       final angle = layer.angle * math.pi / 180;
       final local = Offset(
@@ -109,6 +138,13 @@ class CreativePainter extends CustomPainter {
 
   static Rect _draw(Canvas? canvas, Size frame, CreativeLayer l) {
     final unit = frame.shortestSide * l.size;
+    if (l.photo.isNotEmpty) {
+      return Rect.fromCenter(
+        center: Offset.zero,
+        width: unit,
+        height: unit / l.aspect,
+      );
+    }
     final color = Color(l.color).withValues(alpha: l.opacity);
     final bg = Color(l.background).withValues(alpha: l.opacity);
     if (l.kind != LayerKind.text) {
@@ -256,7 +292,10 @@ class CreativePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(CreativePainter old) =>
-      old.layers != layers || old.selected != selected || old.split != split;
+      old.photos != photos ||
+      old.layers != layers ||
+      old.selected != selected ||
+      old.split != split;
 }
 
 /// Rasterize only a bounded tile at a time, at the actual export resolution.

@@ -1830,6 +1830,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
       EditorToolTab.detail => const DetailPanel(),
       EditorToolTab.lensBlur => LensBlurPanel(usedMlKitMask: _usedMlKitMask),
       EditorToolTab.creative => CreativePanel(
+        frame: Size(1000 * (_proxy?.previewImage == null ? 1.0 :
+            FremGpuPhotoView.previewAspect(_proxy!.previewImage,ref.read(editHistoryProvider).current.crop,true)),1000),
         selected: _layerFor(ref.read(editHistoryProvider).current),
         select: _selectLayer,
       ),

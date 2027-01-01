@@ -1,3 +1,5 @@
+enum LayerBlend { normal, multiply, screen, overlay, darken, lighten }
+
 enum LayerKind { text, arrow, box, circle, line, triangle, star, heart }
 
 enum TextBadge { none, solid, pill, outline, gradient }
@@ -8,6 +10,12 @@ enum LayerFont { sans, serif, mono, cursive, condensed }
 class CreativeLayer {
   const CreativeLayer({
     this.kind = LayerKind.text,
+    this.photo = '',
+    this.aspect = 1,
+    this.group = 0,
+    this.hidden = false,
+    this.locked = false,
+    this.blend = LayerBlend.normal,
     this.text = '',
     this.x = .5,
     this.y = .5,
@@ -30,6 +38,12 @@ class CreativeLayer {
     this.align = 1,
   });
   final LayerKind kind;
+  final String photo;
+  final double aspect;
+  final int group;
+  final bool hidden, locked;
+  final LayerBlend blend;
+  bool get editable => !hidden && !locked;
   final String text;
   final double x, y, size, angle, opacity, stroke, spacing, height;
   final int color, background, align;
@@ -38,6 +52,11 @@ class CreativeLayer {
   final bool bold, italic, underline, strike, shadow, filled;
 
   Map<String, dynamic> toJson() => {
+    if (photo.isNotEmpty) ...{'photo': photo, 'aspect': aspect},
+    if (group != 0) 'group': group,
+    if (hidden) 'hidden': true,
+    if (locked) 'locked': true,
+    if (blend != LayerBlend.normal) 'blend': blend.name,
     'kind': kind.name,
     'text': text,
     'x': x,
@@ -73,11 +92,17 @@ class CreativeLayer {
     T choice<T extends Enum>(List<T> items, String key) =>
         items.where((e) => e.name == map[key]).firstOrNull ?? items.first;
     return CreativeLayer(
+      photo: map['photo'] as String? ?? '',
+      aspect: value('aspect', 1, .001, 1000),
+      group: map['group'] as int? ?? 0,
+      hidden: map['hidden'] == true,
+      locked: map['locked'] == true,
+      blend: choice(LayerBlend.values, 'blend'),
       kind: choice(LayerKind.values, 'kind'),
       text: map['text'] as String? ?? '',
       x: value('x', .5, 0, 1),
       y: value('y', .5, 0, 1),
-      size: value('size', .09, .025, .75),
+      size: value('size', .09, .025, map['photo'] == null ? .75 : 4),
       angle: value('angle', 0, -180, 180),
       opacity: value('opacity', 1, 0, 1),
       color: map['color'] as int? ?? 0xffffffff,

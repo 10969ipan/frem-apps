@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -94,12 +95,51 @@ Future<String?> _input(
 EditConfig _replace(EditConfig config, int index, CreativeLayer layer) => config
     .copyWith(layers: List.unmodifiable([...config.layers]..[index] = layer));
 
+EditConfig transformGroup(
+  EditConfig config,
+  int index,
+  CreativeLayer next,
+  Size frame,
+) {
+  final pivot = config.layers[index];
+  if (pivot.group == 0) return _replace(config, index, next);
+  final ratio = next.size / pivot.size;
+  final angle = next.angle - pivot.angle;
+  final a = angle * math.pi / 180;
+  return config.copyWith(
+    layers: List.unmodifiable([
+      for (final (i, l) in config.layers.indexed)
+        if (i == index)
+          next
+        else if (l.group != pivot.group || !l.editable)
+          l
+        else
+          l.change({
+            'x':
+                next.x +
+                ratio *
+                    ((l.x - pivot.x) * math.cos(a) -
+                        (l.y - pivot.y) * math.sin(a) / frame.aspectRatio),
+            'y':
+                next.y +
+                ratio *
+                    ((l.y - pivot.y) * math.cos(a) +
+                        (l.x - pivot.x) * math.sin(a) * frame.aspectRatio),
+            'size': l.size * ratio,
+            'angle': (l.angle + angle + 180) % 360 - 180,
+          }),
+    ]),
+  );
+}
+
 class CreativeOverlay extends ConsumerStatefulWidget {
   const CreativeOverlay({
     super.key,
+    this.photos = const {},
     required this.selected,
     required this.select,
   });
+  final Map<String, ui.Image> photos;
   final int selected;
   final ValueChanged<int> select;
   @override
@@ -116,6 +156,7 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
   bool corner = false;
   bool transformed = false;
   Offset doubleTapPoint = Offset.zero;
+  double guideX = .5, guideY = .5;
   bool snapX = false, snapY = false;
   @override
   Widget build(BuildContext context) {
@@ -221,6 +262,7 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                       ),
                     action(Icons.copy, _Label.duplicate(context), () {
                       final copy = item.change({
+                        'group': 0,
                         'x': item.x > .9 ? item.x - .06 : item.x + .06,
                         'y': item.y > .9 ? item.y - .06 : item.y + .06,
                       });
@@ -233,12 +275,13 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                     }),
                     action(Icons.rotate_right, _Label.angle(context), () {
                       ctrl.update(
-                        _replace(
+                        transformGroup(
                           config,
                           i,
                           item.change({
                             'angle': (item.angle + 270) % 360 - 180,
                           }),
+                          size,
                         ),
                       );
                     }),
@@ -331,18 +374,29 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                     : 0.0;
                 final x = layer.x + (corner ? 0 : delta.dx / size.width);
                 final y = layer.y + (corner ? 0 : delta.dy / size.height);
-                snapX = !corner && !pinch && (x - .5).abs() < .015;
-                snapY = !corner && !pinch && (y - .5).abs() < .015;
+                guideX = guideY = .5;
+                for (final (n, peer) in initial.layers.indexed) {
+                  if (n == index ||
+                      peer.hidden ||
+                      layer.group != 0 && layer.group == peer.group) {
+                    continue;
+                  }
+                  if ((x - peer.x).abs() < (x - guideX).abs()) guideX = peer.x;
+                  if ((y - peer.y).abs() < (y - guideY).abs()) guideY = peer.y;
+                }
+                snapX = !corner && !pinch && (x - guideX).abs() < .015;
+                snapY = !corner && !pinch && (y - guideY).abs() < .015;
                 ctrl.preview(
-                  _replace(
+                  transformGroup(
                     initial,
                     index,
                     layer.change({
-                      'x': snapX ? .5 : x,
-                      'y': snapY ? .5 : y,
+                      'x': snapX ? guideX : x,
+                      'y': snapY ? guideY : y,
                       'size': layer.size * scale,
                       'angle': (layer.angle + rotation + 180) % 360 - 180,
                     }),
+                    size,
                   ),
                 );
               },
@@ -371,13 +425,24 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                     CustomPaint(
                       painter: CreativePainter(
                         config.layers,
+                        photos: widget.photos,
                         selected: widget.selected,
                       ),
                     ),
                     if (snapX)
-                      Center(child: Container(width: 1, color: Colors.white)),
+                      Positioned(
+                        left: guideX * size.width,
+                        top: 0,
+                        bottom: 0,
+                        child: Container(width: 1, color: Colors.white),
+                      ),
                     if (snapY)
-                      Center(child: Container(height: 1, color: Colors.white)),
+                      Positioned(
+                        top: guideY * size.height,
+                        left: 0,
+                        right: 0,
+                        child: Container(height: 1, color: Colors.white),
+                      ),
                   ],
                 ),
               ),
@@ -391,7 +456,9 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
 }
 
 class CreativePanel extends ConsumerStatefulWidget {
+  final Size frame;
   const CreativePanel({
+    this.frame = const Size.square(1000),
     super.key,
     required this.selected,
     required this.select,
@@ -439,7 +506,7 @@ class _PanelState extends ConsumerState<CreativePanel> {
     final ctrl = ref.read(editHistoryProvider.notifier);
     final layers = config.layers;
     final i = widget.selected;
-    final layer = i < 0 ? null : layers[i];
+    final layer = i < 0 || i >= layers.length ? null : layers[i];
     final text = layer?.kind == LayerKind.text;
     final active = !text && section == 1 ? 0 : section;
     void add(CreativeLayer next) {
@@ -482,8 +549,9 @@ class _PanelState extends ConsumerState<CreativePanel> {
             min: min,
             max: max,
             onChangeStart: (_) => drag = config,
-            onChanged: (v) =>
-                ctrl.preview(_replace(config, i, layer!.change({key: v}))),
+            onChanged: (v) => ctrl.preview(
+              transformGroup(config, i, layer!.change({key: v}), widget.frame),
+            ),
             onChangeEnd: (_) {
               if (drag != null) ctrl.pushUndoSnapshot(drag!);
               drag = null;
@@ -673,15 +741,24 @@ class _PanelState extends ConsumerState<CreativePanel> {
                     ),
                   ),
               ]),
-            ] else if (layer.kind != LayerKind.line &&
+            ] else if (layer.photo.isEmpty &&
+                layer.kind != LayerKind.line &&
                 layer.kind != LayerKind.arrow)
               FilterChip(
                 label: Text(_Label.fill(context)),
                 selected: layer.filled,
                 onSelected: (v) => change('filled', v),
               ),
-            palette(_Label.color, 'color', layer.color),
-            slider(_Label.size, 'size', layer.size, .025, .75, factor: 100),
+            if (layer.photo.isEmpty)
+              palette(_Label.color, 'color', layer.color),
+            slider(
+              _Label.size,
+              'size',
+              layer.size,
+              .025,
+              layer.photo.isEmpty ? .75 : 4,
+              factor: 100,
+            ),
           ],
           if (text && active == 1) ...[
             strip([
@@ -704,9 +781,47 @@ class _PanelState extends ConsumerState<CreativePanel> {
               palette(_Label.badge, 'background', layer.background),
           ],
           if (active == 2) ...[
+            strip([
+              for (final (icon, x, y) in [
+                (Icons.align_horizontal_left, 0.0, null),
+                (Icons.align_horizontal_center, .5, null),
+                (Icons.align_horizontal_right, 1.0, null),
+                (Icons.align_vertical_top, null, 0.0),
+                (Icons.align_vertical_center, null, .5),
+                (Icons.align_vertical_bottom, null, 1.0),
+              ])
+                IconButton(
+                  icon: Icon(icon),
+                  onPressed: () {
+                    final frame = widget.frame;
+                    final bounds = CreativePainter.selectionBounds(
+                      layer,
+                      frame,
+                    );
+                    final dx = math.max(0.0, (frame.width - bounds.width) / 2);
+                    final dy = math.max(
+                      0.0,
+                      (frame.height - bounds.height) / 2,
+                    );
+                    ctrl.update(
+                      transformGroup(
+                        config,
+                        i,
+                        layer.change({
+                          if (x != null)
+                            'x': .5 + (2 * x - 1) * dx / frame.width,
+                          if (y != null)
+                            'y': .5 + (2 * y - 1) * dy / frame.height,
+                        }),
+                        frame,
+                      ),
+                    );
+                  },
+                ),
+            ]),
             slider(_Label.angle, 'angle', layer.angle, -180, 180),
             slider(_Label.opacity, 'opacity', layer.opacity, 0, 1, factor: 100),
-            if (!layer.filled)
+            if (!layer.filled && layer.photo.isEmpty)
               slider(_Label.stroke, 'stroke', layer.stroke, 0, .2, factor: 100),
             if (text) ...[
               slider(

@@ -1,3 +1,4 @@
+import '../../editor/creative/canvas_studio.dart';
 import '../../../core/services/collage_projects.dart';
 import '../../tools/presentation/collage_screen.dart';
 import 'package:flutter/material.dart';
@@ -166,6 +167,12 @@ class HomeScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          if (!basic)
+            IconButton(
+              tooltip: 'Studio Canvas',
+              onPressed: () => openCanvas(context),
+              icon: const Icon(Icons.dashboard_customize_outlined),
+            ),
           const CameraButton(),
           IconButton(
             tooltip: l10n.trImport,

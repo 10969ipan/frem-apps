@@ -46,6 +46,7 @@ void main() {
     await tester.tap(find.text('Studio'));
     await tester.pumpAndSettle();
     expect(find.text('Belum ada hasil edit'), findsOneWidget);
+    expect(find.byTooltip('Studio Canvas'), findsOneWidget);
     expect(find.text('Fitur Studio'), findsOneWidget);
     expect(find.byType(StudioFeatureSampleCard), findsNWidgets(6));
     expect(find.text('Kolase'), findsOneWidget);
@@ -105,6 +106,7 @@ void main() {
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     expect(find.text('Quick tools'), findsOneWidget);
+    expect(find.byTooltip('Studio Canvas'), findsNothing);
     expect(find.text('Face Retouch'), findsOneWidget);
     expect(find.text('Manage Presets'), findsNothing);
     expect(find.text('Collage'), findsOneWidget);

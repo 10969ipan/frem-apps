@@ -5,6 +5,7 @@
 | Status | Tahap 6 berlangsung. Uji regresi dan kamera emulator lulus. Uji perangkat fisik dan pengguna masih terbuka. |
 | Dasar | [Android v1.1.0-beta.1](https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1) |
 | Rilis beta | v1.3.0-beta.1 · Creative Tools |
+| Kandidat lokal | v1.4.0-beta.1 · Canvas & Layers Refinement |
 | Terakhir diperbarui | 1 Januari 2027 |
 
 ## 1. Tujuan
@@ -88,13 +89,20 @@ Ikon daftar Pengaturan mengikuti gaya Pembaruan Aplikasi tanpa kotak. Ikon putih
 
 Validasi perangkat masih diperlukan untuk gestur dua jari dan kesesuaian font antara pratinjau dan hasil ekspor.
 
+### v1.4.0-beta.1 · Canvas & Layers Refinement
+
+- **Basic dan Studio** mendukung perataan objek dan garis bantu yang mengikuti pusat kanvas atau objek lain.
+- **Studio Canvas** dibuka dari ikon di Beranda Studio. Mulai dari rasio 1:1, 4:5, 9:16, 16:9 atau ukuran sendiri (64–4096 piksel per sisi, maksimum 12 MP). Pilih latar transparan, solid atau gradasi dua warna.
+- Tambahkan foto, teks, dan simbol. Seret pegangan di panel Layers untuk mengurutkan objek. Centang beberapa layer untuk membuat grup, lalu geser, putar atau ubah ukurannya bersama. Layer terkunci atau tersembunyi tidak ikut bergerak.
+- Proyek dan salinan foto tersimpan lokal. Buka kembali dari Studio Canvas. Ekspor PNG atau WebP untuk mempertahankan transparansi, atau JPEG untuk latar putih.
+- Validasi perangkat mencakup pemulihan proyek setelah aplikasi ditutup, impor beberapa foto beresolusi tinggi, penggunaan memori, dan penyimpanan ke galeri Android.
+
 ### Kandidat berikutnya
 
 Urutan dan versi berikut bersifat tentatif. Audit fitur yang sudah ada sebelum menetapkan pekerjaan baru.
 
 | Kandidat | Fokus riset | Bukti yang diperlukan |
 | --- | --- | --- |
-| v1.4 · Kanvas Studio | Mulai dari kanvas kosong dengan teks, bentuk, dan foto | Uji penataan objek dan pemulihan proyek di ponsel |
 | Riset warna | Color wheels, Point Color, impor LUT .cube | Bandingkan warna pratinjau dan ekspor pada foto acuan |
 | Riset presisi | Mask bertingkat, gradien, riwayat, snapshot, salinan virtual | Uji pemulihan sesi, undo, dan konsumsi memori |
 | v1.5 · Kamera | Bantuan fokus, bracketing, pemrosesan RAW | Pastikan jalur data sensor DNG dan dukungan perangkat fisik |

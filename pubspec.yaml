@@ -1,7 +1,7 @@
 name: frem
 description: "Frem - Precision minimalist mobile photo studio for entry-level Android and iOS."
 publish_to: 'none'
-version: 1.3.0-beta.1+5
+version: 1.4.0-beta.1+6
 
 environment:
   sdk: ^3.11.5
