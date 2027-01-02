@@ -90,6 +90,7 @@ class SettingsScreen extends ConsumerWidget {
               _SegmentMenuRow(
                 icon: Icons.view_quilt_outlined,
                 title: l10n.trWorkspace,
+                prominent: true,
                 subtitle: ref.watch(workspaceProvider).label,
                 onTap: () => pickWorkspace(context),
               ),
@@ -1363,12 +1364,14 @@ class _QuickPosChip extends StatelessWidget {
 
 class _SegmentMenuRow extends StatelessWidget {
   const _SegmentMenuRow({
+    this.prominent = false,
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
+  final bool prominent;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -1378,13 +1381,18 @@ class _SegmentMenuRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       onTap: onTap,
+      minTileHeight: prominent ? 94 : null,
       leading: Icon(
-          icon,
-          color: Theme.of(context).brightness == Brightness.dark
-              ? Colors.white
-              : Theme.of(context).colorScheme.onSurface,
-        ),
-      title: Text(title),
+        icon,
+        size: prominent ? 30 : null,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? Colors.white
+            : Theme.of(context).colorScheme.onSurface,
+      ),
+      title: Text(
+        title,
+        style: prominent ? Theme.of(context).textTheme.titleLarge : null,
+      ),
       subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: const Icon(Icons.chevron_right),
     );

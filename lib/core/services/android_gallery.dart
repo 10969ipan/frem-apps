@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 class AndroidGallery {
+  static Future<bool> openGallery() async =>
+      await _invoke<bool>('openGallery') ?? false;
   static const channel = MethodChannel('com.frem.frem/gallery');
   bool _enabled = false;
 

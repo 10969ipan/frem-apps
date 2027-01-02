@@ -85,7 +85,11 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = selected ? scheme.primary : scheme.onSurfaceVariant;
+    final color = selected
+        ? (scheme.brightness == Brightness.dark
+              ? Colors.white
+              : scheme.onSurface)
+        : scheme.onSurfaceVariant;
 
     return Expanded(
       child: InkWell(

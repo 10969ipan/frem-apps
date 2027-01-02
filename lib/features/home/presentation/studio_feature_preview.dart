@@ -107,15 +107,12 @@ class StudioFeatureSampleCard extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(FremRadius.base),
-                          border: Border.all(color: scheme.outlineVariant),
-                        ),
-                        child: Icon(icon, size: 15, color: scheme.primary),
+                      Icon(
+                        icon,
+                        size: 22,
+                        color: scheme.brightness == Brightness.dark
+                            ? Colors.white
+                            : scheme.onSurface,
                       ),
                       const SizedBox(width: 8),
                       Expanded(

@@ -96,11 +96,25 @@ class _PickerState extends ConsumerState<_WorkspacePicker> {
                   child: Card(
                     clipBehavior: Clip.antiAlias,
                     child: ListTile(
-                      contentPadding: const EdgeInsets.all(12),
+                      contentPadding: widget.onboarding
+                          ? const EdgeInsets.all(12)
+                          : const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 24,
+                            ),
+                      selectedColor: theme.brightness == Brightness.dark
+                          ? Colors.white
+                          : theme.colorScheme.onSurface,
+                      selectedTileColor:
+                          theme.colorScheme.surfaceContainerHighest,
+                      titleTextStyle: widget.onboarding
+                          ? null
+                          : theme.textTheme.titleLarge,
                       leading: Icon(
                         mode == WorkspaceMode.basic
                             ? Icons.auto_awesome_outlined
                             : Icons.tune,
+                        size: widget.onboarding ? null : 30,
                       ),
                       title: Text(mode.label),
                       subtitle: Text(

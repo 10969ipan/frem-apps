@@ -271,7 +271,7 @@ class HomeScreen extends ConsumerWidget {
             Card(
               margin: EdgeInsets.zero,
               child: ListTile(
-                leading: const Icon(Icons.dashboard_customize_outlined),
+                leading: Icon(Icons.dashboard_customize_outlined,color:Theme.of(context).brightness==Brightness.dark?Colors.white:Theme.of(context).colorScheme.onSurface),
                 title: const Text('Studio Canvas'),
                 subtitle: Text(l10n.trCanvasHint),
                 trailing: const Icon(Icons.chevron_right),

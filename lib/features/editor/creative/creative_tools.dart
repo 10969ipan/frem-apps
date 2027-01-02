@@ -143,7 +143,9 @@ EditConfig transformGroup(
 }
 
 class CreativeOverlay extends ConsumerStatefulWidget {
+  final VoidCallback? onEmptyTap;
   const CreativeOverlay({
+    this.onEmptyTap,
     super.key,
     this.photos = const {},
 
@@ -167,7 +169,8 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
   final touches = <int, Offset>{};
   EditConfig? baseline;
   Offset origin = Offset.zero, vector = Offset.zero;
-  bool corner = false;
+  Offset? handle;
+  bool get corner => handle != null;
   bool transformed = false;
   Offset doubleTapPoint = Offset.zero;
   double guideX = .5, guideY = .5;
@@ -440,14 +443,13 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                   transformed = false;
                   start = config;
                   final selected = widget.selected;
-                  corner =
-                      selected >= 0 &&
-                      selected < config.layers.length &&
-                      CreativePainter.nearCorner(
-                        config.layers[selected],
-                        size,
-                        event.localPosition,
-                      );
+                  handle = selected >= 0 && selected < config.layers.length
+                      ? CreativePainter.resizeHandle(
+                          config.layers[selected],
+                          size,
+                          event.localPosition,
+                        )
+                      : null;
                   final hits = CreativePainter.hits(
                     config.layers,
                     size,
@@ -463,7 +465,7 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                       : -1;
                 } else {
                   nextOnTap = -1;
-                  corner = false;
+                  handle = null;
                   if (index < 0) index = widget.selected;
                 }
                 if (index < 0 || index >= config.layers.length) return;
@@ -487,14 +489,33 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                   return;
                 }
                 transformed = true;
-                final scale = (pinch || corner) && vector.distance > 1
+                final scale = pinch && vector.distance > 1
                     ? current.distance / vector.distance
                     : 1.0;
                 final rotation = pinch
                     ? (current.direction - vector.direction) * 180 / math.pi
                     : 0.0;
-                final x = layer.x + (corner ? 0 : delta.dx / size.width);
-                final y = layer.y + (corner ? 0 : delta.dy / size.height);
+                var move = delta;
+                var sx = layer.stretchX, sy = layer.stretchY;
+                final grip = handle;
+                if (grip != null) {
+                  final radians = layer.angle * math.pi / 180;
+                  final cos = math.cos(radians), sin = math.sin(radians);
+                  final dx = delta.dx * cos + delta.dy * sin,
+                      dy = delta.dy * cos - delta.dx * sin;
+                  if (grip.dx != 0) {
+                    sx = (sx * (1 + dx / (2 * grip.dx))).clamp(.1, 8.0);
+                  }
+                  if (grip.dy != 0) {
+                    sy = (sy * (1 + dy / (2 * grip.dy))).clamp(.1, 8.0);
+                  }
+                  // Translate by half the actual resize to pin the opposite edge.
+                  final mx = (sx / layer.stretchX - 1) * grip.dx;
+                  final my = (sy / layer.stretchY - 1) * grip.dy;
+                  move = Offset(mx * cos - my * sin, mx * sin + my * cos);
+                }
+                final x = layer.x + move.dx / size.width;
+                final y = layer.y + move.dy / size.height;
                 guideX = guideY = .5;
                 for (final (n, peer) in initial.layers.indexed) {
                   if (n == index ||
@@ -515,6 +536,8 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                       'x': snapX ? guideX : x,
                       'y': snapY ? guideY : y,
                       'size': layer.size * scale,
+                      'stretchX': sx,
+                      'stretchY': sy,
                       'angle': (layer.angle + rotation + 180) % 360 - 180,
                     }),
                     size,
@@ -525,6 +548,17 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
               onPointerCancel: finish,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
+                onTapUp: widget.onEmptyTap == null
+                    ? null
+                    : (d) {
+                        if (CreativePainter.hits(
+                          config.layers,
+                          size,
+                          d.localPosition,
+                        ).isEmpty) {
+                          widget.onEmptyTap!();
+                        }
+                      },
                 onDoubleTapDown: (d) => doubleTapPoint = d.localPosition,
                 onDoubleTap: () async {
                   if (transformed) return;

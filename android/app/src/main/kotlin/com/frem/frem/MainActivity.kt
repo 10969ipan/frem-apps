@@ -83,6 +83,26 @@ class MainActivity : FlutterActivity() {
             messenger.makeBackgroundTaskQueue()
         ).apply {
             setMethodCallHandler { call, result ->
+                if (call.method == "openGallery") {
+                    runOnUiThread {
+                        val intents = listOf(
+                            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY),
+                            Intent(Intent.ACTION_VIEW, Media.EXTERNAL_CONTENT_URI),
+                            Intent(Intent.ACTION_VIEW).setType("image/*")
+                        )
+                        result.success(intents.any { intent ->
+                            try {
+                                startActivity(intent)
+                                true
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                false
+                            } catch (_: SecurityException) {
+                                false
+                            }
+                        })
+                    }
+                    return@setMethodCallHandler
+                }
                 try {
                     when (call.method) {
                         "exif" -> result.success(readPhotoExif(call.argument<String>("path")!!))

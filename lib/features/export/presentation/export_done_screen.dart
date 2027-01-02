@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../../core/services/android_gallery.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -188,7 +189,24 @@ class ExportDoneScreen extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(FremRadius.full),
                         ),
                       ),
-                      onPressed: () => context.go('/gallery'),
+                      onPressed: () async {
+                        if (await AndroidGallery.openGallery() ||
+                            !context.mounted) {
+                          return;
+                        }
+                        final message = switch (Localizations.localeOf(
+                          context,
+                        ).languageCode) {
+                          'id' => 'Galeri perangkat tidak dapat dibuka.',
+                          'ja' => 'ギャラリーを開けません。',
+                          'ko' => '갤러리를 열 수 없습니다.',
+                          'zh' => '无法打开相册。',
+                          _ => 'Unable to open the device gallery.',
+                        };
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(message)));
+                      },
                       icon: const Icon(Symbols.photo_library_rounded, size: 18),
                       label: Text(l10n.viewInGallery),
                     ),

@@ -83,6 +83,8 @@ class CreativeLayer {
     this.y = .5,
     this.size = .09,
     this.angle = 0,
+    this.stretchX = 1,
+    this.stretchY = 1,
     this.opacity = 1,
     this.color = 0xffffffff,
     this.background = 0xff2563eb,
@@ -123,7 +125,16 @@ class CreativeLayer {
   final LayerBlend blend;
   bool get editable => !hidden && !locked;
   final String text;
-  final double x, y, size, angle, opacity, stroke, spacing, height;
+  final double x,
+      y,
+      size,
+      angle,
+      stretchX,
+      stretchY,
+      opacity,
+      stroke,
+      spacing,
+      height;
   final int color, background, align;
   final LayerFont font;
   final TextBadge badge;
@@ -166,6 +177,8 @@ class CreativeLayer {
     'y': y,
     'size': size,
     'angle': angle,
+    if (stretchX != 1) 'stretchX': stretchX,
+    if (stretchY != 1) 'stretchY': stretchY,
     'opacity': opacity,
     'color': color,
     'background': background,
@@ -239,6 +252,8 @@ class CreativeLayer {
         .025,
         map['photo'] == null && map['path'] == null ? .75 : 64,
       ),
+      stretchX: value('stretchX', 1, .1, 8),
+      stretchY: value('stretchY', 1, .1, 8),
       angle: value('angle', 0, -180, 180),
       opacity: value('opacity', 1, 0, 1),
       color: map['color'] as int? ?? 0xffffffff,

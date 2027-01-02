@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemChrome, SystemUiMode;
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -1005,6 +1006,42 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
         !splitOverlayVisible &&
         !isZoomed;
 
+    Future<void> previewOnly() async {
+      final image = _proxy?.previewImage.clone();
+      if (image == null) return;
+      final mask = _subjectMaskImage?.clone();
+      try {
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+        await showGeneralDialog<void>(
+          context: context,
+          transitionDuration: Duration.zero,
+          pageBuilder: (ctx, _, _) => Material(
+            color: Colors.black,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.pop(ctx),
+              child: InteractiveViewer(
+                maxScale: 5,
+                child: FremGpuPhotoView(
+                  image: image,
+                  subjectMaskImage: mask,
+                  config: history.current.copyWith(showOriginal: false),
+                  applyCrop: true,
+                  borderRadius: 0,
+                ),
+              ),
+            ),
+          ),
+        );
+      } finally {
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          image.dispose();
+          mask?.dispose();
+        });
+      }
+    }
+
     final compareLabel = history.current.showOriginal
         ? l10n.beforeLabel
         : (_splitCompareActive ? l10n.trSplitLabel : l10n.afterLabel);
@@ -1222,6 +1259,7 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                                 ? CreativeOverlay(
                                     selected: _layerFor(history.current),
                                     select: _selectLayer,
+                                    onEmptyTap: previewOnly,
                                   )
                                 : _activeTab == EditorToolTab.crop
                                 ? CropOverlay(
@@ -1262,6 +1300,8 @@ class _EditorWorkspaceScreenState extends ConsumerState<EditorWorkspaceScreen> {
                           // and cleanly gate pan/scale via flags so Split & Crop never glitch.
                           if (!editingLayers) {
                             photoView = GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: brushPaintingActive || splitOverlayVisible ? null : previewOnly,
                               onDoubleTap: canZoomPan ? _toggleDoubleTapZoom : null,
                               child: InteractiveViewer(
                                 transformationController: _zoomController,
@@ -2157,7 +2197,7 @@ class _ToolTabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = selected ? scheme.primary : scheme.onSurfaceVariant;
+    final color = selected ? (scheme.brightness==Brightness.dark ? Colors.white : scheme.onSurface) : scheme.onSurfaceVariant;
 
     return InkWell(
       borderRadius: BorderRadius.circular(FremRadius.md),

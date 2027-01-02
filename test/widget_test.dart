@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:frem/core/engine/photo_proxy_loader.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -137,7 +140,9 @@ void main() {
     final f2 = File('${tmpDir.path}${Platform.pathSeparator}p2.jpg')
       ..writeAsBytesSync(img.encodeJpg(img2));
 
-    final container = ProviderContainer();
+    final container = ProviderContainer(overrides: [
+      photoProxyLoaderProvider.overrideWithValue(_PreviewLoader()),
+    ]);
     addTearDown(container.dispose);
     final libCtrl = container.read(photoLibraryProvider.notifier);
     final now = DateTime.now();
@@ -184,6 +189,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
+    await tester.pump();
+    await tester.tap(find.byType(InteractiveViewer).first);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    expect(find.text('Auto').hitTestable(), findsNothing);
+    await tester.tap(find.byType(InteractiveViewer).last);
+    await tester.pumpAndSettle();
     // Photo counter badge shows 1 / 2, no "Kontrol Pro" badge, and ALL 6 Effects sliders stacked vertically
     expect(find.text('1 / 2'), findsOneWidget);
     expect(find.byType(FremLogo), findsNothing);
@@ -478,4 +490,22 @@ void main() {
     expect(container.read(photoLibraryProvider).hasCopiedPreset, isTrue);
     expect(find.byType(CopiedPresetBanner), findsOneWidget);
   });
+}
+
+class _PreviewLoader extends PhotoProxyLoader {
+  @override
+  Future<DecodedPhotoProxy> load(PhotoAsset asset) async {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawColor(Colors.red, BlendMode.src);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(64, 64);
+    picture.dispose();
+    return DecodedPhotoProxy(
+      previewImage: image,
+      histogramRgba: Uint8List(96 * 96 * 4),
+      maskProxyRgba: Uint8List(64 * 64 * 4),
+      maskWidth: 64,
+      maskHeight: 64,
+    );
+  }
 }

@@ -60,8 +60,41 @@ void main() {
           const Offset(33, 33),
         );
         final box = scope.read(editHistoryProvider).current.layers.single;
-        expect(box.size, closeTo(.4, .001));
-        expect(box.x, .5);
+        expect(box.size, .2);
+        expect(box.stretchX, closeTo(1.55, .001));
+        expect(box.stretchY, closeTo(1.55, .001));
+        expect(box.x, greaterThan(.5));
+        ctrl.undo();
+        await tester.pump();
+        await tester.dragFrom(
+          center + const Offset(33, 0),
+          const Offset(33, 10),
+        );
+        final wide = scope.read(editHistoryProvider).current.layers.single;
+        expect(wide.stretchX, greaterThan(1));
+        expect(wide.stretchY, 1);
+        expect(wide.y, .5);
+        expect(wide.x, closeTo(.555, .001));
+        ctrl.loadSession(
+          'rotated',
+          EditConfig(
+            layers: [
+              original.layers.single.change({'angle': 90}),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.dragFrom(
+          center + const Offset(-33, 0),
+          const Offset(-30, 0),
+        );
+        final tall = scope.read(editHistoryProvider).current.layers.single;
+        expect(tall.stretchY, closeTo(1.5, .001));
+        expect(tall.stretchX, 1);
+        expect(tall.x, closeTo(.45, .001));
+        expect(tall.angle, 90);
+        ctrl.loadSession('photo', original);
+        await tester.pump();
       }
       expect(
         find.byIcon(Icons.edit_outlined),

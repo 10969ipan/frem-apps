@@ -10,6 +10,15 @@ void main() {
   const channel = AndroidGallery.channel;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
+  test('opens the external gallery and handles missing handlers', () async {
+    expect(await AndroidGallery.openGallery(), isFalse);
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'openGallery');
+      return true;
+    });
+    expect(await AndroidGallery.openGallery(), isTrue);
+  });
+
   test('reads the low RAM flag, album cover and thumbnail', () async {
     final gallery = AndroidGallery();
     messenger.setMockMethodCallHandler(channel, (call) async {

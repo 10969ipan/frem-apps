@@ -57,6 +57,8 @@ class CreativePainter extends CustomPainter {
       }
       canvas.translate(layer.x * size.width, layer.y * size.height);
       canvas.rotate(layer.angle * math.pi / 180);
+      canvas.save();
+      canvas.scale(layer.stretchX, layer.stretchY);
       final bounds = _draw(canvas, size, layer);
       final photo = photos[layer.photo];
       if (photo != null) {
@@ -83,13 +85,14 @@ class CreativePainter extends CustomPainter {
         );
         canvas.restore();
       }
+      canvas.restore();
       if (layer.blend != LayerBlend.normal) {
         canvas.restore();
         canvas.translate(layer.x * size.width, layer.y * size.height);
         canvas.rotate(layer.angle * math.pi / 180);
       }
       if (i == selected) {
-        final rect = bounds.inflate(3);
+        final rect = _stretch(bounds, layer).inflate(3);
         canvas.drawRect(
           rect,
           Paint()
@@ -105,6 +108,10 @@ class CreativePainter extends CustomPainter {
             ..strokeWidth = 1.3,
         );
         for (final point in [
+          rect.centerLeft,
+          rect.centerRight,
+          rect.topCenter,
+          rect.bottomCenter,
           rect.topLeft,
           rect.topRight,
           rect.bottomRight,
@@ -120,25 +127,43 @@ class CreativePainter extends CustomPainter {
   }
 
   static Rect selectionBounds(CreativeLayer layer, Size size) {
-    final rect = _draw(null, size, layer).inflate(3);
+    final rect = _stretch(_draw(null, size, layer), layer).inflate(3);
     final transform = Matrix4.identity()
       ..translateByDouble(layer.x * size.width, layer.y * size.height, 0, 1)
       ..rotateZ(layer.angle * math.pi / 180);
     return MatrixUtils.transformRect(transform, rect);
   }
 
-  static bool nearCorner(CreativeLayer layer, Size size, Offset point) {
+  static Rect _stretch(Rect rect, CreativeLayer layer) => Rect.fromLTRB(
+    rect.left * layer.stretchX,
+    rect.top * layer.stretchY,
+    rect.right * layer.stretchX,
+    rect.bottom * layer.stretchY,
+  );
+
+  static Offset? resizeHandle(CreativeLayer layer, Size size, Offset point) {
     final delta = point - Offset(layer.x * size.width, layer.y * size.height);
     final angle = layer.angle * math.pi / 180;
     final local = Offset(
       delta.dx * math.cos(angle) + delta.dy * math.sin(angle),
       delta.dy * math.cos(angle) - delta.dx * math.sin(angle),
     );
-    final rect = _draw(null, size, layer).inflate(3);
-    return [rect.topLeft, rect.topRight, rect.bottomLeft, rect.bottomRight].any(
-      (corner) =>
-          (local - corner).distance < math.min(18, corner.distance * .55),
-    );
+    final rect = _stretch(_draw(null, size, layer), layer).inflate(3);
+    Offset? handle;
+    double nearest = 18;
+    for (final x in [-1.0, 0.0, 1.0]) {
+      for (final y in [-1.0, 0.0, 1.0]) {
+        if (x == 0 && y == 0) continue;
+        final radius = Offset(x * rect.width / 2, y * rect.height / 2);
+        final distance = (local - rect.center - radius).distance;
+        if (distance < nearest && distance < radius.distance * .8) {
+          nearest = distance;
+          // Exclude the selection border from the object's resize radius.
+          handle = Offset(x * (rect.width - 6) / 2, y * (rect.height - 6) / 2);
+        }
+      }
+    }
+    return handle;
   }
 
   static Iterable<int> hits(
@@ -155,7 +180,12 @@ class CreativePainter extends CustomPainter {
         delta.dx * math.cos(angle) + delta.dy * math.sin(angle),
         delta.dy * math.cos(angle) - delta.dx * math.sin(angle),
       );
-      if (_draw(null, size, layer).inflate(20).contains(local)) yield i;
+      if (_stretch(
+        _draw(null, size, layer),
+        layer,
+      ).inflate(20).contains(local)) {
+        yield i;
+      }
     }
   }
 
