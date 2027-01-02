@@ -1,19 +1,20 @@
 <div align="center">
 
   <br />
-  <h1><picture>
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/frem_logo_dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/frem_logo_light.png" />
     <img src="docs/assets/frem_logo_light.png" width="220" alt="Frem" />
-  </picture></h1>
+  </picture>
+  <h1>Frem — Photo Editor for Android</h1>
 
   <p>
     <a href="README.md"><img src="https://img.shields.io/badge/ID-Indonesia-2563EB?style=for-the-badge&amp;labelColor=1E40AF" alt="Bahasa Indonesia" /></a>
     <a href="README_EN.md"><img src="https://img.shields.io/badge/EN-English-2563EB?style=for-the-badge&amp;labelColor=1E40AF" alt="English" /></a>
   </p>
 
-  <p><strong>Redefining the Mobile Photography Experience.</strong><br />
-  <em>A lightweight, intuitive, and powerful photo editor designed for those who care about every detail of their visual creations.</em></p>
+  <p>Frem is a free, open-source photo editor for Android.<br />
+  Apply presets and remove backgrounds in <strong>Basic</strong>, or switch to <strong>Studio</strong> to adjust RGB curves and layer photos, text and shapes on a canvas.</p>
 
   <p><a href="#preview">Preview</a> &bull; <a href="#features">Features</a> &bull; <a href="#get-frem">Get Frem</a> &bull; <a href="CHANGELOG.md">Changelog</a> &bull; <a href="#feedback">Feedback</a></p>
 

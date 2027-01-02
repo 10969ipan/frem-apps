@@ -1,19 +1,20 @@
 <div align="center">
 
   <br />
-  <h1><picture>
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/frem_logo_dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/frem_logo_light.png" />
     <img src="docs/assets/frem_logo_light.png" width="220" alt="Frem" />
-  </picture></h1>
+  </picture>
+  <h1>Frem — Aplikasi Edit Foto untuk Android</h1>
 
   <p>
     <a href="README.md"><img src="https://img.shields.io/badge/ID-Indonesia-2563EB?style=for-the-badge&amp;labelColor=1E40AF" alt="Bahasa Indonesia" /></a>
     <a href="README_EN.md"><img src="https://img.shields.io/badge/EN-English-2563EB?style=for-the-badge&amp;labelColor=1E40AF" alt="English" /></a>
   </p>
 
-  <p><strong>Mendefinisikan Ulang Pengalaman Fotografi Mobile.</strong><br />
-  <em>Editor foto yang ringan, intuitif, dan bertenaga, dirancang untuk mereka yang menghargai setiap detail dalam karya visualnya.</em></p>
+  <p>Frem adalah editor foto gratis dan sumber terbuka untuk Android.<br />
+  Gunakan preset dan hapus latar di mode <strong>Basic</strong>, atau pilih <strong>Studio</strong> untuk mengatur kurva RGB dan menyusun foto, teks, serta bentuk dalam satu kanvas berlapis.</p>
 
   <p><a href="#preview">Preview</a> &bull; <a href="#fitur-utama">Fitur utama</a> &bull; <a href="#unduh-frem">Unduh Frem</a> &bull; <a href="CHANGELOG.md">Pembaruan</a> &bull; <a href="#masukan">Masukan</a></p>
 
