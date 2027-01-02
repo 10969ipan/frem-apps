@@ -97,7 +97,7 @@ def render(tag, digest, attrs=None):
     badge = (f'    <a href="{report}" title="Frem {tag} · {APK}">'
              f'<img src="{src}" alt="VirusTotal · {message} · Frem {tag}" /></a>')
     updates = {}
-    for name in ('README.md', 'README_EN.md'):
+    for name in ('README.md', 'README_ID.md'):
         path = Path(name)
         content, n = re.subn(r'^    <a href="https://www\.virustotal\.com/gui/file/.*?</a>$',
                              badge, path.read_text(encoding='utf8'), flags=re.M)

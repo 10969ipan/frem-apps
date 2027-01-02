@@ -39,7 +39,7 @@ jobs:
           # Keep automated updates separate from GitHub user accounts.
           git config user.name 'Frem Automation'
           git config user.email 'virustotal@frem.invalid'
-          git add README.md README_EN.md docs/virustotal.json
+          git add README.md README_ID.md docs/virustotal.json
           git diff --cached --quiet && exit 0
           git commit -m 'docs: refresh VirusTotal report for Frem APK'
           git pull --rebase origin main

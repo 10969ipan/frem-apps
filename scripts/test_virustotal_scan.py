@@ -17,7 +17,7 @@ class BadgeTests(unittest.TestCase):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(folder.name)
         Path('docs').mkdir()
-        for name in ('README.md', 'README_EN.md'):
+        for name in ('README.md', 'README_ID.md'):
             Path(name).write_text('    <a href="https://www.virustotal.com/gui/file/old">old</a>\n')
         self.stats = dict(malicious=0, suspicious=0, undetected=62, harmless=1, timeout=5)
         self.digest = hashlib.sha256(b'apk').hexdigest()
@@ -27,7 +27,7 @@ class BadgeTests(unittest.TestCase):
         self.assertIn('Pending', Path('README.md').read_text(encoding='utf8'))
         self.stats.update(malicious=2, suspicious=1)
         scan.render('v1', self.digest, dict(last_analysis_stats=self.stats, last_analysis_date=1))
-        for name in ('README.md', 'README_EN.md'):
+        for name in ('README.md', 'README_ID.md'):
             text = Path(name).read_text(encoding='utf8')
             self.assertIn('DETECTED', text)
             self.assertIn(self.digest, text)
