@@ -1,0 +1,17 @@
+{
+  "analyzed": 1798883676,
+  "report": "https://www.virustotal.com/gui/file/d8236ce2497d0e4fb59e81b4f88855dc24855787ef8e11dfa44e4d71829d9781/detection",
+  "sha256": "d8236ce2497d0e4fb59e81b4f88855dc24855787ef8e11dfa44e4d71829d9781",
+  "stats": {
+    "confirmed-timeout": 1,
+    "failure": 0,
+    "harmless": 0,
+    "malicious": 0,
+    "suspicious": 0,
+    "timeout": 0,
+    "type-unsupported": 7,
+    "undetected": 66
+  },
+  "status": "completed",
+  "version": "v1.4.0-beta.3"
+}

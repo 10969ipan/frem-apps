@@ -21,7 +21,7 @@
     <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
     <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Downloads" /></a>
     <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
-    <a href="https://www.virustotal.com/gui/file/d8236ce2497d0e4fb59e81b4f88855dc24855787ef8e11dfa44e4d71829d9781/detection" title="Frem v1.4.0-beta.3 · frem-apps.apk"><img src="https://img.shields.io/badge/VirusTotal-Report-2563EB?style=for-the-badge&amp;logo=virustotal&amp;logoColor=white&amp;labelColor=1E293B" alt="VirusTotal · Report · Frem v1.4.0-beta.3" /></a>
+    <a href="https://www.virustotal.com/gui/file/d8236ce2497d0e4fb59e81b4f88855dc24855787ef8e11dfa44e4d71829d9781/detection" title="Frem v1.4.0-beta.3 · frem-apps.apk"><img src="https://img.shields.io/badge/VirusTotal-0%2F66-2563EB?style=for-the-badge&amp;logo=virustotal&amp;logoColor=white&amp;labelColor=1E293B" alt="VirusTotal · 0/66 · Frem v1.4.0-beta.3" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=for-the-badge&amp;labelColor=1E293B" alt="GPL-3.0-only" /></a>
   </p>
 
