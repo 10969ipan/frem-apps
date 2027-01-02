@@ -61,34 +61,78 @@
 
 ## ✨ Features
 
-**Basic** includes presets, light, color, cropping, retouching, text, symbols, and background removal. **Studio** adds RGB curves, HSL, masking, a histogram and batch editing.
+**Basic** and **Studio** are both free. On first launch, swipe through five welcome photos, choose a language and pick a workspace. Switch later in **Settings → Workspace mode** without losing your edits.
 
-Both workspaces are free. Switch in **Settings → Workspace mode** without losing your edits. You can save custom presets in either mode.
+| Workspace | Available tools |
+| --- | --- |
+| **Basic** | Automatic camera, collages, Auto, presets, light, color, crop, text, symbols, face retouching and background removal. |
+| **Studio** | All Basic tools plus manual camera controls, RGB histogram, curves, HSL, effects, detail, bokeh, masks, lens correction, batch editing and Studio Canvas. |
 
-### 🎨 Studio Canvas
+### 📷 Camera
 
-Open **Studio Canvas** from Home in Studio mode. Layer photos, text, shapes and stickers. Drag the sides of an object to adjust its width and height independently.
+- **Take a photo** with the front or rear camera, choose a zoom level, turn on the grid and tap your subject to focus.
+- **Studio controls** include ISO, shutter speed, exposure compensation (EV), focus and white balance. Lock exposure or focus while you recompose.
+- **Shooting guides** include a level, RGB histogram, zebra stripes for bright areas and focus peaking. Choose JPEG or RAW + JPEG. Controls, guides and RAW capture depend on device support.
 
-On first launch, swipe through five photos, choose a language and select **Basic** or **Studio**. Both are free and available in Settings.
+### 🗂️ Home, Edit and Gallery
+
+- **Home** shows your latest edit. Open a quick tool to reuse that photo or pick a new one. Feature cards show before-and-after examples.
+- **Edit** shows recent projects, the last preset used and recent device photos. Reopen a photo or collage to continue. Removing an edit from history keeps the original photo intact.
+- **Gallery** separates device photos from edits. Browse albums, inspect photo details and filter by date range, RAW/DNG or portrait and landscape orientation. Choose a square grid, justified grid or list, and group photos by day, week or month.
+- **Batch editing in Studio** lets you long-press to select multiple photos, paste copied settings, then save or share the results.
+
+### 🎛️ Photo editor
+
+| Tool | What you can do |
+| --- | --- |
+| Auto and Light | Tap **Auto** in the toolbar for a quick correction. Adjust exposure, contrast, highlights and shadows. In Studio, edit RGB curves and check the histogram. |
+| Color | Adjust temperature, tint, saturation and vibrance. Studio adds HSL controls for eight color ranges and separate grading for shadows, midtones and highlights. |
+| Crop | Crop freely or choose a ratio, rotate 90° and flip horizontally or vertically. Compose with thirds, golden ratio or diagonal guides. |
+| Retouch | Smooth skin, brighten faces, add warmth and soften shadows. |
+| Background removal | Make the background transparent, replace it with a color or blur it. Refine edges and brush back missing areas. |
+| Effects and Detail · Studio | Adjust texture, clarity, dehaze, vignette, grain and glow. Sharpen detail and reduce luminance and color noise. |
+| Bokeh · Studio | Set blur strength, boost bokeh or invert the focus area. |
+| Masking · Studio | Select the sky automatically or use linear and radial gradients for local adjustments. Toggle or remove individual masks. |
+| Lens · Studio | Straighten the horizon, correct horizontal and vertical perspective, and reduce distortion and color fringing. |
+
+**Review your edits.** Tap the photo to enter or leave full-screen preview. Pinch to zoom, swipe between photos or hold the comparison button to see the original. Drag the divider in split view to compare the same area. Undo, redo or reset changes, or use **Versions & Snapshots** to save, restore and delete edits.
+
+### 🎞️ Presets and backups
+
+Preview Film, Portrait, Cinema, Mono and Custom looks on the same photo. Inspect preset details, adjust intensity and save your own combination of settings. Copy and paste adjustments between photos. Rename or delete custom presets in the preset manager. Import and export Frem JSON or XMP files in **Settings → Presets & Backup**.
 
 ### ✍️ Text and symbols
 
-In **Basic** and **Studio**, open **Text** to add a caption, highlight a detail with an arrow, or frame it with a shape. Choose a font, color, and background. Tap an object on the photo to edit, copy, rotate, or delete it. Pinch to resize.
+Add captions, arrows, lines or shapes directly to a photo. Choose a font, size, color, alignment, letter and line spacing, outline, shadow and text background. Use the color wheel or enter a HEX code for an exact match.
 
-### 🕓 Pick up where you left off
+Tap an object to edit, duplicate, rotate or delete it. Drag to move, pull the frame edges to change width and height independently, or pinch to resize the whole object. The rotation handle shows the angle in degrees. Tap repeatedly in the same spot to select overlapping objects.
 
-Reopen a collage from recent edits or reuse your latest preset. Check **Settings → App Updates** for new releases and short notes from the Frem team.
+### 🎨 Studio Canvas
 
-<table>
-  <tr>
-    <td width="50%" valign="top"><h3>📷 Camera & gallery</h3><ul><li>Take a photo or pick one from your gallery</li><li>Adjust focus, ISO, and shutter speed</li><li>Capture RAW and JPEG on supported devices</li></ul></td>
-    <td width="50%" valign="top"><h3>🎨 Light & color</h3><ul><li>Check shadows and highlights with the histogram</li><li>Fine-tune curves, color, and detail</li><li>Compare your edit with the original</li></ul></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><h3>🎛️ Presets & composition</h3><ul><li>Preview presets and adjust their intensity</li><li>Save your own look for other photos</li><li>Combine two to four photos in a collage</li></ul></td>
-    <td width="50%" valign="top"><h3>📤 Export & sharing</h3><ul><li>Choose JPEG, transparent PNG, or WebP</li><li>Set resolution, quality, and metadata</li><li>Save to your gallery or share directly</li></ul></td>
-  </tr>
-</table>
+1. **Start a project** from Home in Studio mode. Pick 1:1, 4:5, 9:16 or 16:9, or enter custom pixel dimensions. Use a transparent, solid or gradient background.
+2. **Add objects** such as photos from your gallery, text, the current date, stickers, arrows and shapes. Draw freehand or create Bézier curves.
+3. **Manage layers** in **Layers**. Reorder, hide, lock, group or ungroup objects. Try blend modes such as Multiply, Screen and Overlay.
+4. **Style each object** with position, size, padding, opacity, skew, curved text, perspective, 3D depth and shadow direction. Available controls depend on the object type.
+5. **Export your design** as PNG, JPEG or WebP. Resume a recent project or delete a finished one.
+
+### 🧩 Collages
+
+Combine two to four photos in a vertical, horizontal, three-photo or 2×2 layout. Adjust the aspect ratio, spacing, corner radius and frame color. Save or share the result and reopen it from recent edits.
+
+### 📤 Export and sharing
+
+- **File and size** — Choose JPEG, transparent PNG or WebP. Select original resolution, 4K, 2K or Web. Check the estimated file size and adjust compression quality where available.
+- **Color and privacy** — Choose a destination album, select sRGB or Display P3 and decide whether to keep EXIF metadata. Some advanced export controls are available in Studio.
+- **Watermark** — Automatically add text, a photo or a logo. Drag the watermark in the preview to position it, then adjust its size and opacity.
+- **RAW and XMP** — Supported cameras can capture DNG. Choosing **DNG RAW** in the editor saves the rendered image as PNG and writes settings to a separate XMP file. This export does not create new sensor RAW data.
+- **Saving** — Track or cancel an export. When it finishes, share the result or open your device’s gallery app.
+
+### ⚙️ Settings and updates
+
+- Choose light, dark or system appearance. Frem supports Indonesian, English, Japanese, Simplified Chinese and Korean.
+- Set the default grid, automatic edit history, subject detection and low-memory mode. Check or clear the preview cache and optionally remove history older than 30 days.
+- Open **App Updates** to check for new versions manually and read short notes from the Frem team. You can revisit update information here after dismissing a notification.
+- In **About & Utilities**, check the app version, share Frem or reset your preferences.
 
 <a name="get-frem"></a>
 

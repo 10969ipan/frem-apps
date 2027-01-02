@@ -61,34 +61,78 @@
 
 ## ✨ Fitur utama
 
-**Basic** menyediakan preset, cahaya, warna, Crop, Poles, Teks, Simbol, dan Hapus Latar. **Studio** menambahkan kurva RGB, HSL, masking, histogram dan edit batch.
+**Basic** dan **Studio** sama-sama gratis. Saat pertama kali membuka Frem, geser lima foto sambutan, pilih bahasa, lalu pilih ruang kerja. Untuk beralih tanpa kehilangan hasil edit, buka **Pengaturan → Mode Ruang Kerja**.
 
-Kedua mode gratis. Beralih melalui **Pengaturan → Mode Ruang Kerja** tanpa kehilangan hasil edit. Kamu bisa menyimpan preset sendiri di kedua mode.
+| Ruang kerja | Alat yang tersedia |
+| --- | --- |
+| **Basic** | Kamera otomatis, kolase, Auto, preset, cahaya, warna, potong foto, teks, simbol, poles wajah, dan hapus latar. |
+| **Studio** | Semua alat Basic ditambah kamera manual, histogram RGB, kurva, HSL, efek, detail, bokeh, masking, koreksi lensa, edit beberapa foto sekaligus, dan Studio Canvas. |
 
-### 🎨 Studio Canvas
+### 📷 Kamera
 
-Buka **Studio Canvas** di Home dalam mode Studio. Susun foto, teks, bentuk, dan stiker dalam lapisan. Tarik sisi bingkai objek untuk mengatur lebar dan tinggi secara terpisah.
+- **Ambil foto** dengan kamera depan atau belakang, pilih tingkat zoom, aktifkan kisi, lalu ketuk subjek untuk memfokuskan kamera.
+- **Kontrol Studio** mencakup ISO, kecepatan rana, kompensasi eksposur (EV), fokus, dan keseimbangan putih. Kunci eksposur atau fokus agar tidak berubah saat menyusun ulang komposisi.
+- **Panduan pemotretan** mencakup indikator kemiringan, histogram RGB, pola zebra untuk area terlalu terang, dan penanda tepi yang fokus. Pilih JPEG atau RAW + JPEG. Ketersediaan kontrol, panduan, dan RAW bergantung pada perangkat.
 
-Pada instalasi pertama, geser lima foto di layar sambutan, pilih bahasa, lalu pilih **Basic** atau **Studio**. Keduanya gratis dan bisa diganti di Pengaturan.
+### 🗂️ Home, Edit, dan Galeri
+
+- **Home** menampilkan hasil edit terakhir. Buka alat cepat untuk memakai foto terakhir atau memilih foto baru. Contoh pada kartu fitur memperlihatkan foto asli dan hasil edit.
+- **Edit** menampilkan riwayat, preset terakhir, dan foto terbaru dari perangkat. Buka kembali foto atau kolase untuk melanjutkan pekerjaan. Menghapus entri dari riwayat edit tetap mempertahankan foto asli.
+- **Galeri** memisahkan foto perangkat dan hasil edit. Pilih album, lihat informasi foto, saring berdasarkan rentang tanggal, RAW/DNG, atau orientasi potret dan lanskap. Pilih kisi persegi, kisi rata kiri-kanan, atau daftar, lalu kelompokkan menurut hari, minggu, atau bulan.
+- **Edit batch di Studio** memungkinkanmu menekan lama foto untuk memilih beberapa gambar, menempelkan pengaturan yang disalin, lalu menyimpan atau membagikan hasilnya.
+
+### 🎛️ Editor foto
+
+| Alat | Kegunaan |
+| --- | --- |
+| Auto dan Cahaya | Ketuk **Auto** di bilah alat untuk koreksi cepat. Sesuaikan eksposur, kontras, sorotan, dan bayangan. Di Studio, gunakan kurva RGB dan pantau sebaran warna lewat histogram. |
+| Warna | Atur suhu, tint, saturasi, dan vibrance. Studio menyediakan HSL untuk delapan kelompok warna serta pewarnaan terpisah untuk bayangan, nada tengah, dan sorotan. |
+| Crop | Potong bebas atau pilih rasio, putar 90°, dan balik foto secara horizontal atau vertikal. Gunakan kisi sepertiga, rasio emas, atau diagonal untuk menyusun komposisi. |
+| Poles | Haluskan kulit, cerahkan wajah, beri rona hangat, dan lembutkan bayangan. |
+| Hapus Latar | Pilih latar transparan, warna baru, atau buram. Perhalus tepi subjek atau pulihkan bagian yang ikut terhapus dengan kuas. |
+| Efek dan Detail · Studio | Atur tekstur, kejernihan, kabut, vignette, grain, dan sinar. Pertajam detail serta kurangi noise terang-gelap dan noise warna. |
+| Bokeh · Studio | Atur intensitas buram, perkuat bokeh, atau balik area fokus. |
+| Masking · Studio | Pilih langit secara otomatis atau gunakan gradasi linear dan radial untuk menyesuaikan area tertentu. Aktifkan, nonaktifkan, atau hapus tiap mask. |
+| Lensa · Studio | Luruskan horizon, perbaiki perspektif horizontal dan vertikal, serta koreksi distorsi dan pinggiran warna pada tepi objek. |
+
+**Periksa hasil edit.** Ketuk foto untuk masuk atau keluar dari pratinjau layar penuh. Cubit untuk memperbesar, geser untuk berpindah foto, atau tahan tombol perbandingan untuk melihat foto asli. Pilih tampilan terbagi dan geser pembatas untuk membandingkan bagian yang sama. Gunakan urungkan, ulangi, reset, atau **Versi & Snapshot** untuk menyimpan, memulihkan, dan menghapus versi edit.
+
+### 🎞️ Preset dan cadangan
+
+Coba kategori Film, Potret, Sinema, Mono, dan Kustom pada foto yang sama. Buka detail preset, atur intensitasnya, lalu simpan kombinasi pengaturan sebagai preset sendiri. Salin dan tempel pengaturan ke foto lain. Di pengelola preset, kamu bisa mengganti nama atau menghapus preset kustom. Impor dan ekspor preset melalui **Pengaturan → Preset & Cadangan** dalam format JSON Frem atau XMP.
 
 ### ✍️ Teks dan simbol
 
-Di **Basic** dan **Studio**, buka **Teks** untuk menulis keterangan, menandai detail dengan panah, atau membingkai bagian foto. Pilih font, warna, dan latar tulisan. Ketuk objek di foto untuk mengedit, menyalin, memutar, atau menghapusnya. Cubit dengan dua jari untuk mengubah ukuran.
+Tambahkan tulisan, panah, garis, atau bentuk langsung di foto. Pilih font, ukuran, warna, perataan, jarak huruf dan baris, garis tepi, bayangan, dan latar teks. Gunakan roda warna atau masukkan kode HEX untuk memilih warna yang tepat.
 
-### 🕓 Lanjutkan edit terakhir
+Ketuk objek untuk mengedit, menyalin, memutar, atau menghapusnya. Geser objek untuk memindahkan, tarik sisi bingkai untuk mengubah lebar atau tinggi secara terpisah, atau cubit untuk mengubah ukuran keseluruhan. Pegangan putar menampilkan sudut dalam derajat. Ketuk berulang di area yang sama untuk memilih objek yang bertumpuk.
 
-Buka kembali kolase dari riwayat edit atau gunakan lagi preset terakhir. Buka **Pengaturan → Pembaruan Aplikasi** untuk memeriksa versi baru dan membaca kabar singkat dari tim Frem.
+### 🎨 Studio Canvas
 
-<table>
-  <tr>
-    <td width="50%" valign="top"><h3>📷 Kamera & galeri</h3><ul><li>Ambil foto atau pilih dari galeri</li><li>Atur fokus, ISO, dan kecepatan rana</li><li>Simpan RAW dan JPEG di perangkat yang mendukungnya</li></ul></td>
-    <td width="50%" valign="top"><h3>🎨 Cahaya & warna</h3><ul><li>Periksa bayangan dan sorotan lewat histogram</li><li>Sesuaikan kurva, warna, dan detail</li><li>Bandingkan hasil edit dengan foto asli</li></ul></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><h3>🎛️ Preset & komposisi</h3><ul><li>Coba preset dan atur intensitasnya</li><li>Simpan gaya sendiri untuk foto lain</li><li>Gabungkan dua hingga empat foto dalam kolase</li></ul></td>
-    <td width="50%" valign="top"><h3>📤 Ekspor & berbagi</h3><ul><li>Pilih JPEG, PNG transparan, atau WebP</li><li>Atur resolusi, kualitas, dan metadata</li><li>Simpan ke galeri atau bagikan langsung</li></ul></td>
-  </tr>
-</table>
+1. **Buat proyek** dari Home di mode Studio. Pilih rasio 1:1, 4:5, 9:16, 16:9 atau masukkan ukuran piksel sendiri. Gunakan latar transparan, warna solid, atau gradasi.
+2. **Tambah objek** berupa foto dari galeri, teks, tanggal, stiker, panah, atau bentuk. Buat gambar bebas atau garis lengkung Bézier.
+3. **Atur lapisan** melalui **Layers**. Ubah urutan, sembunyikan, kunci, kelompokkan, atau pisahkan objek. Coba mode campuran seperti Multiply, Screen, dan Overlay.
+4. **Sesuaikan tampilan** dengan posisi, ukuran, jarak dalam, opasitas, kemiringan, lengkungan teks, perspektif, kedalaman 3D, dan arah bayangan. Kontrol yang tersedia mengikuti jenis objek.
+5. **Ekspor desain** sebagai PNG, JPEG, atau WebP. Buka kembali proyek dari daftar terakhir atau hapus proyek yang sudah selesai.
+
+### 🧩 Kolase
+
+Gabungkan dua hingga empat foto. Pilih susunan vertikal, horizontal, tiga foto, atau kisi 2×2. Atur rasio, jarak, sudut membulat, dan warna bingkai. Simpan atau bagikan hasilnya, lalu buka kembali dari riwayat edit bila diperlukan.
+
+### 📤 Ekspor dan berbagi
+
+- **File dan ukuran** — Pilih JPEG, PNG transparan, atau WebP. Gunakan resolusi asli, 4K, 2K, atau Web. Periksa perkiraan ukuran file dan sesuaikan kualitas kompresi jika tersedia.
+- **Warna dan privasi** — Tentukan album tujuan, pilih sRGB atau Display P3, dan atur apakah metadata EXIF ikut disimpan. Beberapa kontrol ekspor lanjutan tersedia di Studio.
+- **Watermark** — Tambahkan teks, foto, atau logo secara otomatis. Geser tanda air pada pratinjau untuk mengatur posisi, lalu sesuaikan ukuran dan opasitas.
+- **RAW dan XMP** — Kamera yang mendukung RAW dapat merekam DNG. Saat memilih **DNG RAW** di editor, Frem menyimpan hasil edit sebagai PNG dan menulis pengaturan ke file XMP terpisah. Ekspor ini tidak membuat data RAW sensor baru.
+- **Penyimpanan** — Pantau atau batalkan proses ekspor. Setelah selesai, bagikan hasil atau buka aplikasi galeri perangkat.
+
+### ⚙️ Pengaturan dan pembaruan
+
+- Pilih tema terang, gelap, atau sistem. Frem mendukung bahasa Indonesia, Inggris, Jepang, Mandarin sederhana, dan Korea.
+- Atur kisi bawaan, penyimpanan riwayat otomatis, deteksi subjek, dan mode hemat RAM. Periksa atau bersihkan cache pratinjau dan aktifkan penghapusan otomatis riwayat yang lebih dari 30 hari.
+- Buka **Pembaruan Aplikasi** untuk memeriksa versi secara manual dan membaca kabar singkat tim Frem. Pemberitahuan versi baru yang sudah ditutup tetap bisa ditinjau di sini.
+- Di **Tentang & Utilitas**, lihat versi aplikasi, bagikan Frem, atau kembalikan pengaturan ke nilai awal.
 
 <a name="unduh-frem"></a>
 
