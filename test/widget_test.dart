@@ -32,21 +32,24 @@ void main() {
       'Frem launches with logo, shows 6 Home studio features, and switches Dark/Light theme without restarting',
       (WidgetTester tester) async {
     await tester.pumpWidget(const ProviderScope(child: FremApp()));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
 
     // 1. Splash screen renders FremLogo (no text title)
     expect(find.byType(FremLogo), findsOneWidget);
-    expect(find.text('Mulai Mengedit'), findsOneWidget);
+    expect(find.text('Mulai'), findsOneWidget);
 
     // 2. Language selection screen
-    await tester.tap(find.text('Mulai Mengedit'));
+    await tester.tap(find.text('Mulai'));
     await tester.pumpAndSettle();
     expect(find.text('Pilih Bahasa'), findsOneWidget);
 
     // 3. Home screen shows empty hero + 6 Before/After realistic studio feature sample cards
-    await tester.tap(find.text('Pilih ruang kerja'));
+    await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Studio'));
     await tester.tap(find.text('Studio'));
+    await tester.pump();
+    await tester.tap(find.text('Mulai dengan Studio'));
     await tester.pumpAndSettle();
     expect(find.text('Belum ada hasil edit'), findsOneWidget);
     expect(find.byTooltip('Studio Canvas'), findsOneWidget);

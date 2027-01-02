@@ -8,7 +8,7 @@ extension FremL10nExt on AppLocalizations {
   String get trChooseWorkspace => _t(id: 'Pilih ruang kerja', en: 'Choose a workspace', ja: 'ワークスペースを選択', zh: '选择工作区', ko: '작업 공간 선택');
   String get trWorkspaceHint => _t(id: 'Keduanya gratis. Ketuk untuk memilih. Kamu bisa beralih kapan saja di Pengaturan.', en: 'Both are free. Tap to choose. Switch anytime in Settings.', ja: 'どちらも無料です。タップして選択し、設定でいつでも変更できます。', zh: '两种模式均免费。点按选择，可随时在设置中切换。', ko: '두 모드 모두 무료입니다. 탭하여 선택하고 설정에서 언제든지 변경하세요.');
   String get trBasicTools => _t(id: 'Edit cepat dengan preset, cahaya, warna, dan potong foto.', en: 'Quick edits with presets, light, color, and crop.', ja: 'プリセット、明るさ、色、切り抜きで手軽に編集。', zh: '使用预设、光线、色彩和裁剪快速编辑。', ko: '프리셋, 밝기, 색상, 자르기로 빠르게 편집하세요.');
-  String get trStudioTools => _t(id: 'Kontrol lengkap dengan histogram, kurva, dan masking.', en: 'Full controls with histogram, curves, and masking.', ja: 'ヒストグラム、カーブ、マスクで細かく調整。', zh: '使用直方图、曲线和蒙版精细调整。', ko: '히스토그램, 곡선, 마스킹으로 세밀하게 조정하세요.');
+  String get trStudioTools => _t(id: 'Kontrol lengkap dengan kurva RGB, masking, dan Canvas.', en: 'Full control with RGB curves, masking, and Canvas.', ja: 'RGBカーブ、マスク、Canvasで細かく調整。', zh: '使用 RGB 曲线、蒙版和 Canvas 精细调整。', ko: 'RGB 곡선, 마스킹, Canvas로 세밀하게 조정하세요.');
   String get trWorkspaceFailed => _t(id: 'Pilihan gagal disimpan. Coba lagi.', en: 'Could not save your choice. Try again.', ja: '保存できませんでした。再試行してください。', zh: '无法保存，请重试。', ko: '저장하지 못했습니다. 다시 시도하세요.');
   String get trOpenCamera => _t(
     id: 'Buka kamera', en: 'Open camera', ja: 'カメラを開く',
@@ -272,7 +272,7 @@ extension FremL10nExt on AppLocalizations {
   String get trAutoClean30Days => _t(id: 'Auto-Hapus Riwayat Lama (> 30 Hari)', en: 'Auto-Clean Old History (> 30 Days)', ja: '30日以上前の履歴を自動削除', zh: '自动清理旧历史（> 30天）', ko: '오래된 기록 자동 삭제 (30일 이상)');
   String get trShareAppTitle => _t(id: 'Bagikan Aplikasi Frem', en: 'Share Frem App', ja: 'Fremアプリを共有', zh: '分享 Frem 应用', ko: 'Frem 앱 공유');
   String get trResetSettingsTitle => _t(id: 'Reset Pengaturan ke Default', en: 'Reset Settings to Default', ja: '設定を初期化', zh: '恢复默认设置', ko: '설정 초기화');
-  String get trVersion10 => _t(id: 'Versi 1.4.0-beta.2', en: 'Version 1.4.0-beta.2', ja: 'バージョン 1.4.0-beta.2', zh: '版本 1.4.0-beta.2', ko: '버전 1.4.0-beta.2');
+  String get trVersion10 => _t(id: 'Versi 1.4.0-beta.3', en: 'Version 1.4.0-beta.3', ja: 'バージョン 1.4.0-beta.3', zh: '版本 1.4.0-beta.3', ko: '버전 1.4.0-beta.3');
   String get trAboutDescription => _t(
         id: 'Frem adalah studio foto untuk menyunting dan membagikan momen favoritmu. Atur cahaya dan warna, poles wajah, ganti latar, atau susun kolase. Simpan gaya editmu sebagai preset untuk foto berikutnya tanpa mengubah foto asli.',
         en: 'Frem is a photo studio for editing and sharing your favorite moments. Adjust light and color, retouch portraits, change backgrounds, or make collages. Save your edits as presets for future photos while keeping the originals intact.',

@@ -18,12 +18,12 @@
   <p><a href="#galeri-aplikasi">Galeri Aplikasi</a> &bull; <a href="#fitur-utama">Fitur utama</a> &bull; <a href="#unduh-frem">Unduh Frem</a> &bull; <a href="CHANGELOG.md">Pembaruan</a> &bull; <a href="#masukan">Masukan</a></p>
 
   <p>
-    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Rilis" /></a>
+    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Rilis" /></a>
     <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Total unduhan" /></a>
     <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
   </p>
 
-  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1"><img src="https://img.shields.io/badge/Unduh_APK-v1.3.0--beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Unduh Frem v1.3.0-beta.1" /></a></p>
+  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/badge/Unduh_APK-v1.4.0--beta.3-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Unduh Frem v1.4.0-beta.3" /></a></p>
 
 </div>
 
@@ -51,6 +51,12 @@
 
 Kedua mode gratis. Beralih melalui **Pengaturan → Mode Ruang Kerja** tanpa kehilangan hasil edit. Kamu bisa menyimpan preset sendiri di kedua mode.
 
+### 🎨 Studio Canvas
+
+Buka **Studio Canvas** di Home dalam mode Studio. Susun foto, teks, bentuk, dan stiker dalam lapisan. Tarik sisi bingkai objek untuk mengatur lebar dan tinggi secara terpisah.
+
+Pada instalasi pertama, geser lima foto di layar sambutan, pilih bahasa, lalu pilih **Basic** atau **Studio**. Keduanya gratis dan bisa diganti di Pengaturan.
+
 ### ✍️ Teks dan simbol
 
 Di **Basic** dan **Studio**, buka **Teks** untuk menulis keterangan, menandai detail dengan panah, atau membingkai bagian foto. Pilih font, warna, dan latar tulisan. Ketuk objek di foto untuk mengedit, menyalin, memutar, atau menghapusnya. Cubit dengan dua jari untuk mengubah ukuran.
@@ -74,7 +80,7 @@ Buka kembali kolase dari riwayat edit atau gunakan lagi preset terakhir. Buka **
 
 ## 📥 Unduh Frem
 
-Buka [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1), unduh `frem-apps.apk` dari bagian **Assets**, lalu buka berkas tersebut di perangkat Android untuk memasang Frem.
+Buka [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3), unduh `frem-apps.apk` dari bagian **Assets**, lalu buka berkas tersebut di perangkat Android untuk memasang Frem.
 
 <a name="masukan"></a>
 

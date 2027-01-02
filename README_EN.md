@@ -18,12 +18,12 @@
   <p><a href="#app-gallery">App Gallery</a> &bull; <a href="#features">Features</a> &bull; <a href="#get-frem">Get Frem</a> &bull; <a href="CHANGELOG.md">Changelog</a> &bull; <a href="#feedback">Feedback</a></p>
 
   <p>
-    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
+    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
     <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Downloads" /></a>
     <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
   </p>
 
-  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1"><img src="https://img.shields.io/badge/Download_APK-v1.3.0--beta.1-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.3.0-beta.1" /></a></p>
+  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/badge/Download_APK-v1.4.0--beta.3-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.4.0-beta.3" /></a></p>
 
 </div>
 
@@ -51,6 +51,12 @@
 
 Both workspaces are free. Switch in **Settings → Workspace mode** without losing your edits. You can save custom presets in either mode.
 
+### 🎨 Studio Canvas
+
+Open **Studio Canvas** from Home in Studio mode. Layer photos, text, shapes and stickers. Drag the sides of an object to adjust its width and height independently.
+
+On first launch, swipe through five photos, choose a language and select **Basic** or **Studio**. Both are free and available in Settings.
+
 ### ✍️ Text and symbols
 
 In **Basic** and **Studio**, open **Text** to add a caption, highlight a detail with an arrow, or frame it with a shape. Choose a font, color, and background. Tap an object on the photo to edit, copy, rotate, or delete it. Pinch to resize.
@@ -74,7 +80,7 @@ Reopen a collage from recent edits or reuse your latest preset. Check **Settings
 
 ## 📥 Get Frem
 
-Open [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.3.0-beta.1), download `frem-apps.apk` under **Assets**, and open the file on your Android device to install Frem.
+Open [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3), download `frem-apps.apk` under **Assets**, and open the file on your Android device to install Frem.
 
 <a name="feedback"></a>
 

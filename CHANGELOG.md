@@ -1,3 +1,29 @@
+# Frem v1.4.0-beta.3 · Studio Canvas & Cinematic Welcome
+
+## 🎨 Studio Canvas
+
+Buka **Studio Canvas** dari Home di mode Studio. Pilih rasio kanvas, tambahkan foto, teks, bentuk, atau stiker, lalu atur urutan, visibilitas, dan kunci tiap lapisan. Proyek bisa dibuka kembali atau dihapus dari riwayat.
+
+- Tarik sisi bingkai untuk mengatur lebar dan tinggi secara terpisah. Kontrol ini juga tersedia pada objek teks di editor foto.
+- Putar objek langsung di kanvas sambil melihat sudutnya. Atur warna lewat roda warna atau kode HEX, lalu sesuaikan posisi bayangan 3D.
+
+## 🌄 Sambutan baru
+
+Pada instalasi pertama, lima foto lokal berganti setiap lima detik dengan transisi lembut dan zoom perlahan. Geser untuk mengganti foto sendiri. Jika pengaturan minim gerakan aktif, foto hanya berganti saat digeser.
+
+Pilih bahasa, lalu pilih **Basic** atau **Studio**. Keduanya gratis. Pengguna lama tetap langsung masuk ke Home dan bisa berganti mode di Pengaturan.
+
+## 📷 Editor dan galeri
+
+- Ketuk foto untuk melihat hasil edit dalam layar penuh. Ketuk lagi untuk kembali.
+- Setelah ekspor, tombol Galeri membuka aplikasi galeri perangkat.
+- Ikon navigasi aktif dan alat cepat memakai warna putih dalam tema gelap. Pilihan ruang kerja di Pengaturan kini lebih besar.
+- Pusat Pembaruan menampilkan kabar versi yang baru terpasang.
+
+## 📦 Instalasi
+
+Unduh **frem-apps.apk** dari bagian Assets. Ini adalah versi beta untuk pengujian Android dengan sertifikat debug yang sama seperti v1.3.0-beta.1.
+
 # Frem v1.3.0-beta.1 · Creative Tools
 
 ## ✍️ Teks dan simbol di Basic dan Studio

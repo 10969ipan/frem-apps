@@ -25,10 +25,24 @@ void main() {
         child: const FremApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
   }
 
-  for (final action in ['skip', 'languageSkip', 'continue']) {
+  testWidgets('reduced motion holds the first photo until a swipe', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await launch(tester);
+    await tester.pump(const Duration(seconds: 12));
+    expect(find.byKey(const ValueKey('mountain')), findsOneWidget);
+    await tester.fling(find.byType(Scaffold).first, const Offset(140, 0), 600);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('meadow')), findsOneWidget);
+  });
+
+  for (final action in ['default', 'continue']) {
     testWidgets('onboarding runs once after $action', (tester) async {
       if (action == 'continue') {
         tester.view.physicalSize = const Size(480, 800);
@@ -37,25 +51,38 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
       }
       await launch(tester);
-      expect(find.text('Mulai Mengedit'), findsOneWidget);
-      if (action != 'skip') {
-        await tester.tap(find.text('Mulai Mengedit'));
-        await tester.pumpAndSettle();
+      expect(find.text('Mulai'), findsOneWidget);
+      expect(find.byKey(const ValueKey('mountain')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('city')), findsOneWidget);
+      await tester.fling(
+        find.byType(Scaffold).first,
+        const Offset(-140, 0),
+        600,
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('portrait')), findsOneWidget);
+      await tester.tap(find.text('Mulai'));
+      await tester.pumpAndSettle();
+      if (action == 'continue') {
         await tester.tap(find.text('English'));
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.text(action == 'continue' ? 'Choose a workspace' : 'Skip'),
-        );
-      } else {
-        await tester.tap(find.text('Lewati'));
       }
+      await tester.tap(
+        find.text(action == 'continue' ? 'Continue' : 'Lanjutkan'),
+      );
       await tester.pumpAndSettle();
       expect((await AppStartup.load()).completed, isFalse);
-      await tester.tap(find.text('Basic'));
+      await tester.tap(
+        find.text(
+          action == 'continue' ? 'Start with Basic' : 'Mulai dengan Basic',
+        ),
+      );
       await tester.pumpAndSettle();
       expect((await AppStartup.load()).workspace, WorkspaceMode.basic);
       final home = find.text(
-        action == 'skip' ? 'Hasil Edit Terakhir' : 'Recent Edits',
+        action == 'default' ? 'Hasil Edit Terakhir' : 'Recent Edits',
       );
       expect(home, findsOneWidget);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -64,8 +91,11 @@ void main() {
       expect(home, findsOneWidget);
       await launch(tester);
       expect(home, findsOneWidget);
-      expect(find.text(action == 'skip' ? 'Alat cepat' : 'Quick tools'), findsOneWidget);
-      expect(find.text('Mulai Mengedit'), findsNothing);
+      expect(
+        find.text(action == 'default' ? 'Alat cepat' : 'Quick tools'),
+        findsOneWidget,
+      );
+      expect(find.text('Mulai'), findsNothing);
     });
   }
 

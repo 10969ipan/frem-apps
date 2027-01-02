@@ -1,11 +1,11 @@
 {
-  "version": "1.4.0-beta.2",
-  "build": 7,
+  "version": "1.4.0-beta.3",
+  "build": 8,
   "news": {
-    "id": "Studio Canvas kini punya lebih banyak font, bentuk, dan stiker. Pilih warna dengan roda warna, putar objek langsung di foto, dan atur bayangan 3D.",
-    "en": "Studio Canvas adds more fonts, shapes and stickers. Pick colors on the wheel, rotate objects directly and fine-tune 3D shadows.",
-    "ja": "フォント、図形、ステッカーが増えました。カラーホイールで色を選び、オブジェクトの回転や3Dシャドウを調整できます。",
-    "zh": "新增字体、形状和贴纸。使用色轮选色、直接旋转对象并调整 3D 阴影。",
-    "ko": "글꼴, 도형, 스티커가 추가됐습니다. 색상환으로 색을 선택하고 개체 회전과 3D 그림자를 조정하세요."
+    "id": "Buat desain berlapis di Studio Canvas, tarik sisi objek untuk mengubah lebar atau tinggi, dan ketuk foto untuk pratinjau layar penuh. Pengguna baru juga mendapat layar sambutan baru.",
+    "en": "Design with layers in Studio Canvas, drag object edges independently and tap a photo for a full-screen preview. New users get a cinematic welcome.",
+    "ja": "Studio Canvasでレイヤーを使い、オブジェクトの幅と高さを個別に調整できます。写真をタップして全画面表示に。",
+    "zh": "在 Studio Canvas 中使用图层，拖动边缘分别调整对象宽度和高度。轻点照片即可全屏预览。",
+    "ko": "Studio Canvas에서 레이어로 디자인하고 개체의 너비와 높이를 따로 조절하세요. 사진을 탭하면 전체 화면으로 볼 수 있어요."
   }
 }
