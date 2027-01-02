@@ -43,9 +43,9 @@ Buka **Teks** untuk menambahkan tulisan, panah, garis, kotak, lingkaran, segitig
 
 ## 📥 Instalasi Android
 
-Unduh **frem-apps.apk** (59,09 MB) dari **Assets**. Ini adalah versi beta untuk pengujian. [Laporkan kendala](https://github.com/10969ipan/frem-apps/issues/new) dengan model perangkat dan versi Android.
+Unduh **frem-apps.apk** (59,09 MB) dari **Assets**. Ini adalah versi beta untuk pengujian. [Laporkan kendala](https://github.com/10969ipan/Frem/issues/new) dengan model perangkat dan versi Android.
 
-[Galeri aplikasi](https://github.com/10969ipan/frem-apps/blob/v1.3.0-beta.1/README.md#galeri-aplikasi) · [Perubahan lengkap](https://github.com/10969ipan/frem-apps/compare/v1.2.0-beta.1...v1.3.0-beta.1)
+[Galeri aplikasi](https://github.com/10969ipan/Frem/blob/v1.3.0-beta.1/README.md#galeri-aplikasi) · [Perubahan lengkap](https://github.com/10969ipan/Frem/compare/v1.2.0-beta.1...v1.3.0-beta.1)
 
 ---
 
@@ -67,9 +67,9 @@ Pilih **Basic** untuk mengedit dengan cepat atau **Studio** untuk mengatur detai
 
 Unduh **frem-apps.apk** di bagian **Assets** dan pasang sebagai pembaruan. Instalasi lama menggunakan Studio secara default. Pada instalasi baru, pilih ruang kerja setelah memilih bahasa.
 
-Versi ini masih dalam pengujian. Jika menemukan masalah, [kirim laporan](https://github.com/10969ipan/frem-apps/issues/new) beserta model perangkat, versi Android dan langkah untuk mengulanginya.
+Versi ini masih dalam pengujian. Jika menemukan masalah, [kirim laporan](https://github.com/10969ipan/Frem/issues/new) beserta model perangkat, versi Android dan langkah untuk mengulanginya.
 
-[Galeri aplikasi](https://github.com/10969ipan/frem-apps/blob/v1.2.0-beta.1/README.md#galeri-aplikasi) · [Perubahan lengkap](https://github.com/10969ipan/frem-apps/compare/v1.1.0-beta.1...v1.2.0-beta.1)
+[Galeri aplikasi](https://github.com/10969ipan/Frem/blob/v1.2.0-beta.1/README.md#galeri-aplikasi) · [Perubahan lengkap](https://github.com/10969ipan/Frem/compare/v1.1.0-beta.1...v1.2.0-beta.1)
 
 ---
 
@@ -110,7 +110,7 @@ Saat perangkat memanas, memori menipis, atau tampilan mulai tersendat, Frem meng
 
 | Beranda | Editor | Ekspor | Pengaturan |
 | :---: | :---: | :---: | :---: |
-| ![Beranda](https://raw.githubusercontent.com/10969ipan/frem-apps/0cc4854eb524d6280d94f8c18db3fdef163f31de/docs/assets/previews/home.jpg) | ![Editor dan histogram](https://raw.githubusercontent.com/10969ipan/frem-apps/0cc4854eb524d6280d94f8c18db3fdef163f31de/docs/assets/previews/editor.jpg) | ![Ekspor foto](https://raw.githubusercontent.com/10969ipan/frem-apps/0cc4854eb524d6280d94f8c18db3fdef163f31de/docs/assets/previews/export.jpg) | ![Pengaturan](https://raw.githubusercontent.com/10969ipan/frem-apps/0cc4854eb524d6280d94f8c18db3fdef163f31de/docs/assets/previews/settings.jpg) |
+| ![Beranda](https://raw.githubusercontent.com/10969ipan/Frem/0cc4854eb524d6280d94f8c18db3fdef163f31de/docs/assets/previews/home.jpg) | ![Editor dan histogram](https://raw.githubusercontent.com/10969ipan/Frem/0cc4854eb524d6280d94f8c18db3fdef163f31de/docs/assets/previews/editor.jpg) | ![Ekspor foto](https://raw.githubusercontent.com/10969ipan/Frem/0cc4854eb524d6280d94f8c18db3fdef163f31de/docs/assets/previews/export.jpg) | ![Pengaturan](https://raw.githubusercontent.com/10969ipan/Frem/0cc4854eb524d6280d94f8c18db3fdef163f31de/docs/assets/previews/settings.jpg) |
 
 ---
 
@@ -138,6 +138,6 @@ Unduh **`frem-apps.apk`** di bagian **Assets** dan buka berkas untuk memasang pe
 
 ## 💬 Masukan selama pengujian
 
-Jika menemukan masalah, [buat laporan](https://github.com/10969ipan/frem-apps/issues/new) dengan model perangkat, versi Android, dan langkah untuk mengulangi masalah.
+Jika menemukan masalah, [buat laporan](https://github.com/10969ipan/Frem/issues/new) dengan model perangkat, versi Android, dan langkah untuk mengulangi masalah.
 
-[Lihat seluruh perubahan sejak v1.0.0](https://github.com/10969ipan/frem-apps/compare/v1.0.0...v1.1.0-beta.1)
+[Lihat seluruh perubahan sejak v1.0.0](https://github.com/10969ipan/Frem/compare/v1.0.0...v1.1.0-beta.1)

@@ -43,7 +43,7 @@ class MainActivity : FlutterActivity() {
                 !Regex("[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?").matches(version)) {
                 result.notImplemented()
             } else {
-                val uri = android.net.Uri.parse("https://github.com/10969ipan/frem-apps/releases/download/v$version/frem-apps.apk")
+                val uri = android.net.Uri.parse("https://github.com/10969ipan/Frem/releases/download/v$version/frem-apps.apk")
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                     result.success(true)

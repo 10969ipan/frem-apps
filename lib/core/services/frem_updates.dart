@@ -11,7 +11,7 @@ const installedBuild = 8;
 const installedVersion = '1.4.0-beta.3';
 const newsAsset = 'docs/updates.json';
 const _feed =
-    'https://raw.githubusercontent.com/10969ipan/frem-apps/main/$newsAsset';
+    'https://raw.githubusercontent.com/10969ipan/Frem/main/$newsAsset';
 
 class FremRelease {
   final int build;
@@ -53,7 +53,7 @@ Future<String> _fetch() async {
       if (release.newer) {
         final url = Uri.https(
           'github.com',
-          '/10969ipan/frem-apps/releases/download/v${release.version}/frem-apps.apk',
+          '/10969ipan/Frem/releases/download/v${release.version}/frem-apps.apk',
         );
         final probe = await client.headUrl(url);
         final asset = await probe.close();

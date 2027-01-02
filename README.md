@@ -19,14 +19,14 @@
   <p><a href="#preview">Preview</a> &bull; <a href="#features">Features</a> &bull; <a href="#get-frem">Get Frem</a> &bull; <a href="CHANGELOG.md">Changelog</a> &bull; <a href="#feedback">Feedback</a></p>
 
   <p>
-    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
-    <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Downloads" /></a>
-    <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
+    <a href="https://github.com/10969ipan/Frem/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/github/v/release/10969ipan/Frem?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
+    <a href="https://github.com/10969ipan/Frem/releases"><img src="https://img.shields.io/github/downloads/10969ipan/Frem/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Downloads" /></a>
+    <a href="https://github.com/10969ipan/Frem/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/Frem?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
     <a href="https://www.virustotal.com/gui/file/d8236ce2497d0e4fb59e81b4f88855dc24855787ef8e11dfa44e4d71829d9781/detection" title="Frem v1.4.0-beta.3 · frem-apps.apk"><img src="https://img.shields.io/badge/VirusTotal-SAFE-2563EB?style=for-the-badge&amp;logo=virustotal&amp;logoColor=white&amp;labelColor=1E293B" alt="VirusTotal · SAFE · Frem v1.4.0-beta.3" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=for-the-badge&amp;labelColor=1E293B" alt="GPL-3.0-only" /></a>
   </p>
 
-  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/badge/Download_APK-v1.4.0--beta.3-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.4.0-beta.3" /></a></p>
+  <p><a href="https://github.com/10969ipan/Frem/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/badge/Download_APK-v1.4.0--beta.3-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Frem v1.4.0-beta.3" /></a></p>
 
 </div>
 
@@ -144,11 +144,11 @@ Combine two to four photos in a vertical, horizontal, three-photo or 2×2 layout
   <strong>Frem for Android · v1.4.0-beta.3</strong>
 </p>
 <p align="center">
-  <a href="https://github.com/10969ipan/frem-apps/releases/download/v1.4.0-beta.3/frem-apps.apk"><img src="https://img.shields.io/badge/Download_APK-61.01_MB-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white&amp;labelColor=1E293B" alt="Download APK · 61.01 MB" /></a>
+  <a href="https://github.com/10969ipan/Frem/releases/download/v1.4.0-beta.3/frem-apps.apk"><img src="https://img.shields.io/badge/Download_APK-61.01_MB-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white&amp;labelColor=1E293B" alt="Download APK · 61.01 MB" /></a>
 </p>
 <p align="center">
-  <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3">Release notes</a> &nbsp;·&nbsp;
-  <a href="https://github.com/10969ipan/frem-apps/releases">All releases</a>
+  <a href="https://github.com/10969ipan/Frem/releases/tag/v1.4.0-beta.3">Release notes</a> &nbsp;·&nbsp;
+  <a href="https://github.com/10969ipan/Frem/releases">All releases</a>
 </p>
 
 Open `frem-apps.apk` on your Android device and follow the installation prompts. If you already use Frem, check **Settings → App Updates** for new releases.
@@ -157,12 +157,12 @@ Open `frem-apps.apk` on your Android device and follow the installation prompts.
 
 ## 💬 Feedback
 
-Check [existing issues](https://github.com/10969ipan/frem-apps/issues) first. If someone has reported the same problem, add your findings there.
+Check [existing issues](https://github.com/10969ipan/Frem/issues) first. If someone has reported the same problem, add your findings there.
 
 | How to help | What to include |
 | --- | --- |
-| [Report a bug](https://github.com/10969ipan/frem-apps/issues/new?title=%5BBug%5D%20) | Device model, Android and Frem versions, steps to reproduce, and expected and actual results. |
-| [Suggest a feature](https://github.com/10969ipan/frem-apps/issues/new?title=%5BFeature%5D%20) | What you want to do, what gets in the way, and an example of how the feature would help. |
+| [Report a bug](https://github.com/10969ipan/Frem/issues/new?title=%5BBug%5D%20) | Device model, Android and Frem versions, steps to reproduce, and expected and actual results. |
+| [Suggest a feature](https://github.com/10969ipan/Frem/issues/new?title=%5BFeature%5D%20) | What you want to do, what gets in the way, and an example of how the feature would help. |
 
 ## ⚖️ License
 

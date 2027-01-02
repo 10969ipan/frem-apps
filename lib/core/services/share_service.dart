@@ -21,7 +21,7 @@ import '../models/photo_asset.dart';
 /// (WhatsApp, Instagram, Telegram, TikTok, X, Nearby Share, etc.) or shares
 /// app / preset links and copies shareable links to clipboard.
 abstract final class FremShareService {
-  static const String appShareUrl = 'https://github.com/10969ipan/frem-apps';
+  static const String appShareUrl = 'https://github.com/10969ipan/Frem';
 
   static String buildPresetShareCode(EditConfig config, String presetName) {
     final compact = {

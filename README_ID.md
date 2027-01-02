@@ -19,14 +19,14 @@
   <p><a href="#preview">Preview</a> &bull; <a href="#fitur-utama">Fitur utama</a> &bull; <a href="#unduh-frem">Unduh Frem</a> &bull; <a href="CHANGELOG.md">Pembaruan</a> &bull; <a href="#masukan">Masukan</a></p>
 
   <p>
-    <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Rilis" /></a>
-    <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Total unduhan" /></a>
-    <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
+    <a href="https://github.com/10969ipan/Frem/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/github/v/release/10969ipan/Frem?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Rilis" /></a>
+    <a href="https://github.com/10969ipan/Frem/releases"><img src="https://img.shields.io/github/downloads/10969ipan/Frem/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Total unduhan" /></a>
+    <a href="https://github.com/10969ipan/Frem/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/Frem?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
     <a href="https://www.virustotal.com/gui/file/d8236ce2497d0e4fb59e81b4f88855dc24855787ef8e11dfa44e4d71829d9781/detection" title="Frem v1.4.0-beta.3 · frem-apps.apk"><img src="https://img.shields.io/badge/VirusTotal-SAFE-2563EB?style=for-the-badge&amp;logo=virustotal&amp;logoColor=white&amp;labelColor=1E293B" alt="VirusTotal · SAFE · Frem v1.4.0-beta.3" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=for-the-badge&amp;labelColor=1E293B" alt="GPL-3.0-only" /></a>
   </p>
 
-  <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/badge/Unduh_APK-v1.4.0--beta.3-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Unduh Frem v1.4.0-beta.3" /></a></p>
+  <p><a href="https://github.com/10969ipan/Frem/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/badge/Unduh_APK-v1.4.0--beta.3-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Unduh Frem v1.4.0-beta.3" /></a></p>
 
 </div>
 
@@ -144,11 +144,11 @@ Gabungkan dua hingga empat foto. Pilih susunan vertikal, horizontal, tiga foto, 
   <strong>Frem untuk Android · v1.4.0-beta.3</strong>
 </p>
 <p align="center">
-  <a href="https://github.com/10969ipan/frem-apps/releases/download/v1.4.0-beta.3/frem-apps.apk"><img src="https://img.shields.io/badge/Unduh_APK-61.01_MB-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white&amp;labelColor=1E293B" alt="Unduh APK · 61,01 MB" /></a>
+  <a href="https://github.com/10969ipan/Frem/releases/download/v1.4.0-beta.3/frem-apps.apk"><img src="https://img.shields.io/badge/Unduh_APK-61.01_MB-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white&amp;labelColor=1E293B" alt="Unduh APK · 61,01 MB" /></a>
 </p>
 <p align="center">
-  <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3">Catatan rilis</a> &nbsp;·&nbsp;
-  <a href="https://github.com/10969ipan/frem-apps/releases">Semua rilis</a>
+  <a href="https://github.com/10969ipan/Frem/releases/tag/v1.4.0-beta.3">Catatan rilis</a> &nbsp;·&nbsp;
+  <a href="https://github.com/10969ipan/Frem/releases">Semua rilis</a>
 </p>
 
 Buka `frem-apps.apk` di perangkat Android dan ikuti petunjuk pemasangan. Jika Frem sudah terpasang, periksa versi terbaru melalui **Pengaturan → Pembaruan Aplikasi**.
@@ -157,12 +157,12 @@ Buka `frem-apps.apk` di perangkat Android dan ikuti petunjuk pemasangan. Jika Fr
 
 ## 💬 Masukan
 
-Periksa [laporan yang sudah ada](https://github.com/10969ipan/frem-apps/issues) terlebih dahulu. Jika masalah yang sama sudah dilaporkan, tambahkan temuanmu di sana.
+Periksa [laporan yang sudah ada](https://github.com/10969ipan/Frem/issues) terlebih dahulu. Jika masalah yang sama sudah dilaporkan, tambahkan temuanmu di sana.
 
 | Jenis masukan | Informasi yang perlu disertakan |
 | --- | --- |
-| [Laporkan masalah](https://github.com/10969ipan/frem-apps/issues/new?title=%5BBug%5D%20) | Model perangkat, versi Android dan Frem, langkah untuk mengulangi masalah, serta hasil yang diharapkan dan yang terjadi. |
-| [Usulkan fitur](https://github.com/10969ipan/frem-apps/issues/new?title=%5BFitur%5D%20) | Tujuan yang ingin dicapai, kendala saat ini, dan contoh penggunaan fitur yang diusulkan. |
+| [Laporkan masalah](https://github.com/10969ipan/Frem/issues/new?title=%5BBug%5D%20) | Model perangkat, versi Android dan Frem, langkah untuk mengulangi masalah, serta hasil yang diharapkan dan yang terjadi. |
+| [Usulkan fitur](https://github.com/10969ipan/Frem/issues/new?title=%5BFitur%5D%20) | Tujuan yang ingin dicapai, kendala saat ini, dan contoh penggunaan fitur yang diusulkan. |
 
 ## ⚖️ Lisensi
 

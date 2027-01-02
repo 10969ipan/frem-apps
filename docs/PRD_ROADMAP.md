@@ -3,7 +3,7 @@
 | Atribut | Nilai |
 | --- | --- |
 | Status | Tahap 6 berlangsung. Uji regresi dan kamera emulator lulus. Uji perangkat fisik dan pengguna masih terbuka. |
-| Dasar | [Android v1.1.0-beta.1](https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1) |
+| Dasar | [Android v1.1.0-beta.1](https://github.com/10969ipan/Frem/releases/tag/v1.1.0-beta.1) |
 | Rilis beta | v1.4.0-beta.3 · Studio Canvas & Cinematic Welcome |
 | Terakhir diperbarui | 2 Januari 2027 |
 

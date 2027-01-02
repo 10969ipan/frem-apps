@@ -11,7 +11,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request, urlopen
 
 VT = 'https://www.virustotal.com/api/v3'
-REPO = '10969ipan/frem-apps'
+REPO = '10969ipan/Frem'
 APK = 'frem-apps.apk'
 STATE = Path('docs/virustotal.json')
 last_call = 0
