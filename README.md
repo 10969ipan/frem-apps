@@ -21,6 +21,7 @@
     <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Rilis" /></a>
     <a href="https://github.com/10969ipan/frem-apps/releases"><img src="https://img.shields.io/github/downloads/10969ipan/frem-apps/total?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Total unduhan" /></a>
     <a href="https://github.com/10969ipan/frem-apps/stargazers"><img src="https://img.shields.io/github/stars/10969ipan/frem-apps?style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="GitHub Stars" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=for-the-badge&amp;labelColor=1E293B" alt="GPL-3.0-only" /></a>
   </p>
 
   <p><a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/badge/Unduh_APK-v1.4.0--beta.3-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Unduh Frem v1.4.0-beta.3" /></a></p>
@@ -87,3 +88,9 @@ Buka [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.4.
 ## 💬 Masukan
 
 Menemukan masalah selama uji beta? [Kirim laporan](https://github.com/10969ipan/frem-apps/issues/new) dengan model perangkat, versi Android, dan langkah untuk mengulangi masalah.
+
+## ⚖️ Lisensi
+
+Copyright © 2026–2027 10969ipan
+
+Kode sumber asli Frem dilisensikan berdasarkan [GNU GPL versi 3 saja](LICENSE) (`GPL-3.0-only`). Ketentuan terpisah berlaku untuk [nama dan logo Frem](TRADEMARK.md), [aset dan komponen pihak ketiga](THIRD_PARTY_NOTICES.md).
