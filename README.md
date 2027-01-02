@@ -138,16 +138,36 @@ Gabungkan dua hingga empat foto. Pilih susunan vertikal, horizontal, tiga foto, 
 
 ## 📥 Unduh Frem
 
-Buka [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3), unduh `frem-apps.apk` dari bagian **Assets**, lalu buka berkas tersebut di perangkat Android untuk memasang Frem.
+<p align="center">
+  <strong>Frem untuk Android · v1.4.0-beta.3</strong>
+</p>
+<p align="center">
+  <a href="https://github.com/10969ipan/frem-apps/releases/download/v1.4.0-beta.3/frem-apps.apk"><img src="https://img.shields.io/badge/Unduh_APK-61.01_MB-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white&amp;labelColor=1E293B" alt="Unduh APK · 61,01 MB" /></a>
+</p>
+<p align="center">
+  <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3">Catatan rilis</a> &nbsp;·&nbsp;
+  <a href="https://github.com/10969ipan/frem-apps/releases">Semua rilis</a>
+</p>
+
+Buka `frem-apps.apk` di perangkat Android dan ikuti petunjuk pemasangan. Jika Frem sudah terpasang, periksa versi terbaru melalui **Pengaturan → Pembaruan Aplikasi**.
 
 <a name="masukan"></a>
 
 ## 💬 Masukan
 
-Menemukan masalah selama uji beta? [Kirim laporan](https://github.com/10969ipan/frem-apps/issues/new) dengan model perangkat, versi Android, dan langkah untuk mengulangi masalah.
+Periksa [laporan yang sudah ada](https://github.com/10969ipan/frem-apps/issues) terlebih dahulu. Jika masalah yang sama sudah dilaporkan, tambahkan temuanmu di sana.
+
+| Jenis masukan | Informasi yang perlu disertakan |
+| --- | --- |
+| [Laporkan masalah](https://github.com/10969ipan/frem-apps/issues/new?title=%5BBug%5D%20) | Model perangkat, versi Android dan Frem, langkah untuk mengulangi masalah, serta hasil yang diharapkan dan yang terjadi. |
+| [Usulkan fitur](https://github.com/10969ipan/frem-apps/issues/new?title=%5BFitur%5D%20) | Tujuan yang ingin dicapai, kendala saat ini, dan contoh penggunaan fitur yang diusulkan. |
 
 ## ⚖️ Lisensi
 
-Copyright © 2026–2027 10969ipan
+Kode sumber asli Frem menggunakan [GNU General Public License versi 3 saja](LICENSE) (`GPL-3.0-only`).
 
-Kode sumber asli Frem dilisensikan berdasarkan [GNU GPL versi 3 saja](LICENSE) (`GPL-3.0-only`). Ketentuan terpisah berlaku untuk [nama dan logo Frem](TRADEMARK.md), [aset dan komponen pihak ketiga](THIRD_PARTY_NOTICES.md).
+[Ketentuan nama dan logo](TRADEMARK.md) · [Aset dan komponen pihak ketiga](THIRD_PARTY_NOTICES.md)
+
+---
+
+<p align="center">© 2026–2027 <a href="https://github.com/10969ipan">10969ipan</a></p>

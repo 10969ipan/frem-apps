@@ -138,16 +138,36 @@ Combine two to four photos in a vertical, horizontal, three-photo or 2×2 layout
 
 ## 📥 Get Frem
 
-Open [GitHub Releases](https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3), download `frem-apps.apk` under **Assets**, and open the file on your Android device to install Frem.
+<p align="center">
+  <strong>Frem for Android · v1.4.0-beta.3</strong>
+</p>
+<p align="center">
+  <a href="https://github.com/10969ipan/frem-apps/releases/download/v1.4.0-beta.3/frem-apps.apk"><img src="https://img.shields.io/badge/Download_APK-61.01_MB-2563EB?style=for-the-badge&amp;logo=android&amp;logoColor=white&amp;labelColor=1E293B" alt="Download APK · 61.01 MB" /></a>
+</p>
+<p align="center">
+  <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3">Release notes</a> &nbsp;·&nbsp;
+  <a href="https://github.com/10969ipan/frem-apps/releases">All releases</a>
+</p>
+
+Open `frem-apps.apk` on your Android device and follow the installation prompts. If you already use Frem, check **Settings → App Updates** for new releases.
 
 <a name="feedback"></a>
 
 ## 💬 Feedback
 
-Found a bug in the beta? [Open an issue](https://github.com/10969ipan/frem-apps/issues/new) with your device model, Android version, and steps to reproduce it.
+Check [existing issues](https://github.com/10969ipan/frem-apps/issues) first. If someone has reported the same problem, add your findings there.
+
+| How to help | What to include |
+| --- | --- |
+| [Report a bug](https://github.com/10969ipan/frem-apps/issues/new?title=%5BBug%5D%20) | Device model, Android and Frem versions, steps to reproduce, and expected and actual results. |
+| [Suggest a feature](https://github.com/10969ipan/frem-apps/issues/new?title=%5BFeature%5D%20) | What you want to do, what gets in the way, and an example of how the feature would help. |
 
 ## ⚖️ License
 
-Copyright © 2026–2027 10969ipan
+Original Frem source code is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`).
 
-Original Frem source code is licensed under the [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`). See the separate terms for the [Frem name and logo](TRADEMARK.md), [assets and third-party components](THIRD_PARTY_NOTICES.md).
+[Name and logo policy](TRADEMARK.md) · [Assets and third-party notices](THIRD_PARTY_NOTICES.md)
+
+---
+
+<p align="center">© 2026–2027 <a href="https://github.com/10969ipan">10969ipan</a></p>
