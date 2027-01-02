@@ -165,9 +165,9 @@ Periksa [laporan yang sudah ada](https://github.com/10969ipan/frem-apps/issues) 
 
 ## ⚖️ Lisensi
 
-Kode sumber asli Frem menggunakan [GNU General Public License versi 3 saja](LICENSE) (`GPL-3.0-only`).
+Kode sumber asli Frem dilisensikan di bawah [GNU General Public License v3.0](LICENSE).
 
-[Ketentuan nama dan logo](TRADEMARK.md) · [Aset dan komponen pihak ketiga](THIRD_PARTY_NOTICES.md)
+Ketentuan terpisah berlaku untuk [nama dan logo Frem](TRADEMARK.md) serta [aset dan komponen pihak ketiga](THIRD_PARTY_NOTICES.md).
 
 ---
 

@@ -165,9 +165,9 @@ Check [existing issues](https://github.com/10969ipan/frem-apps/issues) first. If
 
 ## ⚖️ License
 
-Original Frem source code is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`).
+Frem’s original source code is licensed under the [GNU General Public License v3.0](LICENSE).
 
-[Name and logo policy](TRADEMARK.md) · [Assets and third-party notices](THIRD_PARTY_NOTICES.md)
+Separate terms apply to the [Frem name and logo](TRADEMARK.md) and to [assets and third-party components](THIRD_PARTY_NOTICES.md).
 
 ---
 
