@@ -15,7 +15,7 @@
   <p><strong>Redefining the Mobile Photography Experience.</strong><br />
   <em>A lightweight, intuitive, and powerful photo editor designed for those who care about every detail of their visual creations.</em></p>
 
-  <p><a href="#app-gallery">App Gallery</a> &bull; <a href="#features">Features</a> &bull; <a href="#get-frem">Get Frem</a> &bull; <a href="CHANGELOG.md">Changelog</a> &bull; <a href="#feedback">Feedback</a></p>
+  <p><a href="#preview">Preview</a> &bull; <a href="#features">Features</a> &bull; <a href="#get-frem">Get Frem</a> &bull; <a href="CHANGELOG.md">Changelog</a> &bull; <a href="#feedback">Feedback</a></p>
 
   <p>
     <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Release" /></a>
@@ -28,21 +28,34 @@
 
 </div>
 
-<a name="app-gallery"></a>
+<a name="preview"></a>
 
-## 🖼️ App Gallery
+## 📷 Preview
 
-<div align="center">
+<p align="center">
+  <a href="docs/assets/previews/welcome.jpg"><img src="docs/assets/previews/welcome.jpg" alt="Frem welcome screen" width="30%" /></a>
+  <a href="docs/assets/previews/language.jpg"><img src="docs/assets/previews/language.jpg" alt="Language selection" width="30%" /></a>
+  <a href="docs/assets/previews/workspace.jpg"><img src="docs/assets/previews/workspace.jpg" alt="Basic and Studio workspaces" width="30%" /></a>
+</p>
+
+<p align="center">
   <a href="docs/assets/previews/home.jpg"><img src="docs/assets/previews/home.jpg" alt="Studio home" width="30%" /></a>
   <a href="docs/assets/previews/edits.jpg"><img src="docs/assets/previews/edits.jpg" alt="Recent edits" width="30%" /></a>
-  <a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" alt="Light controls and histogram" width="30%" /></a>
-  <a href="docs/assets/previews/creative.jpg"><img src="docs/assets/previews/creative.jpg" alt="Text editing and symbol picker" width="30%" /></a>
-  <a href="docs/assets/previews/camera.jpg"><img src="docs/assets/previews/camera.jpg" alt="Studio camera" width="30%" /></a>
-  <a href="docs/assets/previews/background.jpg"><img src="docs/assets/previews/background.jpg" alt="Background removal" width="30%" /></a>
-  <a href="docs/assets/previews/watermark.jpg"><img src="docs/assets/previews/watermark.jpg" alt="Watermark position and size" width="30%" /></a>
-  <a href="docs/assets/previews/workspace.jpg"><img src="docs/assets/previews/workspace.jpg" alt="Basic and Studio workspace selection" width="30%" /></a>
+  <a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" alt="Light controls and RGB histogram" width="30%" /></a>
+</p>
+
+<p align="center">
+  <a href="docs/assets/previews/presets.jpg"><img src="docs/assets/previews/presets.jpg" alt="Presets and filter intensity" width="22%" /></a>
+  <a href="docs/assets/previews/retouch.jpg"><img src="docs/assets/previews/retouch.jpg" alt="Face retouching" width="22%" /></a>
+  <a href="docs/assets/previews/background.jpg"><img src="docs/assets/previews/background.jpg" alt="Transparent background removal" width="22%" /></a>
+  <a href="docs/assets/previews/creative.jpg"><img src="docs/assets/previews/creative.jpg" alt="Text on a photo" width="22%" /></a>
+</p>
+
+<p align="center">
+  <a href="docs/assets/previews/canvas-style.jpg"><img src="docs/assets/previews/canvas-style.jpg" alt="Studio Canvas text styling" width="30%" /></a>
+  <a href="docs/assets/previews/canvas-position.jpg"><img src="docs/assets/previews/canvas-position.jpg" alt="Studio Canvas object positioning and layer order" width="30%" /></a>
   <a href="docs/assets/previews/settings.jpg"><img src="docs/assets/previews/settings.jpg" alt="Frem settings" width="30%" /></a>
-</div>
+</p>
 
 <a name="features"></a>
 

@@ -15,7 +15,7 @@
   <p><strong>Mendefinisikan Ulang Pengalaman Fotografi Mobile.</strong><br />
   <em>Editor foto yang ringan, intuitif, dan bertenaga, dirancang untuk mereka yang menghargai setiap detail dalam karya visualnya.</em></p>
 
-  <p><a href="#galeri-aplikasi">Galeri Aplikasi</a> &bull; <a href="#fitur-utama">Fitur utama</a> &bull; <a href="#unduh-frem">Unduh Frem</a> &bull; <a href="CHANGELOG.md">Pembaruan</a> &bull; <a href="#masukan">Masukan</a></p>
+  <p><a href="#preview">Preview</a> &bull; <a href="#fitur-utama">Fitur utama</a> &bull; <a href="#unduh-frem">Unduh Frem</a> &bull; <a href="CHANGELOG.md">Pembaruan</a> &bull; <a href="#masukan">Masukan</a></p>
 
   <p>
     <a href="https://github.com/10969ipan/frem-apps/releases/tag/v1.4.0-beta.3"><img src="https://img.shields.io/github/v/release/10969ipan/frem-apps?include_prereleases&amp;style=for-the-badge&amp;logo=github&amp;labelColor=1E293B&amp;color=2563EB" alt="Rilis" /></a>
@@ -28,21 +28,34 @@
 
 </div>
 
-<a name="galeri-aplikasi"></a>
+<a name="preview"></a>
 
-## 🖼️ Galeri Aplikasi
+## 📷 Preview
 
-<div align="center">
+<p align="center">
+  <a href="docs/assets/previews/welcome.jpg"><img src="docs/assets/previews/welcome.jpg" alt="Layar sambutan Frem" width="30%" /></a>
+  <a href="docs/assets/previews/language.jpg"><img src="docs/assets/previews/language.jpg" alt="Pilihan bahasa" width="30%" /></a>
+  <a href="docs/assets/previews/workspace.jpg"><img src="docs/assets/previews/workspace.jpg" alt="Pilihan ruang kerja Basic dan Studio" width="30%" /></a>
+</p>
+
+<p align="center">
   <a href="docs/assets/previews/home.jpg"><img src="docs/assets/previews/home.jpg" alt="Beranda Studio" width="30%" /></a>
   <a href="docs/assets/previews/edits.jpg"><img src="docs/assets/previews/edits.jpg" alt="Riwayat edit foto" width="30%" /></a>
-  <a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" alt="Editor cahaya dan histogram" width="30%" /></a>
-  <a href="docs/assets/previews/creative.jpg"><img src="docs/assets/previews/creative.jpg" alt="Editor teks dan pilihan simbol" width="30%" /></a>
-  <a href="docs/assets/previews/camera.jpg"><img src="docs/assets/previews/camera.jpg" alt="Kamera Studio" width="30%" /></a>
-  <a href="docs/assets/previews/background.jpg"><img src="docs/assets/previews/background.jpg" alt="Hapus latar foto" width="30%" /></a>
-  <a href="docs/assets/previews/watermark.jpg"><img src="docs/assets/previews/watermark.jpg" alt="Posisi dan ukuran watermark" width="30%" /></a>
-  <a href="docs/assets/previews/workspace.jpg"><img src="docs/assets/previews/workspace.jpg" alt="Pilihan Basic dan Studio" width="30%" /></a>
+  <a href="docs/assets/previews/editor.jpg"><img src="docs/assets/previews/editor.jpg" alt="Cahaya dan histogram RGB" width="30%" /></a>
+</p>
+
+<p align="center">
+  <a href="docs/assets/previews/presets.jpg"><img src="docs/assets/previews/presets.jpg" alt="Preset dan intensitas filter" width="22%" /></a>
+  <a href="docs/assets/previews/retouch.jpg"><img src="docs/assets/previews/retouch.jpg" alt="Poles wajah" width="22%" /></a>
+  <a href="docs/assets/previews/background.jpg"><img src="docs/assets/previews/background.jpg" alt="Hapus latar menjadi transparan" width="22%" /></a>
+  <a href="docs/assets/previews/creative.jpg"><img src="docs/assets/previews/creative.jpg" alt="Teks pada foto" width="22%" /></a>
+</p>
+
+<p align="center">
+  <a href="docs/assets/previews/canvas-style.jpg"><img src="docs/assets/previews/canvas-style.jpg" alt="Studio Canvas dengan kontrol gaya teks" width="30%" /></a>
+  <a href="docs/assets/previews/canvas-position.jpg"><img src="docs/assets/previews/canvas-position.jpg" alt="Studio Canvas dengan kontrol posisi dan urutan objek" width="30%" /></a>
   <a href="docs/assets/previews/settings.jpg"><img src="docs/assets/previews/settings.jpg" alt="Pengaturan Frem" width="30%" /></a>
-</div>
+</p>
 
 <a name="fitur-utama"></a>
 
