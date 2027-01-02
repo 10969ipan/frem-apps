@@ -36,8 +36,9 @@ jobs:
       - name: Publish verified results or pending status
         if: always() && hashFiles('docs/virustotal.json') != ''
         run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Keep automated updates separate from GitHub user accounts.
+          git config user.name 'Frem Automation'
+          git config user.email 'virustotal@frem.invalid'
           git add README.md README_EN.md docs/virustotal.json
           git diff --cached --quiet && exit 0
           git commit -m 'docs: refresh VirusTotal report for Frem APK'
