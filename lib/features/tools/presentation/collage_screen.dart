@@ -1,3 +1,4 @@
+import '../../../core/widgets/color_wheel.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:go_router/go_router.dart';
@@ -696,11 +697,21 @@ class _CollageScreenState extends ConsumerState<CollageScreen> {
                   const SizedBox(height: FremSpacing.gutterXs),
                   Row(
                     children: [
-                      Text(
-                        'Warna Bingkai',
-                        style: Theme.of(context).textTheme.labelMedium,
+                      Expanded(
+                        child: Text(
+                          'Warna Bingkai',
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
                       ),
-                      const Spacer(),
+                      IconButton(
+                        icon: const Icon(Icons.palette_outlined),
+                        onPressed: () async {
+                          final value = await pickColor(context, _bgColor);
+                          if (mounted && value != null) {
+                            _change(() => _bgColor = value);
+                          }
+                        },
+                      ),
                       for (final c in _bgOptions) ...[
                         const SizedBox(width: 8),
                         GestureDetector(

@@ -1,3 +1,4 @@
+import '../../../core/widgets/color_wheel.dart';
 import 'dart:ui' as ui;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -13,9 +14,19 @@ enum _Label {
   style('Gaya', 'Style', 'スタイル', '样式', '스타일'),
   layout('Tata letak', 'Layout', '配置', '布局', '배치'),
   curve('Kurva', 'Curve', 'カーブ', '曲线', '곡선'),
-  tilt('Putar 3D', '3D rotation', '3D 回転', '3D 旋转', '3D 회전'),
+  tilt('Putar Y', 'Rotate Y', 'Y 回転', 'Y 旋转', 'Y 회전'),
   perspective('Perspektif', 'Perspective', '遠近', '透视', '원근'),
   padding('Bantalan', 'Padding', '余白', '内边距', '여백'),
+  tiltX('Putar X', 'Rotate X', 'Rotate X', 'Rotate X', 'Rotate X'),
+  depthAngle('Arah', 'Direction', 'Direction', 'Direction', 'Direction'),
+  depthAlpha('Opasitas', 'Opacity', 'Opacity', 'Opacity', 'Opacity'),
+  castX('Posisi X', 'Position X', 'Position X', 'Position X', 'Position X'),
+  castY('Posisi Y', 'Position Y', 'Position Y', 'Position Y', 'Position Y'),
+  castSkew('Kemiringan', 'Slant', 'Slant', 'Slant', 'Slant'),
+  castScale('Tinggi', 'Height', 'Height', 'Height', 'Height'),
+  castAlpha('Opasitas', 'Opacity', 'Opacity', 'Opacity', 'Opacity'),
+  castBlur('Buram', 'Blur', 'Blur', 'Blur', 'Blur'),
+  castAngle('Sudut', 'Angle', 'Angle', 'Angle', 'Angle'),
   depth('Kedalaman', 'Depth', '奥行き', '深度', '깊이'),
   skew('Miring', 'Skew', '傾き', '倾斜', '기울기'),
   crop('Pangkas', 'Crop', '切り抜き', '裁剪', '자르기'),
@@ -57,30 +68,22 @@ enum _Label {
       };
 }
 
-Future<String?> creativeInput(
-  BuildContext context,
-  String value, {
-  bool hex = false,
-}) async {
+Future<String?> creativeInput(BuildContext context, String value) async {
   final l = AppLocalizations.of(context);
   var draft = value;
   return showDialog<String>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, refresh) {
-        final valid = hex
-            ? RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(draft.trim())
-            : draft.trim().isNotEmpty;
+        final valid = draft.trim().isNotEmpty;
         return AlertDialog(
-          title: Text(hex ? 'HEX' : l.trTextLabel),
+          title: Text(l.trTextLabel),
           content: TextFormField(
             initialValue: value,
             autofocus: true,
-            maxLength: hex ? 7 : 400,
-            maxLines: hex ? 1 : 4,
-            decoration: InputDecoration(
-              hintText: hex ? '#2563EB' : l.trTextLabel,
-            ),
+            maxLength: 400,
+            maxLines: 4,
+            decoration: InputDecoration(hintText: l.trTextLabel),
             onChanged: (v) => refresh(() => draft = v),
           ),
           actions: [
@@ -143,11 +146,11 @@ class CreativeOverlay extends ConsumerStatefulWidget {
   const CreativeOverlay({
     super.key,
     this.photos = const {},
-    this.canvasMode = false,
+
     required this.selected,
     required this.select,
   });
-  final bool canvasMode;
+
   final Map<String, ui.Image> photos;
   final int selected;
   final ValueChanged<int> select;
@@ -232,6 +235,26 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
           }
         }
 
+        Rect toolbar(CreativeLayer item) {
+          final rect = CreativePainter.selectionBounds(item, size);
+          final width = math.min(
+            size.width,
+            item.kind == LayerKind.text ? 228.0 : 184.0,
+          );
+          final left = (rect.center.dx - width / 2).clamp(
+            0.0,
+            size.width - width,
+          );
+          final above = rect.top - 52;
+          final below = rect.bottom + 8;
+          final bottom = math.max(0.0, size.height - 44);
+          final handleBelow = math.cos(item.angle * math.pi / 180) >= 0;
+          final top = handleBelow
+              ? (above >= 0 ? above : 0.0)
+              : (below <= bottom ? below : bottom);
+          return Rect.fromLTWH(left, top, width, 44);
+        }
+
         Widget rotateHandle(CreativeLayer item) {
           final box = CreativePainter.selectionBounds(
             item.change({'angle': 0}),
@@ -240,7 +263,15 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
           final pivot = center(item);
           final angle = item.angle * math.pi / 180;
           final direction = Offset(-math.sin(angle), math.cos(angle));
-          final position = pivot + direction * (box.height / 2 + 26);
+          final proposed = pivot + direction * (box.height / 2 + 26);
+          final bar = toolbar(item);
+          var position = proposed;
+          if (bar.inflate(22).contains(position)) {
+            position = Offset(
+              position.dx,
+              bar.top < 22 ? bar.bottom + 23 : bar.top - 23,
+            );
+          }
           double bearing(Offset global) =>
               ((context.findRenderObject() as RenderBox).globalToLocal(global) -
                       pivot)
@@ -290,7 +321,7 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                     child: Padding(
                       padding: const EdgeInsets.all(5),
                       child: Icon(
-                        Icons.rotate_right,
+                        Icons.rotate_left,
                         size: 19,
                         color: Colors.white,
                         semanticLabel: _Label.angle(context),
@@ -304,16 +335,8 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
         }
 
         Widget actions(CreativeLayer item) {
-          final rect = CreativePainter.selectionBounds(item, size);
+          final bar = toolbar(item);
           final isText = item.kind == LayerKind.text;
-          final width = math.min(size.width, isText ? 176.0 : 132.0);
-          const height = 44.0;
-          final above = rect.top - height - 8;
-          final top = above >= 0
-              ? above
-              : rect.bottom + 8 + height <= size.height
-              ? rect.bottom + 8
-              : 0.0;
           Widget action(IconData icon, String tooltip, VoidCallback run) =>
               IconButton(
                 icon: Icon(icon, size: 20),
@@ -326,9 +349,9 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                 ),
               );
           return Positioned(
-            top: top.clamp(0.0, math.max(0.0, size.height - height)),
-            left: (rect.center.dx - width / 2).clamp(0.0, size.width - width),
-            width: width,
+            top: bar.top,
+            left: bar.left,
+            width: bar.width,
             child: Material(
               color: const Color(0xF01B1B1E),
               shape: const StadiumBorder(
@@ -339,6 +362,19 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    SizedBox(
+                      width: 52,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${item.angle.toStringAsFixed(1)}°',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
                     if (isText)
                       action(
                         Icons.edit_outlined,
@@ -532,8 +568,8 @@ class _OverlayState extends ConsumerState<CreativeOverlay> {
                 ),
               ),
             ),
-            if (layer != null && !widget.canvasMode) actions(layer),
-            if (layer != null && widget.canvasMode) rotateHandle(layer),
+            if (layer != null) actions(layer),
+            if (layer != null) rotateHandle(layer),
           ],
         );
       },
@@ -569,6 +605,18 @@ class _PanelState extends ConsumerState<CreativePanel> {
     Icons.change_history,
     Icons.star_outline,
     Icons.favorite_outline,
+    Icons.diamond_outlined,
+    Icons.pentagon_outlined,
+    Icons.hexagon_outlined,
+    Icons.stop_circle_outlined,
+    Icons.rounded_corner,
+    Icons.stadium_outlined,
+    Icons.add,
+    Icons.bolt,
+    Icons.chat_bubble_outline,
+    Icons.brightness_7_outlined,
+    Icons.dark_mode_outlined,
+    Icons.swap_horiz,
   ];
   static const colors = [
     0xffffffff,
@@ -657,7 +705,7 @@ class _PanelState extends ConsumerState<CreativePanel> {
         SizedBox(
           width: 42,
           child: Text(
-            '${(value * factor).round()}${key == "angle" ? "°" : "%"}',
+            '${(value * factor).round()}${const {"angle", "depthAngle", "castAngle", "tilt", "tiltX"}.contains(key) ? "°" : "%"}',
             textAlign: TextAlign.end,
           ),
         ),
@@ -665,6 +713,14 @@ class _PanelState extends ConsumerState<CreativePanel> {
     );
     Widget palette(_Label label, String key, int current) => strip([
       Text(label(context)),
+      IconButton(
+        icon: const Icon(Icons.palette_outlined),
+        tooltip: label(context),
+        onPressed: () async {
+          final v = await pickColor(context, current);
+          if (mounted && v != null) change(key, v);
+        },
+      ),
       const SizedBox(width: 8),
       for (final c in colors)
         IconButton(
@@ -689,22 +745,6 @@ class _PanelState extends ConsumerState<CreativePanel> {
                 : null,
           ),
         ),
-      TextButton(
-        onPressed: () async {
-          final v = await creativeInput(
-            context,
-            current.toRadixString(16).substring(2),
-            hex: true,
-          );
-          if (mounted && v != null) {
-            change(
-              key,
-              0xff000000 | int.parse(v.replaceAll('#', ''), radix: 16),
-            );
-          }
-        },
-        child: const Text('HEX'),
-      ),
     ]);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -800,6 +840,15 @@ class _PanelState extends ConsumerState<CreativePanel> {
                           'Mono',
                           'Cursive',
                           'Condensed',
+                          'AbrilFatface',
+                          'Anton',
+                          'Bangers',
+                          'BebasNeue',
+                          'Courgette',
+                          'Lobster',
+                          'Orbitron',
+                          'Pacifico',
+                          'Righteous',
                         ][f.index],
                         style: TextStyle(fontFamily: layerFamilies[f.index]),
                       ),
@@ -939,8 +988,24 @@ class _PanelState extends ConsumerState<CreativePanel> {
               ),
             if (tool == 'curve')
               slider(_Label.curve, 'curve', layer.curve, -1, 1, factor: 100),
-            if (tool == 'tilt')
-              slider(_Label.tilt, 'tilt', layer.tilt, -1, 1, factor: 100),
+            if (tool == 'tilt') ...[
+              slider(
+                _Label.tiltX,
+                'tiltX',
+                layer.tiltX,
+                -1,
+                1,
+                factor: 1.2 * 180 / math.pi,
+              ),
+              slider(
+                _Label.tilt,
+                'tilt',
+                layer.tilt,
+                -1,
+                1,
+                factor: 1.2 * 180 / math.pi,
+              ),
+            ],
             if (tool == 'perspective')
               slider(
                 _Label.perspective,
@@ -950,8 +1015,80 @@ class _PanelState extends ConsumerState<CreativePanel> {
                 .5,
                 factor: 100,
               ),
-            if (tool == 'depth')
+
+            if (tool == 'cast') ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(_Label.shadow(context)),
+                value: layer.cast,
+                onChanged: (v) => change('cast', v),
+              ),
+              if (layer.cast) ...[
+                slider(_Label.castX, 'castX', layer.castX, -2, 2, factor: 100),
+                slider(_Label.castY, 'castY', layer.castY, -2, 2, factor: 100),
+                slider(
+                  _Label.castSkew,
+                  'castSkew',
+                  layer.castSkew,
+                  -1.5,
+                  1.5,
+                  factor: 100,
+                ),
+                slider(
+                  _Label.castScale,
+                  'castScale',
+                  layer.castScale,
+                  0.05,
+                  1.5,
+                  factor: 100,
+                ),
+                slider(
+                  _Label.castAlpha,
+                  'castAlpha',
+                  layer.castAlpha,
+                  0,
+                  1,
+                  factor: 100,
+                ),
+                slider(
+                  _Label.castBlur,
+                  'castBlur',
+                  layer.castBlur,
+                  0,
+                  0.45,
+                  factor: 100,
+                ),
+                slider(
+                  _Label.castAngle,
+                  'castAngle',
+                  layer.castAngle,
+                  -180,
+                  180,
+                  factor: 1,
+                ),
+                palette(_Label.color, 'castColor', layer.castColor),
+              ],
+            ],
+            if (tool == 'depth') ...[
               slider(_Label.depth, 'depth', layer.depth, 0, .4, factor: 100),
+              slider(
+                _Label.depthAngle,
+                'depthAngle',
+                layer.depthAngle,
+                -180,
+                180,
+                factor: 1,
+              ),
+              slider(
+                _Label.depthAlpha,
+                'depthAlpha',
+                layer.depthAlpha,
+                0,
+                1,
+                factor: 100,
+              ),
+              palette(_Label.color, 'depthColor', layer.depthColor),
+            ],
             if (tool == 'skew')
               slider(_Label.skew, 'skew', layer.skew, -.7, .7, factor: 100),
             if (tool == 'crop')

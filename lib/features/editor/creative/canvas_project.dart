@@ -55,6 +55,19 @@ class CanvasProject {
     return projects;
   }
 
+  Future<void> delete() async {
+    final base = await (await root()).resolveSymbolicLinks();
+    final target = Directory(await directory.resolveSymbolicLinks());
+    if (target.parent.path != base ||
+        !RegExp(
+          r'^[0-9]+$',
+        ).hasMatch(target.uri.pathSegments.where((e) => e.isNotEmpty).last) ||
+        !await file.exists()) {
+      throw FileSystemException('Invalid canvas project', directory.path);
+    }
+    await target.delete(recursive: true);
+  }
+
   File get file => File('${directory.path}/project.json');
   static Future<CanvasProject> load(Directory dir) async {
     final json = jsonDecode(

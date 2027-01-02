@@ -67,6 +67,7 @@ void main() {
         find.byIcon(Icons.edit_outlined),
         kind == LayerKind.text ? findsOneWidget : findsNothing,
       );
+      expect(find.byKey(const ValueKey('canvas-rotate')), findsOneWidget);
       await tester.tap(find.byIcon(Icons.rotate_right));
       await tester.pump();
       expect(scope.read(editHistoryProvider).current.layers.single.angle, 90);

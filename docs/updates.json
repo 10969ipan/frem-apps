@@ -1,11 +1,11 @@
 {
-  "version": "1.4.0-beta.1",
-  "build": 6,
+  "version": "1.4.0-beta.2",
+  "build": 7,
   "news": {
-    "id": "Buat desain dari kanvas kosong di Studio. Gabungkan foto, teks, dan simbol, atur layer, lalu lanjutkan proyek kapan saja.",
-    "en": "Start with a blank canvas in Studio. Combine photos, text and shapes, manage layers and resume your projects.",
-    "ja": "Studio のキャンバスに写真や文字、図形を追加してレイヤーを整理できます。",
-    "zh": "在 Studio 的空白画布上添加照片、文字和图形，管理图层并继续编辑项目。",
-    "ko": "Studio의 빈 캔버스에 사진, 텍스트, 도형을 추가하고 레이어를 관리하세요."
+    "id": "Studio Canvas kini punya lebih banyak font, bentuk, dan stiker. Pilih warna dengan roda warna, putar objek langsung di foto, dan atur bayangan 3D.",
+    "en": "Studio Canvas adds more fonts, shapes and stickers. Pick colors on the wheel, rotate objects directly and fine-tune 3D shadows.",
+    "ja": "フォント、図形、ステッカーが増えました。カラーホイールで色を選び、オブジェクトの回転や3Dシャドウを調整できます。",
+    "zh": "新增字体、形状和贴纸。使用色轮选色、直接旋转对象并调整 3D 阴影。",
+    "ko": "글꼴, 도형, 스티커가 추가됐습니다. 색상환으로 색을 선택하고 개체 회전과 3D 그림자를 조정하세요."
   }
 }

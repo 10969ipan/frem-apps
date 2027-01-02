@@ -7,8 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const installedBuild = 6;
-const installedVersion = '1.4.0-beta.1';
+const installedBuild = 7;
+const installedVersion = '1.4.0-beta.2';
 const newsAsset = 'docs/updates.json';
 const _feed =
     'https://raw.githubusercontent.com/10969ipan/frem-apps/main/$newsAsset';
@@ -79,6 +79,7 @@ class FremUpdates extends ChangeNotifier {
   FremRelease? release;
   bool busy = false, failed = false;
   static const cacheKey = 'frem_update_cache';
+  static const installedKey = 'frem_last_opened_build';
   static const seenKey = 'frem_update_seen';
   bool _disposed = false;
   @override
@@ -122,7 +123,7 @@ class FremUpdates extends ChangeNotifier {
       }
       final data = jsonDecode(await fetch());
       final result = FremRelease.fromJson(data);
-      if (result.build < installedBuild) throw const FormatException();
+      if (result.build < installedBuild) return;
       release = result;
       await prefs.setString(
         cacheKey,
@@ -139,11 +140,33 @@ class FremUpdates extends ChangeNotifier {
     }
   }
 
-  Future<bool> claimPrompt(FremRelease item) async {
+  // Keep installed release notes independent of the download recommendation.
+  Future<FremRelease?> installedNews({required bool returning}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!returning) {
+      await prefs.setInt(installedKey, installedBuild);
+      return null;
+    }
+    if ((prefs.getInt(installedKey) ?? 0) >= installedBuild) return null;
+    final item = FremRelease.fromJson(
+      jsonDecode(await rootBundle.loadString(newsAsset)),
+    );
+    return item.build == installedBuild && item.version == installedVersion
+        ? item
+        : null;
+  }
+
+  Future<void> markInstalled() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(installedKey, installedBuild);
+  }
+
+  Future<bool> claimPrompt(FremRelease item, {bool Function()? ready}) async {
     if (!item.newer) return false;
     try {
       final prefs = await SharedPreferences.getInstance();
       if ((prefs.getInt(seenKey) ?? 0) >= item.build) return false;
+      if (ready != null && !ready()) return false;
       return await prefs.setInt(seenKey, item.build);
     } catch (_) {
       return false;

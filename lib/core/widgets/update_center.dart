@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +10,13 @@ import 'frem_photo_thumb.dart';
 enum _Text {
   title('Pembaruan Aplikasi', 'App updates', 'アプリの更新', '应用更新', '앱 업데이트'),
   news('Kabar dari Frem', 'Frem news', 'Fremからのお知らせ', 'Frem 动态', 'Frem 소식'),
+  installed(
+    'Pembaruan terpasang',
+    'Update installed',
+    '更新しました',
+    '更新已安装',
+    '업데이트 설치 완료',
+  ),
   recommended(
     'Pembaruan direkomendasikan',
     'Update recommended',
@@ -67,33 +74,76 @@ class UpdateGate extends ConsumerStatefulWidget {
   ConsumerState<UpdateGate> createState() => _GateState();
 }
 
-class _GateState extends ConsumerState<UpdateGate> {
+class _GateState extends ConsumerState<UpdateGate> with WidgetsBindingObserver {
+  FremRelease? pending;
+  GoRouter? router;
+  bool showing = false;
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || !Platform.isAndroid) return;
+      if (!mounted || defaultTargetPlatform != TargetPlatform.android) return;
+      router = GoRouter.of(context);
+      router!.routerDelegate.addListener(schedule);
       final service = ref.read(updatesProvider);
+      final returning = ref.read(startupProvider).completed;
+      try {
+        pending = await service.installedNews(returning: returning);
+      } catch (_) {
+        // Network checks remain available if bundled news cannot be loaded.
+      }
+      if (!mounted) return;
+      final hasNews = pending != null;
+      if (hasNews) present();
       await service.check();
-      final item = service.release;
-      if (!mounted ||
-          item == null ||
-          !item.newer ||
-          !ref.read(startupProvider).completed) {
+      if (!mounted || !returning || hasNews || showing) return;
+      if (service.release?.newer == true) {
+        pending = service.release;
+        present();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    router?.routerDelegate.removeListener(schedule);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) schedule();
+  }
+
+  void schedule() {
+    if (!mounted || pending == null || showing) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) present();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  bool get atHome =>
+      mounted &&
+      router?.routeInformationProvider.value.uri.path == '/home' &&
+      ModalRoute.of(context)?.isCurrent == true &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  Future<void> present() async {
+    final item = pending;
+    if (item == null || showing || !atHome) return;
+    showing = true;
+    final service = ref.read(updatesProvider);
+    try {
+      if (item.newer && !await service.claimPrompt(item, ready: () => atHome)) {
+        if (atHome) pending = null;
         return;
       }
-      bool atHome() =>
-          mounted &&
-          GoRouter.of(context).state.uri.path == '/home' &&
-          ModalRoute.of(context)?.isCurrent == true &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-      if (!atHome() ||
-          !await service.claimPrompt(item) ||
-          !mounted ||
-          !atHome()) {
-        return;
-      }
-      await showModalBottomSheet<void>(
+      if (!mounted) return;
+      pending = null;
+      final sheet = showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
@@ -107,14 +157,22 @@ class _GateState extends ConsumerState<UpdateGate> {
                 _Notice(item, popup: true),
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: Text(_Text.later(ctx)),
+                  child: Text(
+                    item.newer
+                        ? _Text.later(ctx)
+                        : MaterialLocalizations.of(ctx).closeButtonLabel,
+                  ),
                 ),
               ],
             ),
           ),
         ),
       );
-    });
+      if (!item.newer) await service.markInstalled();
+      await sheet;
+    } finally {
+      showing = false;
+    }
   }
 
   @override
@@ -212,6 +270,8 @@ class _Notice extends StatelessWidget {
             padding: EdgeInsets.only(bottom: 20),
             child: Center(child: FremLogo(height: 32)),
           ),
+        if (popup && !item.newer)
+          Text(_Text.installed(context), style: text.titleLarge),
         if (item.newer)
           Text(_Text.recommended(context), style: text.titleLarge),
         const SizedBox(height: 8),

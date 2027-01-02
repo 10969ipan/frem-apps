@@ -5,7 +5,7 @@
 | Status | Tahap 6 berlangsung. Uji regresi dan kamera emulator lulus. Uji perangkat fisik dan pengguna masih terbuka. |
 | Dasar | [Android v1.1.0-beta.1](https://github.com/10969ipan/frem-apps/releases/tag/v1.1.0-beta.1) |
 | Rilis beta | v1.3.0-beta.1 · Creative Tools |
-| Kandidat lokal | v1.4.0-beta.1 · Canvas & Layers Refinement |
+| Kandidat lokal | v1.4.0-beta.2 · Canvas & Layers Refinement |
 | Terakhir diperbarui | 1 Januari 2027 |
 
 ## 1. Tujuan
@@ -89,8 +89,12 @@ Ikon daftar Pengaturan mengikuti gaya Pembaruan Aplikasi tanpa kotak. Ikon putih
 
 Validasi perangkat masih diperlukan untuk gestur dua jari dan kesesuaian font antara pratinjau dan hasil ekspor.
 
-### v1.4.0-beta.1 · Canvas & Layers Refinement
+### v1.4.0-beta.2 · Canvas & Layers Refinement
 
+- Pilihan rasio mengikuti dimensi saat ini. Penghapusan proyek meminta konfirmasi dan hanya menghapus desain serta salinan foto di dalam folder proyek.
+- Kontrol objek langsung dan sudut rotasi tersedia di editor foto serta Canvas. Roda warna dengan opsi HEX digunakan untuk teks, bentuk, gradasi, Hapus Latar, dan bingkai kolase.
+- Canvas menyediakan 19 bentuk, 14 pilihan font, dan kontrol posisi, warna serta kelembutan bayangan 3D. Sembilan font tambahan disertakan bersama lisensi SIL OFL.
+- Kabar versi terpasang ditampilkan sekali setelah pembaruan, terpisah dari rekomendasi unduhan untuk versi berikutnya.
 - **Basic dan Studio** mendukung perataan objek dan garis bantu yang mengikuti pusat kanvas atau objek lain.
 - **Studio Canvas** dibuka dari ikon di Beranda Studio. Mulai dari rasio 1:1, 4:5, 9:16, 16:9 atau ukuran sendiri (64–4096 piksel per sisi, maksimum 12 MP). Pilih latar transparan, solid atau gradasi dua warna.
 - Kartu **Studio Canvas** berada di urutan pertama Fitur Studio. Pintasan di sebelah kamera tetap tersedia.

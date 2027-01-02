@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+import 'package:frem/core/widgets/color_wheel.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -129,6 +131,18 @@ void main() {
           tilt: .15,
           perspective: .2,
           cast: true,
+          castX: .15,
+          castY: .5,
+          castAngle: 26,
+          castScale: .45,
+          castAlpha: .6,
+          castBlur: .07,
+          castSkew: -.2,
+          castColor: 0xff00ff00,
+          tiltX: .15,
+          depthAngle: -32,
+          depthColor: 0xff00ffff,
+          depthAlpha: .55,
           inner: true,
           emboss: true,
           skew: .1,
@@ -155,6 +169,115 @@ void main() {
     },
   );
 
+  test('Removing a project deletes only its folder and local copies', () async {
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => dir.path);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final root = await CanvasProject.root();
+    final a = CanvasProject(
+      Directory('${root.path}/100'),
+      300,
+      300,
+      [],
+      layers,
+    );
+    final b = CanvasProject(
+      Directory('${root.path}/101'),
+      300,
+      300,
+      [],
+      layers,
+    );
+    final outside = CanvasProject(
+      Directory('${dir.path}/102'),
+      300,
+      300,
+      [],
+      layers,
+    );
+    for (final p in [a, b, outside]) {
+      p.save(layers);
+    }
+    a.asset('123').writeAsStringSync('copy');
+    await expectLater(outside.delete(), throwsA(isA<FileSystemException>()));
+    await a.delete();
+    expect(a.directory.existsSync(), isFalse);
+    expect(outside.file.existsSync(), isTrue);
+    expect(
+      (await CanvasProject.recent()).single.directory.path.replaceAll(
+        '\\',
+        '/',
+      ),
+      b.directory.path.replaceAll('\\', '/'),
+    );
+  });
+  testWidgets(
+    'Ratio follows dimensions and manual colors allow wheel and HEX',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 730));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CanvasSetup(current: CanvasProject(dir, 1080, 1080, [], [])),
+          ),
+        ),
+      );
+      bool chosen(String ratio) => tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, ratio))
+          .selected;
+      expect(chosen('1:1'), isTrue);
+      await tester.tap(find.text('4:5'));
+      await tester.pumpAndSettle();
+      expect(chosen('4:5'), isTrue);
+      expect(chosen('1:1'), isFalse);
+      await tester.enterText(find.byType(TextField).first, '1350');
+      await tester.pumpAndSettle();
+      expect(chosen('1:1'), isTrue);
+      await tester.tap(find.text('Solid'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FremColorWheel), findsOneWidget);
+      final wheel = find.byKey(const ValueKey('color-wheel'));
+      await tester.tapAt(tester.getCenter(wheel) + const Offset(45, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('HEX  #FFFFFF'), findsNothing);
+      await tester.tap(find.textContaining('HEX'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '#1a2b3c');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FremColorWheel), findsNothing);
+    },
+  );
+  test('Every font loads and every shape renders', () async {
+    expect(layerFamilies.length, LayerFont.values.length);
+    for (final family in layerFamilies.skip(5)) {
+      expect(
+        (await rootBundle.load(
+          'assets/fonts/${family.toLowerCase()}/$family.ttf',
+        )).lengthInBytes,
+        greaterThan(1000),
+      );
+    }
+    final project = CanvasProject(dir, 96, 96, [], []);
+    for (final kind in LayerKind.values.skip(1)) {
+      final bytes = await project.encode(
+        [CreativeLayer(kind: kind, size: .6, stroke: .05)],
+        {},
+        'png',
+      );
+      expect(
+        img.decodePng(bytes)!.any((p) => p.a > 0),
+        isTrue,
+        reason: kind.name,
+      );
+    }
+  });
   testWidgets('Narrow canvas adds, rotates, reorders and deletes objects', (
     tester,
   ) async {
@@ -188,6 +311,8 @@ void main() {
     await tester.pumpAndSettle();
     final state = scope.read(editHistoryProvider);
     expect(state.current.layers.first.angle, closeTo(-90, 1));
+    expect(find.text('-90.0°'), findsOneWidget);
+    expect(find.byIcon(Icons.rotate_right), findsOneWidget);
     expect(state.undoStack.length, 2);
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();

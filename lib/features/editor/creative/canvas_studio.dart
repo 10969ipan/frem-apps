@@ -1,3 +1,4 @@
+import '../../../core/widgets/color_wheel.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -45,7 +46,7 @@ class CanvasSetup extends StatefulWidget {
 }
 
 class _Setup extends State<CanvasSetup> {
-  late final recent = CanvasProject.recent();
+  late Future<List<CanvasProject>> recent = CanvasProject.recent();
   final w = TextEditingController(text: '1080'),
       h = TextEditingController(text: '1080');
   int background = 0;
@@ -64,6 +65,46 @@ class _Setup extends State<CanvasSetup> {
     background = source.colors.length;
     for (final (i, v) in source.colors.indexed) {
       colors[i].text = v.toRadixString(16).substring(2).toUpperCase();
+    }
+  }
+
+  Future<void> removeProject(CanvasProject project) async {
+    final id = Localizations.localeOf(context).languageCode == 'id';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(id ? 'Hapus proyek?' : 'Delete project?'),
+        content: Text(
+          id
+              ? 'Desain dan salinan foto proyek ini akan dihapus. Foto asli dan hasil ekspor tetap tersimpan.'
+              : 'This deletes the design and its local copies. Original photos and exports are kept.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(id ? 'Hapus' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await project.delete();
+      if (mounted) setState(() => recent = CanvasProject.recent());
+    } on FileSystemException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              id ? 'Proyek gagal dihapus' : 'Could not delete project',
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -95,7 +136,10 @@ class _Setup extends State<CanvasSetup> {
                 FutureBuilder(
                   future: recent,
                   builder: (context, snapshot) {
-                    final projects = snapshot.data ?? [];
+                    final projects =
+                        snapshot.connectionState == ConnectionState.done
+                        ? snapshot.data ?? <CanvasProject>[]
+                        : <CanvasProject>[];
                     if (projects.isEmpty) return const SizedBox(height: 12);
                     return Column(
                       children: [
@@ -113,7 +157,11 @@ class _Setup extends State<CanvasSetup> {
                             subtitle: Text(
                               '${p.dimensions} · ${p.file.lastModifiedSync().toString().substring(0, 16)}',
                             ),
-                            trailing: const Icon(Icons.chevron_right),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              tooltip: t('Hapus proyek', 'Delete project'),
+                              onPressed: () => removeProject(p),
+                            ),
                             onTap: () => Navigator.pop(context, p),
                           ),
                         const Divider(),
@@ -136,11 +184,18 @@ class _Setup extends State<CanvasSetup> {
                     ('9:16', 1080, 1920),
                     ('16:9', 1920, 1080),
                   ])
-                    ActionChip(
+                    ChoiceChip(
                       label: Text(name),
-                      onPressed: () {
-                        w.text = '$x';
-                        h.text = '$y';
+                      showCheckmark: true,
+                      selected:
+                          (int.tryParse(w.text) ?? 0) > 0 &&
+                          (int.tryParse(w.text) ?? 0) * y ==
+                              (int.tryParse(h.text) ?? 0) * x,
+                      onSelected: (_) {
+                        setState(() {
+                          w.text = '$x';
+                          h.text = '$y';
+                        });
                       },
                     ),
                 ],
@@ -156,6 +211,7 @@ class _Setup extends State<CanvasSetup> {
                       child: TextField(
                         controller: ctrl,
                         keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(labelText: '$label (px)'),
                       ),
                     ),
@@ -183,13 +239,35 @@ class _Setup extends State<CanvasSetup> {
                 children: [
                   for (final ctrl in colors.take(background))
                     Expanded(
-                      child: TextField(
-                        controller: ctrl,
-                        maxLength: 6,
-                        decoration: const InputDecoration(
-                          labelText: 'HEX',
-                          prefixText: '#',
+                      child: OutlinedButton.icon(
+                        icon: Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Theme.of(context).dividerColor,
+                            ),
+                            color: Color(
+                              int.parse('ff${ctrl.text}', radix: 16),
+                            ),
+                          ),
                         ),
+                        label: Text('${colors.indexOf(ctrl) + 1}'),
+                        onPressed: () async {
+                          final value = await pickColor(
+                            context,
+                            int.parse('ff${ctrl.text}', radix: 16),
+                          );
+                          if (mounted && value != null) {
+                            setState(
+                              () => ctrl.text = value
+                                  .toRadixString(16)
+                                  .substring(2)
+                                  .toUpperCase(),
+                            );
+                          }
+                        },
                       ),
                     ),
                 ],
@@ -763,7 +841,6 @@ class _Studio extends ConsumerState<CanvasStudio> with WidgetsBindingObserver {
                                           ],
                                         )
                                       : CreativeOverlay(
-                                          canvasMode: true,
                                           selected: i,
                                           select: select,
                                           photos: photos,

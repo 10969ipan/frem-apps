@@ -272,7 +272,7 @@ extension FremL10nExt on AppLocalizations {
   String get trAutoClean30Days => _t(id: 'Auto-Hapus Riwayat Lama (> 30 Hari)', en: 'Auto-Clean Old History (> 30 Days)', ja: '30日以上前の履歴を自動削除', zh: '自动清理旧历史（> 30天）', ko: '오래된 기록 자동 삭제 (30일 이상)');
   String get trShareAppTitle => _t(id: 'Bagikan Aplikasi Frem', en: 'Share Frem App', ja: 'Fremアプリを共有', zh: '分享 Frem 应用', ko: 'Frem 앱 공유');
   String get trResetSettingsTitle => _t(id: 'Reset Pengaturan ke Default', en: 'Reset Settings to Default', ja: '設定を初期化', zh: '恢复默认设置', ko: '설정 초기화');
-  String get trVersion10 => _t(id: 'Versi 1.4.0-beta.1', en: 'Version 1.4.0-beta.1', ja: 'バージョン 1.4.0-beta.1', zh: '版本 1.4.0-beta.1', ko: '버전 1.4.0-beta.1');
+  String get trVersion10 => _t(id: 'Versi 1.4.0-beta.2', en: 'Version 1.4.0-beta.2', ja: 'バージョン 1.4.0-beta.2', zh: '版本 1.4.0-beta.2', ko: '버전 1.4.0-beta.2');
   String get trAboutDescription => _t(
         id: 'Frem adalah studio foto untuk menyunting dan membagikan momen favoritmu. Atur cahaya dan warna, poles wajah, ganti latar, atau susun kolase. Simpan gaya editmu sebagai preset untuk foto berikutnya tanpa mengubah foto asli.',
         en: 'Frem is a photo studio for editing and sharing your favorite moments. Adjust light and color, retouch portraits, change backgrounds, or make collages. Save your edits as presets for future photos while keeping the originals intact.',

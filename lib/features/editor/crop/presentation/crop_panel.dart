@@ -58,19 +58,21 @@ class CropPanel extends ConsumerWidget {
         // Live output dimensions + quick rotate/flip/reset row
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(FremRadius.full),
-                border: Border.all(color: scheme.outlineVariant),
-              ),
-              child: Text(
-                '$outW × $outH px',
-                style: FremTypography.mono(fontSize: 11, color: scheme.primary),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(FremRadius.full),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Text(
+                  '$outW × $outH px · ${crop.quarterTurns * 90}°',
+                  style: FremTypography.mono(fontSize: 11, color: scheme.primary),
+                ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 4),
             _CropQuickBtn(
               icon: Symbols.rotate_right_rounded,
               tooltip: 'Putar 90°',

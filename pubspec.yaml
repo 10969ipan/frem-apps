@@ -1,7 +1,7 @@
 name: frem
 description: "Frem - Precision minimalist mobile photo studio for entry-level Android and iOS."
 publish_to: 'none'
-version: 1.4.0-beta.1+6
+version: 1.4.0-beta.2+7
 
 environment:
   sdk: ^3.11.5
@@ -42,10 +42,48 @@ flutter:
 
   assets:
     - docs/updates.json
+    - assets/fonts/abrilfatface/OFL.txt
+    - assets/fonts/anton/OFL.txt
+    - assets/fonts/bangers/OFL.txt
+    - assets/fonts/bebasneue/OFL.txt
+    - assets/fonts/courgette/OFL.txt
+    - assets/fonts/lobster/OFL.txt
+    - assets/fonts/orbitron/OFL.txt
+    - assets/fonts/pacifico/OFL.txt
+    - assets/fonts/righteous/OFL.txt
     - assets/icons/
     - assets/luts/
     - assets/profiles/
     - assets/samples/
+
+  fonts:
+    - family: AbrilFatface
+      fonts:
+        - asset: assets/fonts/abrilfatface/AbrilFatface.ttf
+    - family: Anton
+      fonts:
+        - asset: assets/fonts/anton/Anton.ttf
+    - family: Bangers
+      fonts:
+        - asset: assets/fonts/bangers/Bangers.ttf
+    - family: BebasNeue
+      fonts:
+        - asset: assets/fonts/bebasneue/BebasNeue.ttf
+    - family: Courgette
+      fonts:
+        - asset: assets/fonts/courgette/Courgette.ttf
+    - family: Lobster
+      fonts:
+        - asset: assets/fonts/lobster/Lobster.ttf
+    - family: Orbitron
+      fonts:
+        - asset: assets/fonts/orbitron/Orbitron.ttf
+    - family: Pacifico
+      fonts:
+        - asset: assets/fonts/pacifico/Pacifico.ttf
+    - family: Righteous
+      fonts:
+        - asset: assets/fonts/righteous/Righteous.ttf
 
   shaders:
     - assets/shaders/frem_editor.frag

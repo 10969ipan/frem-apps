@@ -1,9 +1,9 @@
+import '../../../../core/widgets/color_wheel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/theme/frem_tokens.dart';
-import '../../../../app/theme/frem_typography.dart';
 import '../../../../core/engine/edit_history_controller.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/models/edit_config.dart';
@@ -355,12 +355,7 @@ class _BackgroundRemovalPanelState
     EditConfig config,
     EditHistoryController ctrl,
   ) async {
-    final picked = await showDialog<int>(
-      context: context,
-      builder: (_) => _CustomColorDialog(
-        initialColor: Color(config.backgroundRemoval.resolvedBgColorValue),
-      ),
-    );
+    final picked=await pickColor(context,config.backgroundRemoval.resolvedBgColorValue);
     if (picked == null || !mounted) return;
     ctrl.update(
       config.copyWith(
@@ -369,99 +364,6 @@ class _BackgroundRemovalPanelState
           backgroundColorValue: picked,
         ),
       ),
-    );
-  }
-}
-
-class _CustomColorDialog extends StatefulWidget {
-  const _CustomColorDialog({required this.initialColor});
-
-  final Color initialColor;
-
-  @override
-  State<_CustomColorDialog> createState() => _CustomColorDialogState();
-}
-
-class _CustomColorDialogState extends State<_CustomColorDialog> {
-  late HSVColor _hsv;
-
-  @override
-  void initState() {
-    super.initState();
-    _hsv = HSVColor.fromColor(widget.initialColor);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _hsv.toColor();
-    final hex =
-        '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
-
-    return AlertDialog(
-      title: const Text('Pilih Warna Latar'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            height: 44,
-            width: double.infinity,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(FremRadius.md),
-              border: Border.all(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
-            ),
-            child: Text(
-              hex,
-              style: FremTypography.mono(
-                color: color.computeLuminance() > 0.55
-                    ? Colors.black
-                    : Colors.white,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          FremSlider(
-            compact: true,
-            label: 'Hue',
-            valueText: '${_hsv.hue.round()}°',
-            value: _hsv.hue,
-            min: 0,
-            max: 360,
-            onChanged: (v) => setState(() => _hsv = _hsv.withHue(v)),
-          ),
-          FremSlider(
-            compact: true,
-            label: 'Saturasi',
-            valueText: '${(_hsv.saturation * 100).round()}%',
-            value: _hsv.saturation,
-            min: 0,
-            max: 1,
-            onChanged: (v) => setState(() => _hsv = _hsv.withSaturation(v)),
-          ),
-          FremSlider(
-            compact: true,
-            label: 'Kecerahan',
-            valueText: '${(_hsv.value * 100).round()}%',
-            value: _hsv.value,
-            min: 0,
-            max: 1,
-            onChanged: (v) => setState(() => _hsv = _hsv.withValue(v)),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(color.toARGB32()),
-          child: const Text('Terapkan'),
-        ),
-      ],
     );
   }
 }

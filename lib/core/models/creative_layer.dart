@@ -1,10 +1,46 @@
 enum LayerBlend { normal, multiply, screen, overlay, darken, lighten }
 
-enum LayerKind { text, arrow, box, circle, line, triangle, star, heart }
+enum LayerKind {
+  text,
+  arrow,
+  box,
+  circle,
+  line,
+  triangle,
+  star,
+  heart,
+  diamond,
+  pentagon,
+  hexagon,
+  octagon,
+  rounded,
+  pill,
+  cross,
+  bolt,
+  speech,
+  burst,
+  moon,
+  doubleArrow,
+}
 
 enum TextBadge { none, solid, pill, outline, gradient }
 
-enum LayerFont { sans, serif, mono, cursive, condensed }
+enum LayerFont {
+  sans,
+  serif,
+  mono,
+  cursive,
+  condensed,
+  abrilfatface,
+  anton,
+  bangers,
+  bebasneue,
+  courgette,
+  lobster,
+  orbitron,
+  pacifico,
+  righteous,
+}
 
 /// Positions refer to the final cropped frame. Size is relative to its short edge.
 class CreativeLayer {
@@ -16,6 +52,18 @@ class CreativeLayer {
     this.path = const [],
     this.bezier = false,
     this.padding = .27,
+    this.tiltX = 0,
+    this.depthAngle = 45,
+    this.depthAlpha = 0.7,
+    this.castX = 0,
+    this.castY = 0.65,
+    this.castSkew = -0.6,
+    this.castScale = 0.24,
+    this.castAlpha = 0.7,
+    this.castBlur = 0,
+    this.castAngle = 0,
+    this.depthColor = 4278190080,
+    this.castColor = 4278190080,
     this.depth = 0,
     this.mask = false,
     this.crop = 0,
@@ -51,6 +99,18 @@ class CreativeLayer {
     this.height = 1.15,
     this.align = 1,
   });
+  final double tiltX;
+  final double depthAngle;
+  final double depthAlpha;
+  final double castX;
+  final double castY;
+  final double castSkew;
+  final double castScale;
+  final double castAlpha;
+  final double castBlur;
+  final double castAngle;
+  final int depthColor;
+  final int castColor;
   final LayerKind kind;
   final String photo;
   final double aspect;
@@ -75,6 +135,18 @@ class CreativeLayer {
     if (mask) 'mask': true,
     if (texture) 'texture': true,
     if (padding != .27) 'padding': padding,
+    if (tiltX != 0) 'tiltX': tiltX,
+    if (depthAngle != 45) 'depthAngle': depthAngle,
+    if (depthAlpha != 0.7) 'depthAlpha': depthAlpha,
+    if (castX != 0) 'castX': castX,
+    if (castY != 0.65) 'castY': castY,
+    if (castSkew != -0.6) 'castSkew': castSkew,
+    if (castScale != 0.24) 'castScale': castScale,
+    if (castAlpha != 0.7) 'castAlpha': castAlpha,
+    if (castBlur != 0) 'castBlur': castBlur,
+    if (castAngle != 0) 'castAngle': castAngle,
+    if (depthColor != 4278190080) 'depthColor': depthColor,
+    if (castColor != 4278190080) 'castColor': castColor,
     if (depth != 0) 'depth': depth,
     if (crop != 0) 'crop': crop,
     if (curve != 0) 'curve': curve,
@@ -132,6 +204,18 @@ class CreativeLayer {
       mask: map['mask'] == true,
       texture: map['texture'] == true,
       padding: value('padding', .27, 0, 1),
+      tiltX: value('tiltX', 0, -1, 1),
+      depthAngle: value('depthAngle', 45, -180, 180),
+      depthAlpha: value('depthAlpha', 0.7, 0, 1),
+      castX: value('castX', 0, -2, 2),
+      castY: value('castY', 0.65, -2, 2),
+      castSkew: value('castSkew', -0.6, -1.5, 1.5),
+      castScale: value('castScale', 0.24, 0.05, 1.5),
+      castAlpha: value('castAlpha', 0.7, 0, 1),
+      castBlur: value('castBlur', 0, 0, 0.45),
+      castAngle: value('castAngle', 0, -180, 180),
+      depthColor: value('depthColor', 4278190080, 0, 4294967295).toInt(),
+      castColor: value('castColor', 4278190080, 0, 4294967295).toInt(),
       depth: value('depth', 0, 0, .4),
       crop: value('crop', 0, 0, .45),
       curve: value('curve', 0, -1, 1),

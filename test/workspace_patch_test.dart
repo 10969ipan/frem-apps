@@ -1,3 +1,6 @@
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:frem/core/services/app_startup.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -98,6 +101,66 @@ void main() {
       expect(await offline.claimPrompt(offline.release!), isFalse);
     },
   );
+  testWidgets('Returning users get a single offline notice at home', (
+    tester,
+  ) async {
+    final service = FremUpdates(
+      fetch: () async => throw const SocketException('offline'),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.runAsync(() => rootBundle.loadString(newsAsset));
+    final router = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        GoRoute(
+          path: '/home',
+          builder: (_, state) =>
+              const UpdateGate(child: Scaffold(body: Text('Home'))),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          updatesProvider.overrideWith((_) => service),
+          startupProvider.overrideWithValue(const AppStartup(completed: true)),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text('Update installed'), findsOneWidget);
+    expect(find.text('Download APK from GitHub'), findsNothing);
+    await tester.tap(find.byType(TextButton).last);
+    await tester.pumpAndSettle();
+    expect(await service.installedNews(returning: true), isNull);
+  });
+  test(
+    'Offline upgrade news is separate from an already seen recommendation',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        FremUpdates.installedKey: installedBuild - 1,
+        FremUpdates.seenKey: installedBuild,
+      });
+      final service = FremUpdates(
+        fetch: () async => throw const SocketException('offline'),
+      );
+      expect(
+        (await service.installedNews(returning: true))!.version,
+        installedVersion,
+      );
+      await service.markInstalled();
+      expect(await FremUpdates().installedNews(returning: true), isNull);
+    },
+  );
+  test('Fresh install skips upgrade notice across restarts', () async {
+    final service = FremUpdates();
+    expect(await service.installedNews(returning: false), isNull);
+    expect(await service.installedNews(returning: true), isNull);
+  });
   test(
     'bundled news matches installed version and invalid tags are rejected',
     () async {

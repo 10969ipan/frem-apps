@@ -10,6 +10,15 @@ const layerFamilies = [
   'monospace',
   'cursive',
   'sans-serif-condensed',
+  'AbrilFatface',
+  'Anton',
+  'Bangers',
+  'BebasNeue',
+  'Courgette',
+  'Lobster',
+  'Orbitron',
+  'Pacifico',
+  'Righteous',
 ];
 
 class CreativePainter extends CustomPainter {
@@ -204,6 +213,92 @@ class CreativePainter extends CustomPainter {
           path
             ..moveTo(-h, 0)
             ..lineTo(h, 0);
+        case LayerKind.diamond:
+        case LayerKind.pentagon:
+        case LayerKind.hexagon:
+        case LayerKind.octagon:
+        case LayerKind.burst:
+          final count = switch (l.kind) {
+            LayerKind.diamond => 4,
+            LayerKind.pentagon => 5,
+            LayerKind.hexagon => 6,
+            LayerKind.octagon => 8,
+            _ => 24,
+          };
+          path.addPolygon([
+            for (var i = 0; i < count; i++)
+              Offset.fromDirection(
+                2 * math.pi * i / count - math.pi / 2,
+                count == 24 && i.isOdd ? h * .68 : h,
+              ),
+          ], true);
+        case LayerKind.rounded:
+          path.addRRect(
+            RRect.fromRectAndRadius(rect, Radius.circular(h * .35)),
+          );
+        case LayerKind.pill:
+          path.addRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTRB(-h, -h * .5, h, h * .5),
+              Radius.circular(h * .5),
+            ),
+          );
+        case LayerKind.cross:
+          path.addPolygon([
+            for (final point in const [
+              Offset(-.3, -1),
+              Offset(.3, -1),
+              Offset(.3, -.3),
+              Offset(1, -.3),
+              Offset(1, .3),
+              Offset(.3, .3),
+              Offset(.3, 1),
+              Offset(-.3, 1),
+              Offset(-.3, .3),
+              Offset(-1, .3),
+              Offset(-1, -.3),
+              Offset(-.3, -.3),
+            ])
+              point * h,
+          ], true);
+        case LayerKind.bolt:
+          path
+            ..moveTo(.4 * h, -h)
+            ..lineTo(-.78 * h, .14 * h)
+            ..lineTo(-.15 * h, .14 * h)
+            ..lineTo(-.4 * h, h)
+            ..lineTo(.78 * h, -.14 * h)
+            ..lineTo(.15 * h, -.14 * h)
+            ..close();
+        case LayerKind.speech:
+          path
+            ..moveTo(-h, -.8 * h)
+            ..lineTo(h, -.8 * h)
+            ..lineTo(h, .55 * h)
+            ..lineTo(0, .55 * h)
+            ..lineTo(-.6 * h, h)
+            ..lineTo(-.6 * h, .55 * h)
+            ..lineTo(-h, .55 * h)
+            ..close();
+        case LayerKind.moon:
+          path
+            ..moveTo(.3 * h, -h)
+            ..cubicTo(-1.35 * h, -.9 * h, -1.05 * h, 1.7 * h, h, .65 * h)
+            ..cubicTo(-.1 * h, .8 * h, -.5 * h, -.45 * h, .3 * h, -h)
+            ..close();
+        case LayerKind.doubleArrow:
+          path
+            ..moveTo(-h, 0)
+            ..lineTo(-.35 * h, -.65 * h)
+            ..lineTo(-.35 * h, -.25 * h)
+            ..lineTo(.35 * h, -.25 * h)
+            ..lineTo(.35 * h, -.65 * h)
+            ..lineTo(h, 0)
+            ..lineTo(.35 * h, .65 * h)
+            ..lineTo(.35 * h, .25 * h)
+            ..lineTo(-.35 * h, .25 * h)
+            ..lineTo(-.35 * h, .65 * h)
+            ..close();
         case LayerKind.box:
           path.addRect(rect);
         case LayerKind.circle:
@@ -247,10 +342,10 @@ class CreativePainter extends CustomPainter {
       );
       return rect;
     }
-    TextPainter make(bool outline, {bool edge = false}) {
+    TextPainter make(bool outline, {bool edge = false, Color? tint}) {
       final paint = Paint()
         ..color = edge
-            ? Colors.black.withValues(alpha: l.opacity * .7)
+            ? tint ?? Colors.black.withValues(alpha: l.opacity * .7)
             : outline
             ? bg
             : color;
@@ -335,10 +430,11 @@ class CreativePainter extends CustomPainter {
       }
       canvas.save();
       canvas.skew(l.skew, 0);
-      if (l.tilt != 0 || l.perspective != 0) {
+      if (l.tilt != 0 || l.tiltX != 0 || l.perspective != 0) {
         final matrix = Matrix4.identity()
           ..setEntry(3, 0, l.perspective / math.max(1, rect.width))
-          ..setEntry(3, 2, -.45 / math.max(1, rect.width))
+          ..setEntry(3, 2, -.45 / math.max(1, rect.longestSide))
+          ..rotateX(l.tiltX * 1.2)
           ..rotateY(l.tilt * 1.2);
         canvas.transform(matrix.storage);
       }
@@ -392,10 +488,29 @@ class CreativePainter extends CustomPainter {
         final edge = make(false, edge: true);
         if (l.cast) {
           canvas.save();
-          canvas.translate(0, text.height * .65);
-          canvas.skew(-.6, 0);
-          canvas.scale(1, .24);
-          paintRun(edge, offset);
+          final shadow = make(
+            false,
+            edge: true,
+            tint: Color(l.castColor).withValues(alpha: l.opacity * l.castAlpha),
+          );
+          canvas.translate(text.width * l.castX, text.height * l.castY);
+          canvas.rotate(l.castAngle * math.pi / 180);
+          canvas.skew(l.castSkew, 0);
+          canvas.scale(1, l.castScale);
+          if (l.castBlur > 0) {
+            final sigma = math.min(64.0, l.castBlur * unit);
+            canvas.saveLayer(
+              rect.inflate(sigma * 3),
+              Paint()
+                ..imageFilter = ui.ImageFilter.blur(
+                  sigmaX: sigma,
+                  sigmaY: sigma,
+                ),
+            );
+          }
+          paintRun(shadow, offset);
+          if (l.castBlur > 0) canvas.restore();
+          shadow.dispose();
           canvas.restore();
         }
         if (l.emboss) {
@@ -412,9 +527,23 @@ class CreativePainter extends CustomPainter {
           canvas.restore();
         }
         if (l.depth > 0) {
+          final direction = Offset.fromDirection(
+            l.depthAngle * math.pi / 180,
+            math.sqrt2 * unit * l.depth,
+          );
+          final side = make(false, edge: true, tint: Color(l.depthColor));
+          canvas.saveLayer(
+            rect.inflate(direction.distance + unit),
+            Paint()
+              ..color = Colors.white.withValues(
+                alpha: l.depthAlpha * l.opacity,
+              ),
+          );
           for (int i = 12; i > 0; i--) {
-            paintRun(edge, offset + Offset(1, 1) * unit * l.depth * (i / 12));
+            paintRun(side, offset + direction * (i / 12));
           }
+          canvas.restore();
+          side.dispose();
         }
         edge.dispose();
       }
