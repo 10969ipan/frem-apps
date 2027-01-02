@@ -87,11 +87,9 @@ def render(tag, digest, attrs=None):
     message, color = 'Pending', '64748B'
     if attrs is not None:
         stats = attrs['last_analysis_stats']
-        bad, suspect, total = counts(stats)
-        message = f'{bad}/{total}'
+        bad, suspect, _ = counts(stats)
+        message = 'DETECTED' if bad else 'SUSPICIOUS' if suspect else 'SAFE'
         color = 'DC2626' if bad else 'D97706' if suspect else '2563EB'
-        if suspect:
-            message += f' + {suspect} suspicious'
         state.update(status='completed', stats=stats, analyzed=attrs['last_analysis_date'])
     label = quote(message, safe='')
     src = (f'https://img.shields.io/badge/VirusTotal-{label}-{color}'

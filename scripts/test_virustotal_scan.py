@@ -29,9 +29,14 @@ class BadgeTests(unittest.TestCase):
         scan.render('v1', self.digest, dict(last_analysis_stats=self.stats, last_analysis_date=1))
         for name in ('README.md', 'README_EN.md'):
             text = Path(name).read_text(encoding='utf8')
-            self.assertIn('2/66 + 1 suspicious', text)
+            self.assertIn('DETECTED', text)
             self.assertIn(self.digest, text)
             self.assertNotIn('SAFE', text)
+
+    def test_suspicious_only(self):
+        self.stats['suspicious'] = 1
+        scan.render('v1', self.digest, dict(last_analysis_stats=self.stats, last_analysis_date=1))
+        self.assertIn('SUSPICIOUS', Path('README.md').read_text(encoding='utf8'))
 
     def test_no_results(self):
         with self.assertRaises(ValueError):
@@ -54,4 +59,4 @@ class BadgeTests(unittest.TestCase):
         scan.main()
         upload.assert_not_called()
         self.assertEqual(json.loads(scan.STATE.read_text())['status'], 'completed')
-        self.assertIn('0/63', Path('README.md').read_text(encoding='utf8'))
+        self.assertIn('VirusTotal-SAFE-', Path('README.md').read_text(encoding='utf8'))
